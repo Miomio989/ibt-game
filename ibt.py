@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Immortal Blades Tournament — Main Entry Point (v0.00.0.1)
+Immortal Blades Tournament — Main Entry Point (v0.00.0.6)
 Launch: python3 ibt.py
 Headless visual verification: python3 ibt.py --capture-preview
 """
@@ -17,7 +17,7 @@ from game.engine import ImmortalBladesEngine
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Immortal Blades Tournament (v0.00.0.1)")
+    parser = argparse.ArgumentParser(description="Immortal Blades Tournament (v0.00.0.6)")
     parser.add_argument(
         "--capture-preview",
         action="store_true",
