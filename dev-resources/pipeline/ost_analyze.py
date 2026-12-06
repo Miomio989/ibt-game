@@ -5,9 +5,16 @@ saves a spectrogram/waveform overview PNG (dev-only, not shipped in the game).
 """
 import sys
 
+import os
+
 import numpy as np
 import soundfile as sf
 from scipy import signal
+
+sys_path_fix = os.path.dirname(os.path.abspath(__file__))
+if sys_path_fix not in sys.path:
+    sys.path.insert(0, sys_path_fix)
+import ost_master4 as m4  # noqa: E402  (shared BS.1770 loudness / true-peak meters)
 
 
 def main():
@@ -25,7 +32,8 @@ def main():
     print(f"file {path}: {n / sr:.1f}s  {sr} Hz  {x.shape[1]} ch  bars={n / sr / bar:.2f}")
     print(f"peak {20 * np.log10(np.abs(x).max()):.2f} dBFS | RMS {20 * np.log10(np.sqrt((x ** 2).mean())):.2f} dBFS | "
           f"crest {20 * np.log10(np.abs(x).max() / np.sqrt((x ** 2).mean())):.1f} dB | DC L/R {x[:, 0].mean():+.5f}/{x[:, 1].mean():+.5f}")
-    print(f"samples at >=0.999: {(np.abs(x) >= 0.999).sum()}")
+    il, tp = m4.lufs(x), m4.true_peak_db(x)
+    print(f"integrated {il:.2f} LUFS | true-peak {tp:.2f} dBTP | PLR {tp - il:.1f} dB | samples at >=0.999: {(np.abs(x) >= 0.999).sum()}")
     seam = np.abs(x[0] - x[-1]).max()
     typical = np.abs(np.diff(x, axis=0)).mean()
     print(f"loop seam |x[0]-x[-1]| = {seam:.4f}  (mean sample step {typical:.4f})")
@@ -42,6 +50,11 @@ def main():
              (5000, 10000, "presence"), (10000, 20000, "air")]
     tot = p[(f >= 20) & (f < 20000)].sum()
     print("band energy %: " + " | ".join(f"{nm} {100 * p[(f >= lo) & (f < hi)].sum() / tot:4.1f}" for lo, hi, nm in bands))
+    fc, lv = m4.ltas_bands(x)
+    sel = (fc >= 150) & (fc <= 8000)
+    ref = -4.6 * np.log2(fc / 1000.0)
+    dev = lv - ref - np.median(lv[sel] - ref[sel])
+    print("tonal deviation vs techno reference slope (dB): " + " ".join(f"{int(c)}:{d:+.0f}" for c, d in zip(fc, dev) if c in (40, 63, 100, 250, 500, 1000, 2000, 4000, 8000, 12500, 16000)))
     # per-8-bar section RMS
     sec = int(8 * bar * sr)
     print("RMS per 8 bars (dBFS): " + " ".join(f"{20 * np.log10(np.sqrt((x[i:i + sec] ** 2).mean()) + 1e-9):.1f}" for i in range(0, n - sec // 2, sec)))
