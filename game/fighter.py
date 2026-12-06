@@ -1,6 +1,7 @@
 """
 Immortal Blades Tournament — Fighter Combat State Machine, True Asymmetric Sprite Animator,
-Non-Gliding Foot-Pinned Locomotion, Combo Cancel System, and Multi-Behavior Fighting AI.
+Non-Gliding Foot-Pinned Locomotion, Just Guard (Perfect Parry), Counter-Hit, Super Armor,
+Guard Crush, Projectile Casting, Combo Cancel System, and Archetype-Aware Fighting AI.
 """
 import math
 import random
@@ -8,7 +9,8 @@ from typing import Dict, Optional, Tuple
 import pygame
 
 from .constants import (
-    GRAVITY, GROUND_Y, LEFT_BOUND, RIGHT_BOUND, MAX_TENSION, ROSTER, MoveData, K,
+    GRAVITY, GROUND_Y, LEFT_BOUND, RIGHT_BOUND, MAX_GUARD, MAX_TENSION, ROSTER, MoveData, K,
+    COL_GOLD_BRIGHT, COL_CRIMSON, COL_FROST, COL_VIOLET,
 )
 
 
@@ -23,7 +25,8 @@ class Fighter:
 
         self.max_hp = int(self.cfg["max_hp"])
         self.hp = self.max_hp
-        self.display_hp = float(self.max_hp)  # Red trailing damage gauge!
+        self.display_hp = float(self.max_hp)
+        self.guard_hp = float(MAX_GUARD)
         self.tension = 35.0
         self.rounds_won = 0
 
@@ -40,28 +43,33 @@ class Fighter:
         self.stun_timer = 0.0
         self.invuln_timer = 0.0
         self.hit_flash_timer = 0.0
+        self.armor_flash_timer = 0.0
+        self.guard_hold_time = 9.0  # time since started holding back (for Just Guard!)
 
         # Active move tracking
         self.active_move: Optional[MoveData] = None
         self.move_hits_done = 0
         self.move_connected = False
         self.vfx_spawned_for_move = False
+        self.projectiles_spawned = 0
+        self.armor_left = 0
         self.combo_count = 0
         self.combo_display_timer = 0.0
         self.combo_damage = 0
         self.last_move_name = ""
         self.super_freeze_triggered = False
 
-        # Input state (human or AI generated per tick)
+        # Input state
         self.inp: Dict[str, bool] = {}
         self.prev_inp: Dict[str, bool] = {}
         self.ai_timer = 0.0
         self.ai_plan = "approach"
-        self.ai_rng = random.Random(2026 + slot * 97)
+        self.ai_rng = random.Random(2026 + slot * 97 + sum(ord(c) for c in char_id))
 
     def reset_for_round(self, start_x: float, facing: int):
         self.hp = self.max_hp
         self.display_hp = float(self.max_hp)
+        self.guard_hp = float(MAX_GUARD)
         self.tension = min(MAX_TENSION, max(35.0, self.tension * 0.6 + 20.0))
         self.x = float(start_x)
         self.y = float(GROUND_Y)
@@ -74,9 +82,13 @@ class Fighter:
         self.stun_timer = 0.0
         self.invuln_timer = 0.0
         self.hit_flash_timer = 0.0
+        self.armor_flash_timer = 0.0
+        self.guard_hold_time = 9.0
         self.active_move = None
         self.move_hits_done = 0
         self.move_connected = False
+        self.projectiles_spawned = 0
+        self.armor_left = 0
         self.combo_count = 0
         self.combo_display_timer = 0.0
         self.combo_damage = 0
@@ -106,8 +118,10 @@ class Fighter:
         self.move_hits_done = 0
         self.move_connected = False
         self.vfx_spawned_for_move = False
+        self.projectiles_spawned = 0
         self.super_freeze_triggered = False
         self.active_move = self.cfg["moves"].get(new_state, None)
+        self.armor_left = self.active_move.armor_hits if self.active_move else 0
 
     def pressed(self, key: str) -> bool:
         return self.inp.get(key, False) and not self.prev_inp.get(key, False)
@@ -141,7 +155,6 @@ class Fighter:
             return None
         if self.move_hits_done >= self.active_move.multi_hit:
             return None
-        # Space multi-hits across the active window cleanly
         if self.active_move.multi_hit > 1 and self.move_hits_done > 0:
             span = max(1, s1 - s0 + 1)
             next_needed = s0 + int((self.move_hits_done / self.active_move.multi_hit) * span)
@@ -149,10 +162,7 @@ class Fighter:
                 return None
 
         ox, oy, hw, hh = self.active_move.hitbox
-        if self.facing >= 0:
-            hx = int(self.x + ox)
-        else:
-            hx = int(self.x - ox - hw)
+        hx = int(self.x + ox) if self.facing >= 0 else int(self.x - ox - hw)
         hy = int(self.y + oy)
         return pygame.Rect(hx, hy, hw, hh)
 
@@ -177,51 +187,71 @@ class Fighter:
         return True
 
     def compute_ai_inputs(self, opponent: "Fighter", dt: float) -> Dict[str, bool]:
-        """
-        Dynamic fighting-game AI with footsies spacing, anti-air launchers, chain combos,
-        defensive blocking against incoming slashes, and clutch Overdrive Super Arts!
-        """
+        """Archetype-aware fighting AI: zoners throw talismans, bruisers trade with armor, assassins/rushdown blitz!"""
         inp = {k: False for k in ("left", "right", "up", "down", "dash", "light", "heavy", "launcher", "special", "super")}
         dist = abs(opponent.x - self.x)
         to_opp = "right" if opponent.x > self.x else "left"
         away_opp = "left" if opponent.x > self.x else "right"
+        style = self.cfg.get("ai_style", "midrange")
 
         self.ai_timer -= dt
         if self.ai_timer <= 0.0:
-            self.ai_timer = self.ai_rng.uniform(0.14, 0.34)
+            self.ai_timer = self.ai_rng.uniform(0.12, 0.30)
             roll = self.ai_rng.random()
-            if opponent.is_attacking and dist < 240*K:
-                self.ai_plan = "block" if roll < 0.56 else ("backstep" if roll < 0.78 else "counter")
-            elif dist > 290*K:
-                self.ai_plan = "dash_in" if roll < 0.45 else ("approach" if roll < 0.85 else "jump_in")
-            elif dist > 160*K:
-                self.ai_plan = "poke" if roll < 0.55 else ("approach" if roll < 0.80 else "special")
+            if opponent.is_attacking and dist < 245 * K:
+                if style == "bruiser" and roll < 0.34:
+                    self.ai_plan = "armor_trade"
+                else:
+                    self.ai_plan = "block" if roll < 0.56 else ("backstep" if roll < 0.78 else "counter")
+            elif dist > 290 * K:
+                if style == "zoner" and roll < 0.58:
+                    self.ai_plan = "zone_cast"
+                elif style in ("rushdown", "assassin") and roll < 0.68:
+                    self.ai_plan = "dash_in"
+                else:
+                    self.ai_plan = "dash_in" if roll < 0.45 else ("approach" if roll < 0.85 else "jump_in")
+            elif dist > 165 * K:
+                if style == "zoner" and roll < 0.42:
+                    self.ai_plan = "zone_cast"
+                elif style in ("rushdown", "assassin") and roll < 0.48:
+                    self.ai_plan = "dash_in"
+                else:
+                    self.ai_plan = "poke" if roll < 0.55 else ("approach" if roll < 0.80 else "special")
             else:
-                self.ai_plan = "pressure" if roll < 0.60 else ("launcher" if roll < 0.80 else "block")
+                self.ai_plan = "pressure" if roll < 0.62 else ("launcher" if roll < 0.82 else "block")
 
         # Smart chain-combo cancel on hit!
         if self.is_attacking and self.move_connected and self.active_move:
-            if self.tension >= 50.0 and "super_art" in self.active_move.cancel_into and self.ai_rng.random() < 0.38:
+            if self.tension >= 50.0 and "super_art" in self.active_move.cancel_into and self.ai_rng.random() < 0.40:
                 inp["super"] = True
                 return inp
-            if "attack_heavy" in self.active_move.cancel_into and self.ai_rng.random() < 0.65:
+            if "attack_heavy" in self.active_move.cancel_into and self.ai_rng.random() < 0.66:
                 inp["heavy"] = True
                 return inp
-            if "special_1" in self.active_move.cancel_into and self.ai_rng.random() < 0.48:
+            if "special_1" in self.active_move.cancel_into and self.ai_rng.random() < 0.50:
                 inp["special"] = True
                 return inp
             if "attack_launcher" in self.active_move.cancel_into and self.ai_rng.random() < 0.35:
                 inp["launcher"] = True
                 return inp
 
-        if not self.is_grounded and dist < 190*K and self.vy > -180 and self.ai_rng.random() < 0.14:
+        if not self.is_grounded and dist < 195 * K and self.vy > -180 and self.ai_rng.random() < 0.16:
             inp["light"] = True
             return inp
 
         if self.ai_plan == "block":
             inp[away_opp] = True
-            if self.ai_rng.random() < 0.3:
+            if self.ai_rng.random() < 0.25:
                 inp["down"] = True
+        elif self.ai_plan == "armor_trade":
+            inp["heavy" if self.ai_rng.random() < 0.65 else "special"] = True
+            self.ai_plan = "pressure"
+        elif self.ai_plan == "zone_cast":
+            if self.tension >= 50.0 and self.ai_rng.random() < 0.26:
+                inp["super"] = True
+            else:
+                inp["special"] = True
+            self.ai_plan = "backstep" if dist < 240 * K else "block"
         elif self.ai_plan == "backstep":
             inp[away_opp] = True
             inp["dash"] = True
@@ -237,42 +267,42 @@ class Fighter:
         elif self.ai_plan == "approach":
             inp[to_opp] = True
         elif self.ai_plan == "poke":
-            if dist < 225*K:
-                if self.tension >= 50.0 and opponent.hp < 420 and self.ai_rng.random() < 0.25:
+            if dist < 235 * K:
+                if self.tension >= 50.0 and opponent.hp < 440 and self.ai_rng.random() < 0.28:
                     inp["super"] = True
-                elif self.ai_rng.random() < 0.55:
+                elif self.ai_rng.random() < 0.52:
                     inp["light"] = True
                 else:
                     inp["heavy"] = True
             else:
                 inp[to_opp] = True
         elif self.ai_plan == "special":
-            if dist < 245*K:
+            if dist < 255 * K:
                 inp["special"] = True
                 self.ai_plan = "block"
             else:
                 inp[to_opp] = True
         elif self.ai_plan == "launcher":
-            if dist < 185*K:
+            if dist < 190 * K:
                 inp["launcher"] = True
                 self.ai_plan = "jump_in"
             else:
                 inp[to_opp] = True
         elif self.ai_plan == "counter":
-            if self.tension >= 50.0 and self.ai_rng.random() < 0.40:
+            if self.tension >= 50.0 and self.ai_rng.random() < 0.42:
                 inp["super"] = True
-            elif dist < 190*K:
+            elif dist < 195 * K:
                 inp["light"] = True
             else:
                 inp[away_opp] = True
         elif self.ai_plan == "pressure":
-            if dist < 175*K:
+            if dist < 185 * K:
                 r = self.ai_rng.random()
-                if r < 0.45:
+                if r < 0.44:
                     inp["light"] = True
-                elif r < 0.78:
+                elif r < 0.76:
                     inp["heavy"] = True
-                elif r < 0.92:
+                elif r < 0.91:
                     inp["special"] = True
                 else:
                     inp["launcher"] = True
@@ -284,16 +314,31 @@ class Fighter:
         self.prev_inp = dict(self.inp)
         self.inp = inp
 
-        # Smooth red trailing damage gauge
+        # Track Just Guard tap timing (pressing back right before impact -> Perfect Parry!)
+        holding_back_now = (self.facing > 0 and inp.get("left")) or (self.facing < 0 and inp.get("right"))
+        held_back_prev = (self.facing > 0 and self.prev_inp.get("left")) or (self.facing < 0 and self.prev_inp.get("right"))
+        if holding_back_now:
+            if not held_back_prev:
+                self.guard_hold_time = 0.0
+            else:
+                self.guard_hold_time += dt
+        else:
+            self.guard_hold_time = 9.0
+
+        # Smooth red trailing damage gauge & slow Guard Gauge recovery
         if self.display_hp > self.hp:
             self.display_hp = max(float(self.hp), self.display_hp - 260.0 * dt)
         else:
             self.display_hp = float(self.hp)
+        if self.state not in ("guard", "hitstun") and self.guard_hp < MAX_GUARD:
+            self.guard_hp = min(MAX_GUARD, self.guard_hp + 13.5 * dt)
 
         if self.invuln_timer > 0.0:
             self.invuln_timer = max(0.0, self.invuln_timer - dt)
         if self.hit_flash_timer > 0.0:
             self.hit_flash_timer = max(0.0, self.hit_flash_timer - dt)
+        if self.armor_flash_timer > 0.0:
+            self.armor_flash_timer = max(0.0, self.armor_flash_timer - dt)
         if self.combo_display_timer > 0.0:
             self.combo_display_timer = max(0.0, self.combo_display_timer - dt)
             if self.combo_display_timer <= 0.0 and opponent.state not in ("hitstun", "knockdown"):
@@ -311,19 +356,28 @@ class Fighter:
         self.state_timer += dt
         cur_frame = self.get_current_frame_index()
 
-        # Passive subtle Tension regen while advancing
+        # Passive Tension regen while advancing
         if self.state in ("walk_fwd", "dash_fwd"):
-            self.tension = min(MAX_TENSION, self.tension + 5.0 * dt)
+            self.tension = min(MAX_TENSION, self.tension + 5.5 * dt)
 
-        # Spawn weapon slash VFX right when active attack frames ignite!
-        if self.is_attacking and self.active_move and not self.vfx_spawned_for_move:
-            if cur_frame >= self.active_move.startup_frames[0]:
+        # Spawn weapon slash VFX & real moving Projectiles when active frames ignite!
+        if self.is_attacking and self.active_move:
+            s0, s1 = self.active_move.startup_frames
+            if not self.vfx_spawned_for_move and cur_frame >= s0:
                 self.vfx_spawned_for_move = True
                 ox, oy, hw, hh = self.active_move.hitbox
                 vx = self.x + self.facing * (ox + hw * 0.45)
                 vy = self.y + oy + hh * 0.45
                 sc = 1.38 if self.active_move.is_super else (1.18 if self.state == "special_1" else 0.96)
                 stage_vfx.spawn_vfx(self.active_move.vfx_slash, vx, vy, self.facing, scale=sc)
+            if self.active_move.projectile_count > 0 and self.projectiles_spawned < self.active_move.projectile_count:
+                span = max(1, s1 - s0)
+                needed_f = s0 + int((self.projectiles_spawned / max(1, self.active_move.projectile_count)) * span)
+                if cur_frame >= needed_f:
+                    px = self.x + self.facing * (88 * K)
+                    py = self.y - (132 + (self.projectiles_spawned % 2) * 32) * K
+                    stage_vfx.spawn_projectile(self, self.active_move, px, py, self.active_move.projectile_speed, self.active_move.projectile_vfx)
+                    self.projectiles_spawned += 1
 
         # Handle Hitstun / Knockdown / Guard Stun recovery
         if self.state == "hitstun":
@@ -339,15 +393,14 @@ class Fighter:
         elif self.state == "guard":
             self.stun_timer -= dt
             self.vx *= max(0.0, 1.0 - 9.0 * dt)
-            holding_back = (self.facing > 0 and inp.get("left")) or (self.facing < 0 and inp.get("right"))
-            if self.stun_timer <= 0.0 and not (holding_back and opponent.is_attacking):
+            if self.stun_timer <= 0.0 and not (holding_back_now and opponent.is_attacking):
                 self.set_state("idle")
         elif self.state == "victory":
             self.vx *= max(0.0, 1.0 - 8.0 * dt)
         elif can_act:
             self._handle_combat_actions(dt, opponent, inp, stage_vfx)
 
-        # Non-gliding Foot-Pinned Locomotion for walk_fwd / walk_back (0.0 px foot slide at 60 FPS!)
+        # Non-gliding Foot-Pinned Locomotion for walk_fwd / walk_back (0.0 px foot slide!)
         if self.state in ("walk_fwd", "walk_back") and self.is_grounded:
             rdx_list = self.char_assets.root_dx_map.get(self.dir_key(), {}).get(self.state)
             if rdx_list:
@@ -357,7 +410,6 @@ class Fighter:
                 step_sign = self.facing if self.state == "walk_fwd" else -self.facing
                 self.x += step_sign * self.cfg["walk_speed"] * dt
         else:
-            # Physics integration for dashes, jumps, lunges, knockback
             self.x += self.vx * dt
             if self.is_grounded and self.state not in ("dash_fwd",):
                 self.vx *= max(0.0, 1.0 - 11.0 * dt)
@@ -383,7 +435,7 @@ class Fighter:
         back_held = (self.facing > 0 and inp.get("left")) or (self.facing < 0 and inp.get("right"))
         down_held = inp.get("down", False)
 
-        # 1. Cancel Window during connected attacks (BlazBlue / DMC3 / Melty Blood combo cancels!)
+        # 1. Combo Cancel Window
         if self.is_attacking and self.active_move:
             if self.move_connected:
                 if self.pressed("super") and "super_art" in self.active_move.cancel_into:
@@ -399,7 +451,6 @@ class Fighter:
                     if self._start_attack("attack_heavy", stage_vfx):
                         return
                 if self.pressed("up") and "jump" in self.active_move.cancel_into and self.is_grounded:
-                    # Jump-cancel out of launcher for DMC3 air rave!!
                     self.vy = self.cfg["jump_vy"]
                     self.vx = self.facing * 220.0 * K
                     self.set_state("jump")
@@ -408,20 +459,17 @@ class Fighter:
                 self.set_state("idle" if self.is_grounded else "jump")
             return
 
-        # 2. Dash / Backstep completion
         if self.state in ("dash_fwd", "backstep"):
             if self.is_anim_finished():
                 self.vx *= 0.4
                 self.set_state("idle")
             return
 
-        # 3. Airborne Attack
         if not self.is_grounded:
             if self.pressed("light") or self.pressed("heavy") or self.pressed("special"):
                 self._start_attack("attack_air", stage_vfx)
             return
 
-        # 4. Grounded Attacks & Specials
         if self.pressed("super") and self.tension >= 50.0:
             if self._start_attack("super_art", stage_vfx):
                 return
@@ -438,7 +486,6 @@ class Fighter:
             self._start_attack("attack_light", stage_vfx)
             return
 
-        # 5. Dash / Backstep
         if self.pressed("dash"):
             if back_held:
                 self.set_state("backstep", force=True)
@@ -453,14 +500,12 @@ class Fighter:
                 self.assets.audio.play_sfx("dash_whoosh")
                 return
 
-        # 6. Jump
         if self.pressed("up"):
             self.vy = self.cfg["jump_vy"]
             self.vx = (self.facing * 265.0 * K) if fwd_held else ((-self.facing * 225.0 * K) if back_held else 0.0)
             self.set_state("jump", force=True)
             return
 
-        # 7. Crouch / Walk / Idle
         if down_held:
             self.set_state("crouch")
         elif fwd_held:
@@ -470,9 +515,9 @@ class Fighter:
         else:
             self.set_state("idle")
 
-    def receive_hit(self, attacker: "Fighter", move: MoveData, stage_vfx) -> Tuple[bool, float]:
+    def receive_hit(self, attacker: "Fighter", move: MoveData, stage_vfx, hit_pos: Optional[Tuple[float, float]] = None) -> Tuple[bool, float]:
         """
-        Resolve hit vs Sacred Mandala Guard!
+        Resolve hit vs Just Guard (Perfect Parry), Sacred Mandala Guard, Guard Crush, Super Armor & Counter-Hit!
         Returns (was_clean_hit, hitstop_seconds).
         """
         if self.invuln_timer > 0.0 or self.hp <= 0:
@@ -481,17 +526,52 @@ class Fighter:
         holding_back = (self.facing > 0 and self.inp.get("left")) or (self.facing < 0 and self.inp.get("right"))
         can_guard = self.is_grounded and not self.is_attacking and self.state not in ("hitstun", "knockdown", "dash_fwd")
 
-        hx = 0.5 * (self.x + attacker.x) + (self.x - attacker.x) * 0.25
-        hy = self.y - 135 * K
+        if hit_pos is not None:
+            hx, hy = hit_pos
+        else:
+            hx = 0.5 * (self.x + attacker.x) + (self.x - attacker.x) * 0.25
+            hy = self.y - 135 * K
 
+        # 1. GUARD / JUST GUARD / GUARD CRUSH
         if holding_back and can_guard:
-            # GUARDED! Spawn golden-indigo Taoist/Buddhist Mandala Shield!
+            # JUST GUARD (Perfect Parry): pressed back within 0.16s of impact!
+            if self.guard_hold_time <= 0.16:
+                self.tension = min(MAX_TENSION, self.tension + 14.0)
+                self.guard_hp = min(MAX_GUARD, self.guard_hp + 12.0)
+                self.set_state("guard", force=True)
+                self.stun_timer = move.blockstun * 0.35
+                self.vx = attacker.facing * (move.pushback * 0.35)
+                self.assets.audio.play_sfx("bell_toll", 0.85)
+                stage_vfx.spawn_vfx("just_parry", hx, hy, self.facing, scale=1.18)
+                stage_vfx.trigger_flash((255, 224, 128), 0.26)
+                stage_vfx.trigger_shake(5.0, 0.09)
+                stage_vfx.push_callout(self.slot, "JUST GUARD!", COL_GOLD_BRIGHT)
+                return False, move.hitstop * 1.10
+
+            # Standard Sacred Mandala Guard — drains Guard Gauge!
+            g_loss = move.guard_dmg / max(1, move.multi_hit)
+            self.guard_hp = max(0.0, self.guard_hp - g_loss)
             dmg = max(1, move.chip_damage // max(1, move.multi_hit))
-            self.hp = max(1, self.hp - dmg)  # Chip doesn't kill cleanly except super
             if move.is_super:
                 self.hp = max(0, self.hp - dmg)
+            else:
+                self.hp = max(1, self.hp - dmg)
             self.tension = min(MAX_TENSION, self.tension + 7.5)
             attacker.tension = min(MAX_TENSION, attacker.tension + move.tension_gain * 0.45)
+
+            if self.guard_hp <= 0.0:
+                # GUARD CRUSH! Shatter defense -> wide-open dizzy stagger!
+                self.guard_hp = 60.0
+                self.set_state("hitstun", force=True)
+                self.stun_timer = 0.82
+                self.vx = attacker.facing * (move.pushback * 0.95)
+                self.assets.audio.play_sfx("hit_slash_heavy")
+                stage_vfx.spawn_vfx("bell_shockwave", hx, hy, attacker.facing, scale=1.15)
+                stage_vfx.trigger_flash((255, 76, 84), 0.34)
+                stage_vfx.trigger_shake(10.0, 0.22)
+                stage_vfx.push_callout(attacker.slot, "GUARD CRUSH!", COL_CRIMSON)
+                return True, move.hitstop * 1.35
+
             self.set_state("guard", force=True)
             self.stun_timer = move.blockstun
             self.vx = attacker.facing * (move.pushback * 0.72)
@@ -500,49 +580,75 @@ class Fighter:
             stage_vfx.trigger_shake(4.0, 0.08)
             return False, move.hitstop * 0.65
 
-        # CLEAN HIT! Apply combo damage scaling (authentic fighting-game proration!)
+        # 2. SUPER ARMOR CHECK (e.g., Ryu Seol-ah's Cathedral Censer slams shrug off 1 non-super hit!)
+        if self.is_attacking and self.armor_left > 0 and not move.is_super:
+            self.armor_left -= 1
+            arm_dmg = max(1, int((move.damage / max(1, move.multi_hit)) * 0.45))
+            self.hp = max(1, self.hp - arm_dmg)
+            self.armor_flash_timer = 0.18
+            self.assets.audio.play_sfx("guard_clang")
+            stage_vfx.spawn_vfx(move.vfx_hit, hx, hy, attacker.facing, scale=0.95)
+            stage_vfx.trigger_shake(5.0, 0.09)
+            stage_vfx.push_callout(self.slot, "SUPER ARMOR!", COL_GOLD_BRIGHT)
+            return False, move.hitstop * 0.80
+
+        # 3. COUNTER-HIT CHECK (struck during startup/active/recovery of an attack!)
+        is_counter = self.is_attacking
+        if is_counter:
+            stage_vfx.push_callout(attacker.slot, "COUNTER HIT!", COL_CRIMSON)
+            stage_vfx.trigger_flash((255, 92, 68), 0.28)
+
+        # 4. CLEAN HIT WITH COMBO PRORATION
         attacker.combo_count += 1
-        attacker.combo_display_timer = 1.65
+        attacker.combo_display_timer = 1.70
         proration = max(0.35, 1.0 - 0.09 * (attacker.combo_count - 1))
-        per_hit_dmg = int(round((move.damage / max(1, move.multi_hit)) * proration))
+        counter_mul = 1.22 if is_counter else 1.0
+        per_hit_dmg = int(round((move.damage / max(1, move.multi_hit)) * proration * counter_mul))
         self.hp = max(0, self.hp - per_hit_dmg)
         attacker.combo_damage += per_hit_dmg
         attacker.tension = min(MAX_TENSION, attacker.tension + move.tension_gain / max(1, move.multi_hit))
-        self.tension = min(MAX_TENSION, self.tension + 6.0)
+        self.tension = min(MAX_TENSION, self.tension + 6.5)
 
-        self.hit_flash_timer = 0.14
-        self.vx = attacker.facing * move.pushback
+        self.hit_flash_timer = 0.15
+        self.vx = attacker.facing * move.pushback * (1.12 if is_counter else 1.0)
         if move.launch_vy < 0.0:
-            self.vy = move.launch_vy
+            self.vy = move.launch_vy * (1.06 if is_counter else 1.0)
             if self.y >= GROUND_Y - 1:
                 self.y -= 4.0
 
         if self.hp <= 0 or move.knockdown:
             self.set_state("knockdown", force=True)
             if self.hp <= 0:
-                self.vy = min(self.vy, -420.0 * K)
-                self.vx = attacker.facing * 390.0 * K
+                self.vy = -480.0 * K
+                self.vx = attacker.facing * 420.0 * K
                 self.assets.audio.play_sfx("ko_gong")
+                stage_vfx.trigger_flash((255, 224, 185), 0.45)
                 stage_vfx.trigger_shake(14.0, 0.35)
+            else:
+                self.assets.audio.play_sfx(move.sfx_hit)
+                stage_vfx.trigger_shake(8.5, 0.16)
         else:
             self.set_state("hitstun", force=True)
-            self.stun_timer = move.hitstun
+            self.stun_timer = move.hitstun * (1.18 if is_counter else 1.0)
+            self.assets.audio.play_sfx(move.sfx_hit)
+            stage_vfx.trigger_shake(6.5 if is_counter else 5.0, 0.11)
 
-        self.assets.audio.play_sfx(move.sfx_hit)
-        spark_sc = 1.45 if move.is_super else (1.15 if move.damage >= 100 else 0.90)
-        stage_vfx.spawn_vfx(move.vfx_hit, hx, hy, attacker.facing, scale=spark_sc)
-        stage_vfx.trigger_shake(11.0 if move.is_super else (7.5 if move.damage >= 100 else 4.5), move.hitstop + 0.06)
-        return True, move.hitstop
+        sp_scale = 1.32 if (move.is_super or is_counter) else (1.15 if move.damage >= 100 else 0.92)
+        stage_vfx.spawn_vfx(move.vfx_hit, hx, hy, attacker.facing, scale=sp_scale)
+        return True, move.hitstop + (0.045 if is_counter else 0.0)
 
     def draw(self, screen: pygame.Surface, cam_x: int, cam_y: int):
+        f_idx = self.get_current_frame_index()
         frames = self.char_assets.frames[self.dir_key()][self.state]
-        fr = frames[self.get_current_frame_index()]
-        # True 3D asymmetric sprite (NEVER flipped); tight-cropped frame placed by its feet-anchor offsets
-        dx = int(self.x) - cam_x + fr.ox
-        dy = int(self.y) + cam_y + fr.oy
-        screen.blit(fr.surf, (dx, dy))
+        fr = frames[f_idx % len(frames)]
+        surf = fr.surf
         if self.hit_flash_timer > 0.0:
-            flash = fr.surf.copy()
-            flash.fill((255, 120, 120, 255), special_flags=pygame.BLEND_RGBA_MULT)
-            flash.set_alpha(150)
-            screen.blit(flash, (dx, dy))
+            surf = surf.copy()
+            surf.fill((86, 26, 26, 0), special_flags=pygame.BLEND_RGBA_ADD)
+        elif self.armor_flash_timer > 0.0:
+            surf = surf.copy()
+            surf.fill((58, 42, 12, 0), special_flags=pygame.BLEND_RGBA_ADD)
+        elif self.is_attacking and self.armor_left > 0:
+            surf = surf.copy()
+            surf.fill((22, 16, 4, 0), special_flags=pygame.BLEND_RGBA_ADD)
+        screen.blit(surf, (int(self.x - cam_x + fr.ox), int(self.y + cam_y + fr.oy)))

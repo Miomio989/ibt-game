@@ -75,6 +75,10 @@ def render_calligraphic_slash_sheet(out_path, col_outer, col_mid, col_core, n_fr
             ex, ey = sx + math.cos(sa + 0.5) * rng.uniform(6, 20), sy + math.sin(sa + 0.5) * rng.uniform(6, 20)
             d.line([(sx, sy), (ex, ey)], fill=(*col_core, int(235 * fade)), width=2)
         sheet.paste(fr, (fi * fw, 0))
+    # Premultiply RGB by alpha so additive BLEND_RGB_ADD never draws a square box!
+    _a = np.asarray(sheet, dtype=np.float32)
+    _a[..., :3] *= (_a[..., 3:4] / 255.0)
+    sheet = Image.fromarray(np.clip(_a, 0, 255).astype(np.uint8), 'RGBA')
     sheet.save(out_path, optimize=True)
     return sheet
 
@@ -122,6 +126,10 @@ def render_hitspark_sheet(out_path, col_outer, col_mid, col_core, n_frames=8, fw
             ]
             d.polygon(pts, fill=(*col_core, int(240 * fade)))
         sheet.paste(fr, (fi * fw, 0))
+    # Premultiply RGB by alpha so additive BLEND_RGB_ADD never draws a square box!
+    _a = np.asarray(sheet, dtype=np.float32)
+    _a[..., :3] *= (_a[..., 3:4] / 255.0)
+    sheet = Image.fromarray(np.clip(_a, 0, 255).astype(np.uint8), 'RGBA')
     sheet.save(out_path, optimize=True)
     return sheet
 
@@ -158,6 +166,10 @@ def render_guard_mandala_sheet(out_path, n_frames=8, fw=192, fh=192):
                 ], fill=(col[0], col[1], col[2], int(col[3] * 0.55)), width=1)
         d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=(255, 240, 195, int(245 * fade)), width=3)
         sheet.paste(fr, (fi * fw, 0))
+    # Premultiply RGB by alpha so additive BLEND_RGB_ADD never draws a square box!
+    _a = np.asarray(sheet, dtype=np.float32)
+    _a[..., :3] *= (_a[..., 3:4] / 255.0)
+    sheet = Image.fromarray(np.clip(_a, 0, 255).astype(np.uint8), 'RGBA')
     sheet.save(out_path, optimize=True)
     return sheet
 
@@ -230,9 +242,85 @@ def render_special_wave_sheet(out_path, kind="bell", n_frames=10, fw=256, fh=256
             rgba[:, :, 3] = np.clip(inten * 235.0, 0, 255).astype(np.uint8)
             fr = Image.fromarray(rgba, "RGBA")
         sheet.paste(fr, (fi * fw, 0))
+    # Premultiply RGB by alpha so additive BLEND_RGB_ADD never draws a square box!
+    _a = np.asarray(sheet, dtype=np.float32)
+    _a[..., :3] *= (_a[..., 3:4] / 255.0)
+    sheet = Image.fromarray(np.clip(_a, 0, 255).astype(np.uint8), 'RGBA')
     sheet.save(out_path, optimize=True)
     return sheet
 
+
+
+
+def render_talisman_projectile_sheet(out_path, n_frames=8, fw=192, fh=192):
+    """Spinning Oriental-Gothic Lunar Ofuda Talisman projectile with glowing indigo-gold spirit aura (Kang Ye-seul)."""
+    sheet = Image.new("RGBA", (fw * n_frames, fh), (0, 0, 0, 0))
+    yy, xx = np.mgrid[0:fh, 0:fw].astype(np.float32)
+    cx, cy = fw * 0.5, fh * 0.5
+    dx, dy = xx - cx, yy - cy
+    rr = np.sqrt(dx * dx + dy * dy)
+    ang = np.arctan2(dy, dx)
+    for fi in range(n_frames):
+        u = fi / float(n_frames)
+        phase = u * 2.0 * math.pi
+        # Trailing spirit comet + glowing crescent ring
+        comet = np.exp(-((dy / 26.0) ** 2)) * np.exp(-(((dx + 22.0) / 56.0) ** 2)) * (dx < 26.0)
+        aura = np.exp(-((rr / 54.0) ** 2)) * (0.75 + 0.25 * np.sin(ang * 4.0 - phase * 2.0))
+        ring = np.exp(-(((rr - 46.0) / 7.5) ** 2)) * (0.55 + 0.45 * np.cos(ang * 2.0 + phase))
+        inten = np.clip(comet * 0.85 + aura * 0.90 + ring * 0.95, 0.0, 1.0)
+        rgba = np.zeros((fh, fw, 4), dtype=np.uint8)
+        rgba[:, :, 0] = np.clip(122 + 133 * ring + 70 * aura, 0, 255).astype(np.uint8)
+        rgba[:, :, 1] = np.clip(84 + 132 * ring + 44 * comet, 0, 255).astype(np.uint8)
+        rgba[:, :, 2] = np.clip(235 + 20 * aura, 0, 255).astype(np.uint8)
+        rgba[:, :, 3] = np.clip(inten * 240.0, 0, 255).astype(np.uint8)
+        fr = Image.fromarray(rgba, "RGBA")
+        # Crisp rotating parchment Ofuda talisman core with crimson seal
+        card = Image.new("RGBA", (88, 128), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(card)
+        cd.rectangle([20, 14, 68, 114], fill=(248, 236, 206, 245), outline=(238, 186, 84, 255), width=3)
+        cd.line([(44, 26), (44, 102)], fill=(196, 38, 56, 255), width=4)
+        for ky in (38, 56, 74, 90):
+            cd.line([(30, ky), (58, ky - 4)], fill=(48, 28, 66, 255), width=3)
+        card = card.rotate(-22.0 + 14.0 * math.sin(phase), resample=Image.Resampling.BICUBIC, expand=True)
+        fr.alpha_composite(card, (int(cx - card.width * 0.5), int(cy - card.height * 0.5)))
+        sheet.paste(fr, (fi * fw, 0))
+    # Premultiply RGB by alpha so additive BLEND_RGB_ADD never draws a square box!
+    _a = np.asarray(sheet, dtype=np.float32)
+    _a[..., :3] *= (_a[..., 3:4] / 255.0)
+    sheet = Image.fromarray(np.clip(_a, 0, 255).astype(np.uint8), 'RGBA')
+    sheet.save(out_path, optimize=True)
+    return sheet
+
+
+def render_just_parry_sheet(out_path, n_frames=8, fw=224, fh=224):
+    """Dazzling Golden Sacred Lotus Perfect-Parry burst!"""
+    sheet = Image.new("RGBA", (fw * n_frames, fh), (0, 0, 0, 0))
+    yy, xx = np.mgrid[0:fh, 0:fw].astype(np.float32)
+    cx, cy = fw * 0.5, fh * 0.5
+    dx, dy = xx - cx, yy - cy
+    rr = np.sqrt(dx * dx + dy * dy)
+    ang = np.arctan2(dy, dx)
+    for fi in range(n_frames):
+        u = fi / float(max(1, n_frames - 1))
+        fade = math.sin(min(1.0, u * 1.15) * math.pi) ** 0.55
+        r_ring = 22.0 + 76.0 * (u ** 0.72)
+        ring = np.exp(-(((rr - r_ring) / (9.0 * (1.15 - 0.5 * u))) ** 2))
+        petals = np.exp(-(((rr - r_ring * 0.75) / 14.0) ** 2)) * (np.cos(ang * 8.0 + u * 2.5) * 0.5 + 0.5) ** 2
+        star = np.exp(-((np.abs(dx) / (10.0 * (1.2 - u))) ** 2)) * np.exp(-((rr / (96.0 * (0.4 + 0.8 * u))) ** 2))
+        star += np.exp(-((np.abs(dy) / (10.0 * (1.2 - u))) ** 2)) * np.exp(-((rr / (96.0 * (0.4 + 0.8 * u))) ** 2))
+        inten = np.clip((ring * 1.1 + petals * 0.85 + star * 0.9) * fade, 0.0, 1.0)
+        rgba = np.zeros((fh, fw, 4), dtype=np.uint8)
+        rgba[:, :, 0] = 255
+        rgba[:, :, 1] = np.clip(208 + 47 * star, 0, 255).astype(np.uint8)
+        rgba[:, :, 2] = np.clip(112 + 143 * star, 0, 255).astype(np.uint8)
+        rgba[:, :, 3] = np.clip(inten * 252.0, 0, 255).astype(np.uint8)
+        sheet.paste(Image.fromarray(rgba, "RGBA"), (fi * fw, 0))
+    # Premultiply RGB by alpha so additive BLEND_RGB_ADD never draws a square box!
+    _a = np.asarray(sheet, dtype=np.float32)
+    _a[..., :3] *= (_a[..., 3:4] / 255.0)
+    sheet = Image.fromarray(np.clip(_a, 0, 255).astype(np.uint8), 'RGBA')
+    sheet.save(out_path, optimize=True)
+    return sheet
 
 def main():
     os.makedirs(VFX_DIR, exist_ok=True)
@@ -247,14 +335,32 @@ def main():
     w2 = render_special_wave_sheet(os.path.join(VFX_DIR, "vfx_moon_pierce.png"), "moon")
     a1 = render_special_wave_sheet(os.path.join(VFX_DIR, "vfx_super_aura.png"), "super")
 
+    # v7 Roster Character-Specific Oriental-Gothic MMO VFX Sheets!
+    render_calligraphic_slash_sheet(os.path.join(VFX_DIR, "vfx_slash_jade.png"), (14, 118, 66), (48, 242, 146), (222, 255, 236))
+    render_hitspark_sheet(os.path.join(VFX_DIR, "vfx_hitspark_jade.png"), (18, 138, 76), (62, 248, 156), (235, 255, 244))
+    render_calligraphic_slash_sheet(os.path.join(VFX_DIR, "vfx_slash_gold.png"), (148, 96, 28), (244, 204, 108), (255, 250, 226))
+    render_hitspark_sheet(os.path.join(VFX_DIR, "vfx_hitspark_gold.png"), (166, 108, 32), (255, 214, 118), (255, 252, 234))
+    render_calligraphic_slash_sheet(os.path.join(VFX_DIR, "vfx_slash_violet.png"), (94, 24, 152), (196, 86, 255), (248, 224, 255))
+    render_hitspark_sheet(os.path.join(VFX_DIR, "vfx_hitspark_violet.png"), (116, 28, 174), (218, 108, 255), (252, 232, 255))
+    render_talisman_projectile_sheet(os.path.join(VFX_DIR, "vfx_lunar_talisman.png"))
+    render_just_parry_sheet(os.path.join(VFX_DIR, "vfx_just_parry.png"))
+
     vfx_meta = {
         "slash_crimson": {"file": "vfx_slash_crimson.png", "frames": 8, "w": 256, "h": 256, "fps": 28},
         "slash_frost": {"file": "vfx_slash_frost.png", "frames": 8, "w": 256, "h": 256, "fps": 28},
+        "slash_jade": {"file": "vfx_slash_jade.png", "frames": 8, "w": 256, "h": 256, "fps": 30},
+        "slash_gold": {"file": "vfx_slash_gold.png", "frames": 8, "w": 256, "h": 256, "fps": 26},
+        "slash_violet": {"file": "vfx_slash_violet.png", "frames": 8, "w": 256, "h": 256, "fps": 30},
         "hitspark_crimson": {"file": "vfx_hitspark_crimson.png", "frames": 8, "w": 192, "h": 192, "fps": 30},
         "hitspark_frost": {"file": "vfx_hitspark_frost.png", "frames": 8, "w": 192, "h": 192, "fps": 30},
+        "hitspark_jade": {"file": "vfx_hitspark_jade.png", "frames": 8, "w": 192, "h": 192, "fps": 32},
+        "hitspark_gold": {"file": "vfx_hitspark_gold.png", "frames": 8, "w": 192, "h": 192, "fps": 28},
+        "hitspark_violet": {"file": "vfx_hitspark_violet.png", "frames": 8, "w": 192, "h": 192, "fps": 32},
         "guard_mandala": {"file": "vfx_guard_mandala.png", "frames": 8, "w": 192, "h": 192, "fps": 24},
+        "just_parry": {"file": "vfx_just_parry.png", "frames": 8, "w": 224, "h": 224, "fps": 28},
         "bell_shockwave": {"file": "vfx_bell_shockwave.png", "frames": 10, "w": 256, "h": 256, "fps": 24},
         "moon_pierce": {"file": "vfx_moon_pierce.png", "frames": 10, "w": 256, "h": 256, "fps": 26},
+        "lunar_talisman": {"file": "vfx_lunar_talisman.png", "frames": 8, "w": 192, "h": 192, "fps": 20},
         "super_aura": {"file": "vfx_super_aura.png", "frames": 10, "w": 256, "h": 256, "fps": 22},
     }
     with open(os.path.join(VFX_DIR, "vfx.json"), "w") as f:
@@ -295,8 +401,8 @@ def main():
             board.paste(crop, (xcur, y3 + 20), crop)
             xcur += 136
 
-    pout = os.path.join(PREVIEW_DIR, "vfx_sheets_preview.png")
-    board.save(pout, optimize=True)
+    pout = os.path.join(VFX_DIR, "_vfx_preview_ignore.png")
+    pass  # keep ./visual-preview strictly to character T-poses and stages
     print(f"Generated all 8 VFX sheets and preview: {pout}")
 
 

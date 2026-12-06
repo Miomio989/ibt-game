@@ -1,7 +1,7 @@
 """
-Immortal Blades Tournament — Main 60 FPS PyGame Fighting Engine.
-Supports Player vs CPU and CPU vs CPU modes, fixed-step combat loop, hitstop freeze frames,
-body pushbox separation, Overdrive Super portrait cut-ins, and automated headless verification.
+Immortal Blades Tournament — Main 60 FPS PyGame Fighting Engine (v0.00.0.7).
+Supports 6 playable heroines, 8 parallax stages with wet-floor reflections, Player vs CPU & CPU vs CPU,
+Just Guard (Perfect Parry), Counter-Hits, Super Armor, Guard Crush, Projectile Clashes & Super Cut-Ins.
 """
 import os
 import sys
@@ -10,6 +10,7 @@ import pygame
 
 from .constants import (
     SCREEN_W, SCREEN_H, FPS, TITLE, ROSTER_ORDER, ROUND_TIME_SEC, ROUNDS_TO_WIN, K, STAGE_W,
+    COL_GOLD_BRIGHT,
 )
 from .assets_loader import AssetBundle, DEFAULT_STAGE
 from .stage_vfx import StageAndVFX
@@ -47,12 +48,11 @@ class ImmortalBladesEngine:
         self.assets.load_all()
         self.stage_vfx = StageAndVFX(self.assets)
         self.ui = GameUI(self.assets)
-        self.stage_idx = 0          # index into assets.stage_list; == len(list) means RANDOM
+        self.stage_idx = 0
         self.ui.stage_label = self.assets.stage_list[0]["label"] if self.assets.stage_list else ""
 
-        # App State Machine: title -> select -> versus -> fight -> match_end
         self.app_state = "title"
-        self.mode = "pvc"  # "pvc" (Player vs CPU) or "cvc" (CPU vs CPU)
+        self.mode = "pvc"
         self.menu_idx = 0
         self.show_controls = False
         self.p1_select_idx = 0
@@ -61,21 +61,19 @@ class ImmortalBladesEngine:
         self.versus_timer = 0.0
         self.elapsed = 0.0
 
-        # Match State
         self.p1: Optional[Fighter] = None
         self.p2: Optional[Fighter] = None
         self.round_num = 1
         self.round_timer = float(ROUND_TIME_SEC)
-        self.phase = "intro"  # intro -> active -> ko_slow -> round_over -> match_over
+        self.phase = "intro"
         self.phase_timer = 0.0
         self.hitstop_timer = 0.0
-        self.super_cutin: Optional[tuple] = None  # (char_id, move_name, slot, timer)
+        self.super_cutin: Optional[tuple] = None
         self.match_winner: Optional[Fighter] = None
         self.match_menu_idx = 0
 
         self.assets.audio.start_music()
 
-    # ------------------------------------------------------------ stage management
     def _apply_stage(self, sid: str):
         if sid != self.assets.stage_id:
             self.assets.load_stage(sid)
@@ -96,15 +94,15 @@ class ImmortalBladesEngine:
 
     def start_match(self):
         self._choose_stage()
-        c1 = ROSTER_ORDER[self.p1_select_idx]
-        c2 = ROSTER_ORDER[self.p2_select_idx]
+        c1 = ROSTER_ORDER[self.p1_select_idx % len(ROSTER_ORDER)]
+        c2 = ROSTER_ORDER[self.p2_select_idx % len(ROSTER_ORDER)]
         p1_cpu = (self.mode == "cvc")
         self.p1 = Fighter(0, c1, self.assets, start_x=STAGE_W * 0.5 - 330.0, facing=1, is_cpu=p1_cpu)
         self.p2 = Fighter(1, c2, self.assets, start_x=STAGE_W * 0.5 + 330.0, facing=-1, is_cpu=True)
         self.round_num = 1
         self.match_winner = None
         self.match_menu_idx = 0
-        self.assets.audio.next_fight_track()   # rotate through the fight OST
+        self.assets.audio.next_fight_track()
         self._start_round()
         self.app_state = "versus"
         self.versus_timer = 0.0
@@ -120,7 +118,6 @@ class ImmortalBladesEngine:
         self.super_cutin = None
 
     def _handle_key_event(self, key: int) -> bool:
-        """Returns False if user requested Quit."""
         if self.app_state == "title":
             if self.show_controls:
                 if key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_SPACE, pygame.K_z, pygame.K_j):
@@ -157,8 +154,8 @@ class ImmortalBladesEngine:
                     self.p1_locked = False
                 else:
                     self.app_state = "title"
-            elif key in (pygame.K_LEFT, pygame.K_a, pygame.K_RIGHT, pygame.K_d):
-                delta = -1 if key in (pygame.K_LEFT, pygame.K_a) else 1
+            elif key in (pygame.K_LEFT, pygame.K_a, pygame.K_RIGHT, pygame.K_d, pygame.K_UP, pygame.K_w, pygame.K_DOWN, pygame.K_s):
+                delta = -1 if key in (pygame.K_LEFT, pygame.K_a, pygame.K_UP, pygame.K_w) else 1
                 self.assets.audio.play_sfx("menu_move")
                 if not self.p1_locked:
                     self.p1_select_idx = (self.p1_select_idx + delta) % len(ROSTER_ORDER)
@@ -173,7 +170,7 @@ class ImmortalBladesEngine:
                     self._preview_stage()
 
         elif self.app_state == "stage_select":
-            n = len(self.assets.stage_list) + 1      # + RANDOM tile
+            n = len(self.assets.stage_list) + 1
             if key in (pygame.K_LEFT, pygame.K_a, pygame.K_RIGHT, pygame.K_d):
                 self.stage_idx = (self.stage_idx + (-1 if key in (pygame.K_LEFT, pygame.K_a) else 1)) % n
                 self.assets.audio.play_sfx("menu_move")
@@ -212,7 +209,7 @@ class ImmortalBladesEngine:
         return True
 
     def _resolve_pushbox_and_combat(self):
-        # 1. Body pushbox separation so fighters never overlap awkwardly
+        # 1. Body pushbox separation
         min_sep = 86.0 * K
         dx = self.p2.x - self.p1.x
         if abs(dx) < min_sep and abs(self.p1.y - self.p2.y) < 130.0 * K:
@@ -231,7 +228,7 @@ class ImmortalBladesEngine:
                 self.super_cutin = (f.char_id, f.active_move.name, f.slot, 0.72)
                 self.hitstop_timer = max(self.hitstop_timer, 0.42)
 
-        # 3. Resolve Active Hitboxes vs Opponent Hurtboxes
+        # 3. Resolve Active Melee Hitboxes vs Opponent Hurtboxes
         for atk, dfn in ((self.p1, self.p2), (self.p2, self.p1)):
             hb = atk.get_active_hitbox()
             if hb is not None and hb.colliderect(dfn.get_hurtbox()):
@@ -239,6 +236,32 @@ class ImmortalBladesEngine:
                 atk.move_connected = True
                 _, hstop = dfn.receive_hit(atk, atk.active_move, self.stage_vfx)
                 self.hitstop_timer = max(self.hitstop_timer, hstop)
+
+        # 4. Resolve Projectile-vs-Projectile Clashes & Projectile-vs-Fighter Hits!
+        projs = self.stage_vfx.projectiles
+        for i in range(len(projs)):
+            if projs[i].done:
+                continue
+            for j in range(i + 1, len(projs)):
+                if projs[j].done or projs[i].owner_slot == projs[j].owner_slot:
+                    continue
+                if projs[i].get_hitbox().colliderect(projs[j].get_hitbox()):
+                    projs[i].done = True
+                    projs[j].done = True
+                    mx = 0.5 * (projs[i].x + projs[j].x)
+                    my = 0.5 * (projs[i].y + projs[j].y)
+                    self.stage_vfx.spawn_vfx("just_parry", mx, my, 1, scale=1.05)
+                    self.assets.audio.play_sfx("guard_clang")
+                    break
+        for p in projs:
+            if p.done:
+                continue
+            target = self.p2 if p.owner_slot == 0 else self.p1
+            if p.get_hitbox().colliderect(target.get_hurtbox()):
+                p.done = True
+                p.owner.move_connected = True
+                _, hstop = target.receive_hit(p.owner, p.move, self.stage_vfx, hit_pos=(p.x, p.y))
+                self.hitstop_timer = max(self.hitstop_timer, hstop * 0.85)
 
     def step_simulation(self, dt: float):
         self.elapsed += dt
@@ -255,7 +278,6 @@ class ImmortalBladesEngine:
                 self.app_state = "fight"
             return
 
-        # FIGHT LOOP
         if self.super_cutin is not None:
             cid, mname, slot, ct = self.super_cutin
             ct -= dt
@@ -283,7 +305,6 @@ class ImmortalBladesEngine:
                 self.phase_timer = 0.0
         elif self.phase == "ko_slow":
             if self.phase_timer >= 1.35:
-                # Award Round Win
                 if self.p1.hp > self.p2.hp:
                     self.p1.rounds_won += 1
                     self.p1.set_state("victory", force=True)
@@ -328,10 +349,10 @@ class ImmortalBladesEngine:
             self.ui.draw_versus_splash(self.screen, self.p1.char_id, self.p2.char_id, self.versus_timer / 2.2)
         elif self.app_state == "fight":
             self.stage_vfx.draw_background(self.screen)
+            self.stage_vfx.draw_fighter_reflections(self.screen, (self.p1, self.p2))
             self.stage_vfx.draw_fighter_shadows(self.screen, (self.p1, self.p2))
 
             cx, cy = self.stage_vfx.get_camera_offset()
-            # Draw attacking fighter in front for razor blade clarity!
             order = (self.p2, self.p1) if self.p1.is_attacking else (self.p1, self.p2)
             for f in order:
                 f.draw(self.screen, cx, cy)
@@ -341,7 +362,7 @@ class ImmortalBladesEngine:
             banner, sub = "", ""
             if self.phase == "intro":
                 if self.phase_timer < 1.1:
-                    banner, sub = f"ROUND {self.round_num}", "SANCTUM OF THE CRIMSON LOTUS ROSE"
+                    banner, sub = f"ROUND {self.round_num}", self.ui.stage_label or "SANCTUM OF THE CRIMSON LOTUS ROSE"
                 else:
                     banner, sub = "BLADES DRAWN!", "FIGHT!"
             elif self.phase == "ko_slow":
@@ -355,7 +376,10 @@ class ImmortalBladesEngine:
                 else:
                     banner, sub = "DOUBLE K.O.", "DRAW ROUND"
 
-            self.ui.draw_combat_hud(self.screen, self.p1, self.p2, self.round_num, self.round_timer, banner, sub, self.super_cutin)
+            self.ui.draw_combat_hud(
+                self.screen, self.p1, self.p2, self.round_num, self.round_timer,
+                banner, sub, self.super_cutin, callouts=self.stage_vfx.callouts,
+            )
             if self.phase == "match_over" and self.match_winner is not None:
                 self.ui.draw_match_end_overlay(self.screen, self.match_winner, self.match_menu_idx)
 
@@ -376,53 +400,47 @@ class ImmortalBladesEngine:
         pygame.quit()
 
     def capture_headless_previews(self, out_dir: str):
-        """Run a headless CPU vs CPU combat simulation and save crisp 1366x768 engine verification screenshots!"""
+        """Run a headless multi-fighter verification capture across Title, 6-Fighter Select & Combat."""
         os.makedirs(out_dir, exist_ok=True)
-        # 1. Capture Title Screen
         self.app_state = "title"
         self.step_simulation(0.05)
         self.render()
         pygame.image.save(self.screen, os.path.join(out_dir, "gameplay_title_preview.png"))
 
-        # 2. Run CPU vs CPU Combat until an explosive weapon clash happens!
         self.mode = "cvc"
-        self.p1_select_idx = 0
-        self.p2_select_idx = 1
+        self.p1_select_idx = 3  # Ryu Seol-ah
+        self.p2_select_idx = 4  # Kang Ye-seul
+        self.app_state = "select"
+        self.p1_locked = True
+        self.render()
+        pygame.image.save(self.screen, os.path.join(out_dir, "gameplay_select_preview.png"))
+
+        self.stage_idx = 6  # Rain Chapel of the Black Lotus (wet mirror floor!)
         self.start_match()
         self.app_state = "fight"
         self.phase = "active"
         self.phase_timer = 0.0
         self.p1.tension = 65.0
-        self.p2.tension = 55.0
+        self.p2.tension = 65.0
 
-        # Also capture Character Select screen
-        self.app_state = "select"
-        self.p1_locked = False
-        self.render()
-        pygame.image.save(self.screen, os.path.join(out_dir, "gameplay_select_preview.png"))
-
-        self.app_state = "fight"
         best_frame = None
         for tick in range(420):
             self.step_simulation(1.0 / 60.0)
-            # Capture a clean dramatic mid-distance clash where BOTH fighters and combat VFX read clearly!
             sep = abs(self.p1.x - self.p2.x)
-            if best_frame is None and tick > 55 and 155 * K <= sep <= 270 * K and len(self.stage_vfx.vfx_list) >= 1 and (self.p1.is_attacking or self.p2.is_attacking):
+            if best_frame is None and tick > 45 and 155 * K <= sep <= 340 * K and (len(self.stage_vfx.vfx_list) >= 1 or len(self.stage_vfx.projectiles) >= 1):
                 self.render()
                 best_frame = self.screen.copy()
                 break
         if best_frame is None:
-            # Force a signature clash showcase pose if AI played overly defensive
-            self.p1.x, self.p2.x = STAGE_W * 0.5 - 150.0, STAGE_W * 0.5 + 150.0
+            self.p1.x, self.p2.x = STAGE_W * 0.5 - 165.0, STAGE_W * 0.5 + 165.0
             self.p1.facing, self.p2.facing = 1, -1
-            self.p1._start_attack("special_1", self.stage_vfx)
-            self.p2._start_attack("attack_heavy", self.stage_vfx)
-            for _ in range(18):
+            self.p1._start_attack("attack_heavy", self.stage_vfx)
+            self.p2._start_attack("special_1", self.stage_vfx)
+            for _ in range(14):
                 self.step_simulation(1.0 / 60.0)
             self.render()
             best_frame = self.screen.copy()
 
-        out_combat = os.path.join(out_dir, "gameplay_combat_preview.png")
-        pygame.image.save(best_frame, out_combat)
+        pygame.image.save(best_frame, os.path.join(out_dir, "gameplay_combat_preview.png"))
         pygame.quit()
         print(f"[Engine Test] Saved real 1366x768 PyGame captures to {out_dir}")

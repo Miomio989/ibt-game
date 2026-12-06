@@ -13,6 +13,27 @@
     "h": 256,
     "fps": 28
   },
+  "slash_jade": {
+    "file": "vfx_slash_jade.png",
+    "frames": 8,
+    "w": 256,
+    "h": 256,
+    "fps": 30
+  },
+  "slash_gold": {
+    "file": "vfx_slash_gold.png",
+    "frames": 8,
+    "w": 256,
+    "h": 256,
+    "fps": 26
+  },
+  "slash_violet": {
+    "file": "vfx_slash_violet.png",
+    "frames": 8,
+    "w": 256,
+    "h": 256,
+    "fps": 30
+  },
   "hitspark_crimson": {
     "file": "vfx_hitspark_crimson.png",
     "frames": 8,
@@ -27,12 +48,40 @@
     "h": 192,
     "fps": 30
   },
+  "hitspark_jade": {
+    "file": "vfx_hitspark_jade.png",
+    "frames": 8,
+    "w": 192,
+    "h": 192,
+    "fps": 32
+  },
+  "hitspark_gold": {
+    "file": "vfx_hitspark_gold.png",
+    "frames": 8,
+    "w": 192,
+    "h": 192,
+    "fps": 28
+  },
+  "hitspark_violet": {
+    "file": "vfx_hitspark_violet.png",
+    "frames": 8,
+    "w": 192,
+    "h": 192,
+    "fps": 32
+  },
   "guard_mandala": {
     "file": "vfx_guard_mandala.png",
     "frames": 8,
     "w": 192,
     "h": 192,
     "fps": 24
+  },
+  "just_parry": {
+    "file": "vfx_just_parry.png",
+    "frames": 8,
+    "w": 224,
+    "h": 224,
+    "fps": 28
   },
   "bell_shockwave": {
     "file": "vfx_bell_shockwave.png",
@@ -47,6 +96,13 @@
     "w": 256,
     "h": 256,
     "fps": 26
+  },
+  "lunar_talisman": {
+    "file": "vfx_lunar_talisman.png",
+    "frames": 8,
+    "w": 192,
+    "h": 192,
+    "fps": 20
   },
   "super_aura": {
     "file": "vfx_super_aura.png",

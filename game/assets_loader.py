@@ -271,6 +271,7 @@ class AssetBundle:
             self.vfx_frames[vname] = frames
             self.vfx_fps[vname] = float(vinfo["fps"])
 
-        # Load both playable fighters
-        for cid in ("baek_yeonhwa", "yoon_seolrin"):
+        # Load all playable fighters in ROSTER_ORDER
+        from .constants import ROSTER_ORDER
+        for cid in ROSTER_ORDER:
             self.chars[cid] = CharacterAssets(cid)
