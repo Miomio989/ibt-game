@@ -85,6 +85,7 @@ def expr_from_motion(doc: dict, fi: int, default: str = "neutral") -> str:
 
 
 def shrink_faces(char, size):
+    e3d.TEX_MAX = 512   # v9: sprite-density texture prefilter (moire fix); portraits reset it to None
     for n, m in list(char.materials.items()):
         if n.startswith("face") and m.albedo_img is not None and m.albedo_img.width != size:
             char.materials[n] = dataclasses.replace(m, albedo_img=m.albedo_img.resize((size, size), Image.Resampling.LANCZOS))
@@ -102,7 +103,7 @@ def render_canvas(char, pose, roff, yaw, expr, motion_vec=(0.0, 0.0, 0.0)):
         rim_dir=(-key_x * 1.15, 0.44, -0.74),
         rim_color=RIM_COLORS.get(char.char_id, (0.86, 0.88, 1.0)),
         sky_fill=(0.34, 0.32, 0.48), ground_fill=(0.40, 0.26, 0.22),
-        outline_scale=0.54, render_mode=0, mat_overrides=mat_ov, motion_vec=motion_vec,
+        outline_scale=0.80, render_mode=0, mat_overrides=mat_ov, motion_vec=motion_vec,
     )
 
 
@@ -427,6 +428,7 @@ def render_portrait(char, which, w, h, out_path, bg):
 
 
 def bake_portraits(char):
+    e3d.TEX_MAX = None
     d = os.path.join(OUT, char.char_id)
     os.makedirs(d, exist_ok=True)
     spec = PORTRAIT_SPECS[char.char_id]
@@ -448,6 +450,7 @@ def tpose(char):
 
 
 def bake_tpose_preview(char):
+    e3d.TEX_MAX = 512
     os.makedirs(PREVIEW, exist_ok=True)
     pose = tpose(char)
     bg = Image.new("RGBA", (1200, 1200), (24, 20, 32, 255))

@@ -16,6 +16,9 @@ from PIL import Image, ImageDraw, ImageFilter
 import trimesh
 
 RENDERER_BIN = "/tmp/anime_renderer"
+# v9: renderer samples bilinear (no mip chain). In-game sprites minify 1024px garment textures 3-4x -> moire on
+# filigree/lace/brocade. Setting TEX_MAX pre-filters (area-average) oversized maps to the sprite sampling density.
+TEX_MAX: Optional[int] = None
 
 
 def ensure_renderer():
@@ -1195,6 +1198,9 @@ class RiggedCharacter3D:
             if key in tex_cache:
                 return tex_cache[key]
             im = img.convert("RGBA" if rgba else "RGB")
+            if TEX_MAX and max(im.size) > TEX_MAX:
+                sc = TEX_MAX / float(max(im.size))
+                im = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.Resampling.BOX if max(im.size) % TEX_MAX == 0 else Image.Resampling.LANCZOS)
             idx = len(textures)
             textures.append((im.width, im.height, 4 if rgba else 3, im.tobytes()))
             tex_cache[key] = idx

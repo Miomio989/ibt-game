@@ -323,6 +323,37 @@ def _build_seo_hair_and_crescent(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
 
     return parts
 
+def make_lunar_blade_texture(w=512, h=512) -> Tuple[Image.Image, Image.Image]:
+    """v9 polished mirror-steel crescent blade (Seo Ji-yeon halberd). UV: u = along the arc, v = radial (inner->outer).
+    The old tiled scroll texture was a high-frequency dither that read as lavender noise in-game; this is a clean
+    hand-painted blade face: bright bevel planes on both rims, a recessed fuller with an engraved crescent-chain
+    inlay (low-frequency, survives minification), cool-steel -> warm-silver gradient and a thin dark rim line."""
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, v = xx / (w - 1), yy / (h - 1)
+    sym = 1.0 - np.abs(v - 0.5) * 2.0                     # 0 at both rims, 1 at the centre line
+    bevel = np.clip((0.20 - (1.0 - sym)) / 0.20, 0.0, 1.0) * 0 + np.clip((sym - 0.0) / 0.22, 0.0, 1.0)
+    bevel = 1.0 - bevel                                   # 1 on the rim bevel, 0 on the face
+    steel_face = np.array([150, 160, 184], np.float32)
+    steel_edge = np.array([226, 232, 244], np.float32)
+    grad = 0.88 + 0.12 * np.sin(u * math.pi)
+    col = steel_face[None, None, :] * grad[..., None] * (1.0 - bevel[..., None]) + steel_edge[None, None, :] * bevel[..., None]
+    fuller = np.exp(-(((v - 0.5) / 0.10) ** 2))
+    col = col * (1.0 - 0.30 * fuller[..., None])
+    # engraved crescent-chain inlay: a row of small moons along the fuller centre
+    cell = (u * 7.0) % 1.0
+    moon_o = np.exp(-((((cell - 0.5) ** 2 + ((v - 0.5) * 2.2) ** 2) ** 0.5 - 0.30) / 0.055) ** 2)
+    moon_i = np.exp(-((((cell - 0.60) ** 2 + ((v - 0.5) * 2.2) ** 2) ** 0.5 - 0.26) / 0.055) ** 2)
+    moon = np.clip(moon_o - 0.9 * moon_i, 0.0, 1.0) * (cell < 0.82)
+    gold = np.array([214, 176, 96], np.float32)
+    col = col * (1.0 - 0.55 * moon[..., None]) + gold[None, None, :] * (0.55 * moon[..., None])
+    rim_line = np.exp(-((sym - 0.015) / 0.012) ** 2)
+    col = col * (1.0 - 0.55 * rim_line[..., None])
+    img = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8), "RGB").filter(ImageFilter.GaussianBlur(0.8))
+    hf = 0.5 + 0.20 * (1.0 - bevel) * 0 - 0.22 * bevel + 0.07 * fuller - 0.06 * moon
+    hf = np.clip(hf + 0.22 * (bevel * (v > 0.5)) * 0, 0, 1).astype(np.float32)
+    return img, e3d.height_to_normal_map(hf, strength=1.3)
+
+
 def _build_crescent_moon_halberd(wx: float, wy: float, wz: float, skel: e3d.Skeleton) -> List[e3d.MeshPart]:
     """Wol-wolgeuk: Massive double-headed Silver Crescent Moon Great-Halberd (5.jpg)."""
     b_wr = skel.name_to_idx["weapon_root"]
@@ -460,12 +491,12 @@ def build_seo_jiyeon() -> e3d.RiggedCharacter3D:
         rim_color=(0.82, 0.92, 1.0), roughness=0.12, metallic=0.94, rim_strength=0.76,
         normal_strength=0.54, outline_weight=0.54, outline_color=(0.10, 0.12, 0.20), mat_group=7,
     ))
-    bl_alb, bl_norm = make_silver_filigree_armor_texture(512, 512, (198, 206, 224))
+    bl_alb, bl_norm = make_lunar_blade_texture(512, 512)
     ch.add_material(e3d.MaterialSpec(
         name="lunar_blade", shader_type=4, albedo_img=bl_alb, normal_img=bl_norm,
         shadow_tint=(0.46, 0.52, 0.72), spec_color=(1.0, 1.0, 1.0),
         rim_color=(0.84, 0.94, 1.0), roughness=0.08, metallic=0.96, rim_strength=0.82,
-        normal_strength=0.66, outline_weight=0.58, outline_color=(0.08, 0.10, 0.18), mat_group=7,
+        normal_strength=0.60, outline_weight=0.58, outline_color=(0.08, 0.10, 0.18), mat_group=7,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="dark_steel", shader_type=4, normal_img=pat_norm,
@@ -653,15 +684,28 @@ def _build_song_jian_and_fan(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
     bbi, bbw = _single_weights(len(bv), b_wr)
     parts.append(e3d.MeshPart("jian_blade", bv, bu, bt, "frost_silver", bbi, bbw))
 
-    # Flowing pale ice-blue silk sword tassel attached to pommel!
-    ts_pts = [
-        (wx, wy - 0.16, wz),
-        (wx - 0.022, wy - 0.25, wz + 0.012),
-        (wx - 0.036, wy - 0.36, wz + 0.018),
-    ]
-    tsv, tsu, tst = e3d.build_ribbon_strand(ts_pts, [0.010, 0.024, 0.012], normal_dir=(0, 0, 1), n_cross=5)
-    tbi, tbw = _chain_weights_by_param(np.clip(tsu[:, 1], 0.0, 1.0), [(0.0, b_wr), (0.35, b_wt), (1.0, b_wt)])
-    parts.append(e3d.MeshPart("jian_tassel", tsv, tsu, tst, "frost_tulle", tbi, tbw))
+    # v9 pommel tassel: knot bead + 5 short round silk cords, rigged to the weapon (the weapon_tassel pivot sits 0.7 m
+    # away at the top of the weapon frame -> it would whip like a lasso) and given gravity/drag by the cloth solver.
+    kv, ku, kt = e3d.build_uv_sphere((wx, wy - 0.185, wz), 0.011, 0.014, 0.011, n_u=10, n_v=8)
+    kbi, kbw = _single_weights(len(kv), b_wr)
+    parts.append(e3d.MeshPart("jian_tassel_knot", kv, ku, kt, "frost_silver", kbi, kbw))
+    rng_s = np.random.RandomState(909)
+    for ri in range(5):
+        ang = ri / 5.0 * 2.0 * math.pi
+        ox, oz = math.cos(ang) * 0.007, math.sin(ang) * 0.007
+        ln = 0.20 + 0.09 * rng_s.rand()
+        ts_pts = [
+            (wx + ox * 0.3, wy - 0.195, wz + oz * 0.3),
+            (wx + ox * 1.1, wy - 0.195 - ln * 0.35, wz + oz * 1.1),
+            (wx + ox * 1.5 - 0.006, wy - 0.195 - ln * 0.70, wz + oz * 1.5),
+            (wx + ox * 1.3 - 0.012, wy - 0.195 - ln, wz + oz * 1.3),
+        ]
+        wd = [0.0045, 0.0060, 0.0052, 0.0020]
+        tsv, tsu, tst = e3d.build_ribbon_strand(ts_pts, wd, thicknesses=wd, normal_dir=(0, 0, 1), n_cross=5)
+        tbi, tbw = _single_weights(len(tsv), b_wr)
+        p_ts = e3d.MeshPart(f"jian_tassel_{ri}", tsv, tsu, tst, "frost_tulle", tbi, tbw)
+        p_ts.sim_role = "cloth_tail"
+        parts.append(p_ts)
 
     # --- LEFT HAND: Open Pleated Painted Oriental War-Fan (Bing-seon, 9.jpg!) ---
     # Parented strictly to hand_l at (0.29, 0.78, 0.05) extending outward in a crisp 130-deg fan arc!
@@ -1080,7 +1124,7 @@ def build_kwon_yoojin() -> e3d.RiggedCharacter3D:
             (side * 0.128, 0.180, -0.016),
         ]
         sv, su, st = e3d.build_ribbon_strand(st_pts, [0.012, 0.012, 0.014, 0.012], normal_dir=(side, 0, 0.2), n_cross=4)
-        sbi, sbw = _chain_weights_by_param(np.clip(su[:, 1], 0.0, 1.0), [(0.0, b_th), (0.38, b_sh), (1.0, b_sh)])
+        sbi, sbw = _chain_weights_by_param(np.clip(1.0 - su[:, 1], 0.0, 1.0), [(0.0, b_th), (0.38, b_sh), (1.0, b_sh)])  # v9: ribbon UV v runs 1->0 root->tip
         ch.add_part(e3d.MeshPart(f"kwon_leg_stripe_{sn}", sv, su, st, "neon_lime", sbi, sbw))
 
     # Signature dual bright neon-lime calf bands on RIGHT boot (side < 0, exact 10.jpg!)
@@ -1157,6 +1201,27 @@ def _build_lim_hair_and_circlet(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
     parts.append(e3d.MeshPart("lim_circlet_gem", jv, ju, jt, "ice_gem", jbi, jbw))
     return parts
 
+def _damp_bone_influence(bi, bw, bone, other, k):
+    """Scale the weight of `bone` by k and hand the remainder to `other` (re-normalised, max 4 influences)."""
+    bi = bi.copy(); bw = bw.copy()
+    for i in range(len(bi)):
+        wt = float(sum(bw[i, j] for j in range(4) if bi[i, j] == bone and bw[i, j] > 0))
+        if wt <= 0:
+            continue
+        acc = {}
+        for j in range(4):
+            if bw[i, j] > 0:
+                t = int(bi[i, j]); acc[t] = acc.get(t, 0.0) + float(bw[i, j])
+        moved = acc[bone] * (1.0 - k)
+        acc[bone] *= k
+        acc[other] = acc.get(other, 0.0) + moved
+        items = sorted(acc.items(), key=lambda kv: -kv[1])[:4]
+        bi[i] = 0; bw[i] = 0
+        for j, (b_, w_) in enumerate(items):
+            bi[i, j] = b_; bw[i, j] = w_
+    return bi, bw
+
+
 def _build_lim_spear_and_quiver(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
     """Hyeol-chang Tall Crimson-Tasseled War-Spear (`weapon_root`) + Back Leather Quiver w/ 5 Feathered Javelins (`chest`) (17.jpg!)."""
     parts: List[e3d.MeshPart] = []
@@ -1184,27 +1249,48 @@ def _build_lim_spear_and_quiver(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
     bbi, bbw = _single_weights(len(bv), b_wr)
     parts.append(e3d.MeshPart("spear_buttspike", bv, bu, bt, "valkyrie_silver", bbi, bbw))
 
+    # v9 spearhead: diamond (4-sided) cross-section -> a real central ridge + two crisp bevel planes; brass socket collar.
     hd_pts = [
-        (np.array([wx, wy + 1.00, wz], np.float32), 0.022, 0.018, 0.0, 0.0),
-        (np.array([wx, wy + 1.12, wz], np.float32), 0.048, 0.014, 0.30, 0.0),
-        (np.array([wx, wy + 1.28, wz], np.float32), 0.032, 0.010, 0.65, 0.0),
-        (np.array([wx, wy + 1.44, wz], np.float32), 0.001, 0.001, 1.0, 0.0),
+        (np.array([wx, wy + 1.00, wz], np.float32), 0.020, 0.020, 0.0, 0.0),
+        (np.array([wx, wy + 1.07, wz], np.float32), 0.026, 0.014, 0.18, 0.0),
+        (np.array([wx, wy + 1.17, wz], np.float32), 0.050, 0.012, 0.40, 0.0),
+        (np.array([wx, wy + 1.31, wz], np.float32), 0.036, 0.010, 0.70, 0.0),
+        (np.array([wx, wy + 1.47, wz], np.float32), 0.001, 0.001, 1.0, 0.0),
     ]
-    hv, hu, ht = e3d.build_lofted_tube(hd_pts, n_seg=6)
+    hv, hu, ht = e3d.build_lofted_tube(hd_pts, n_seg=4)
     hbi, hbw = _single_weights(len(hv), b_wr)
     parts.append(e3d.MeshPart("spear_head", hv, hu, ht, "valkyrie_silver", hbi, hbw))
+    for ci_, (cy_, cr_) in enumerate([(0.995, 0.023), (1.035, 0.020), (-0.60, 0.021), (-0.30, 0.019)]):
+        cv, cu, ct = e3d.build_lofted_tube([
+            (np.array([wx, wy + cy_ - 0.014, wz], np.float32), cr_ * 0.92, cr_ * 0.92, 0.0, 0.0),
+            (np.array([wx, wy + cy_, wz], np.float32), cr_, cr_, 0.5, 0.0),
+            (np.array([wx, wy + cy_ + 0.014, wz], np.float32), cr_ * 0.92, cr_ * 0.92, 1.0, 0.0),
+        ], n_seg=14)
+        cbi, cbw = _single_weights(len(cv), b_wr)
+        parts.append(e3d.MeshPart(f"spear_brass_{ci_}", cv, cu, ct, "valkyrie_brass", cbi, cbw))
 
-    # Long flowing crimson silk war-ribbon streaming below the spearhead (17.jpg!)
-    for ri, (xo, zo, w_r) in enumerate([(-0.018, 0.014, 0.034), (0.012, -0.014, 0.028)]):
+    # v9 silk tassel: knot bead + 9 round silk cords of different length (cloth_tail solver, tip-free chain weights)
+    kv, ku, kt = e3d.build_uv_sphere((wx, wy + 0.965, wz), 0.020, 0.026, 0.020, n_u=12, n_v=8)
+    kbi, kbw = _single_weights(len(kv), b_wr)
+    parts.append(e3d.MeshPart("spear_tassel_knot", kv, ku, kt, "crimson_ribbon", kbi, kbw))
+    rng_t = np.random.RandomState(1717)
+    for ri in range(9):
+        ang = ri / 9.0 * 2.0 * math.pi
+        ox, oz = math.cos(ang) * 0.012, math.sin(ang) * 0.012
+        ln = 0.40 + 0.17 * rng_t.rand()
+        sway = 0.016 + 0.012 * rng_t.rand()
         r_pts = [
-            (wx + xo * 0.3, wy + 1.01, wz + zo * 0.3),
-            (wx + xo * 2.2, wy + 0.78, wz + zo * 1.6),
-            (wx + xo * 1.4, wy + 0.52, wz + zo * 2.4),
-            (wx + xo * 2.8, wy + 0.24, wz + zo * 1.4),
+            (wx + ox * 0.4, wy + 0.955, wz + oz * 0.4),
+            (wx + ox * 1.3, wy + 0.955 - ln * 0.25, wz + oz * 1.3),
+            (wx + ox * 1.8 + sway * 0.5, wy + 0.955 - ln * 0.55, wz + oz * 1.8),
+            (wx + ox * 1.9 + sway, wy + 0.955 - ln * 0.82, wz + oz * 1.9 + 0.006),
+            (wx + ox * 1.6 + sway * 1.4, wy + 0.955 - ln, wz + oz * 1.6),
         ]
-        rv, ru, rt = e3d.build_ribbon_strand(r_pts, [0.014, w_r, w_r * 0.85, 0.008], normal_dir=(0, 0, 1), n_cross=5)
-        rbi, rbw = _chain_weights_by_param(np.clip(ru[:, 1], 0.0, 1.0), [(0.0, b_wr), (0.30, b_wt), (1.0, b_wt)])
-        p_rib = e3d.MeshPart(f"spear_ribbon_{ri}", rv, ru, rt, "crimson_ribbon", rbi, rbw)
+        wd = [0.006, 0.0085, 0.0090, 0.0070, 0.0025]
+        rv, ru, rt = e3d.build_ribbon_strand(r_pts, wd, thicknesses=wd, normal_dir=(0, 0, 1), n_cross=6)
+        rbi, rbw = _chain_weights_by_param(np.clip(1.0 - ru[:, 1], 0.0, 1.0), [(0.0, b_wr), (0.22, b_wt), (1.0, b_wt)])
+        rbi, rbw = _damp_bone_influence(rbi, rbw, b_wt, b_wr, 0.45)  # v9: tassel hangs 0.3 m from its pivot -> keep the swing believable
+        p_rib = e3d.MeshPart(f"spear_tassel_{ri}", rv, ru, rt, "crimson_ribbon", rbi, rbw)
         p_rib.sim_role = "cloth_tail"
         parts.append(p_rib)
 
@@ -1304,7 +1390,7 @@ def build_lim_dohee() -> e3d.RiggedCharacter3D:
     ))
     ch.add_material(e3d.MaterialSpec(
         name="ash_wood", shader_type=2,
-        base_color=(0.38, 0.26, 0.18, 1.0), shadow_tint=(0.46, 0.34, 0.30),
+        base_color=(0.23, 0.10, 0.09, 1.0), shadow_tint=(0.42, 0.24, 0.30),
         spec_color=(0.92, 0.82, 0.72), rim_color=(1.0, 0.76, 0.60),
         roughness=0.50, rim_strength=0.38, normal_strength=0.0,
         outline_weight=0.50, outline_color=(0.14, 0.08, 0.06), mat_group=7,
@@ -1315,6 +1401,12 @@ def build_lim_dohee() -> e3d.RiggedCharacter3D:
         shadow_tint=(0.48, 0.52, 0.66), spec_color=(1.0, 1.0, 1.0),
         rim_color=(1.0, 0.78, 0.68), roughness=0.10, metallic=0.94, rim_strength=0.78,
         normal_strength=0.54, outline_weight=0.56, outline_color=(0.10, 0.10, 0.18), mat_group=7,
+    ))
+    ch.add_material(e3d.MaterialSpec(
+        name="valkyrie_brass", shader_type=4,
+        base_color=(0.78, 0.58, 0.24, 1.0), shadow_tint=(0.50, 0.30, 0.22),
+        spec_color=(1.0, 0.90, 0.66), rim_color=(1.0, 0.70, 0.46), roughness=0.22, metallic=0.85,
+        rim_strength=0.60, normal_strength=0.0, outline_weight=0.50, outline_color=(0.24, 0.12, 0.06), mat_group=7,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="ice_gem", shader_type=4,

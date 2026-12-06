@@ -53,6 +53,11 @@ inline Vec3 normalize(const Vec3& v) {
     float l = length(v);
     return l > 1e-8f ? v * (1.0f / l) : Vec3(0, 1, 0);
 }
+inline float softKnee(float c) {
+    const float k = 0.80f;
+    if (c <= k) return c;
+    return k + (1.0f - k) * (1.0f - std::exp(-(c - k) / (1.0f - k) * 1.35f));
+}
 inline float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 inline Vec3 clamp3(const Vec3& v, float lo, float hi) {
     return Vec3(clampf(v.x, lo, hi), clampf(v.y, lo, hi), clampf(v.z, lo, hi));
@@ -640,8 +645,10 @@ inline void shadeAnimeFragment(
         float cel1 = smoothstep(0.32f, 0.42f, litVal);
         float cel2 = smoothstep(0.68f, 0.78f, litVal);
         Vec3 shCol = albedo * shadowTint * 0.78f + Vec3(0.024f, 0.020f, 0.044f);
-        Vec3 litCol = albedo * 1.48f + Vec3(0.046f, 0.042f, 0.068f);
-        Vec3 hiCol = litCol * 1.24f + Vec3(0.032f, 0.030f, 0.048f);
+        float patLum = (albedo.x + albedo.y + albedo.z) * 0.333f;
+        float patGain = 1.48f - 0.46f * smoothstep(0.30f, 0.80f, patLum);   // v9: pale patent (Song Ha-eun boots) no longer clips to flat white
+        Vec3 litCol = albedo * patGain + Vec3(0.046f, 0.042f, 0.068f) * (1.0f - 0.6f * smoothstep(0.30f, 0.80f, patLum));
+        Vec3 hiCol = litCol * 1.16f + Vec3(0.028f, 0.026f, 0.042f);
         Vec3 base = mix3(shCol, litCol, cel1);
         base = mix3(base, hiCol, cel2 * 0.36f);
 
@@ -654,6 +661,7 @@ inline void shadeAnimeFragment(
         float rawFres = std::pow(1.0f - ndv, 2.1f) * smoothstep(-0.25f, 0.70f, dot(N, RL));
         float stepRim = smoothstep(0.20f, 0.44f, rawFres);
         finalCol = base + specCol * ((slash1 + slash2 + edgeSheen) * specMask) + rimCol * (stepRim * mat.rimStrength * 0.92f);
+        finalCol = Vec3(softKnee(finalCol.x), softKnee(finalCol.y), softKnee(finalCol.z));
     }
     else if (mat.shaderType == 4) {
         // =====================================================================
@@ -664,7 +672,7 @@ inline void shadeAnimeFragment(
         float band2 = smoothstep(0.66f, 0.74f, litVal);
         Vec3 darkMetal = albedo * shadowTint * 0.48f;
         Vec3 midMetal = albedo * 1.08f;
-        Vec3 brightMetal = albedo * 1.44f + Vec3(0.11f, 0.10f, 0.10f);
+        Vec3 brightMetal = albedo * 1.22f + Vec3(0.045f, 0.040f, 0.045f);   // v9: was 1.44+0.11 -> blown-out lavender/white blades
 
         Vec3 base = mix3(darkMetal, midMetal, band1);
         base = mix3(base, brightMetal, band2);
@@ -678,7 +686,9 @@ inline void shadeAnimeFragment(
         float specHit = (smoothstep(0.38f, 0.46f, sp) * 0.94f + smoothstep(0.58f, 0.68f, std::pow(ndh, 18.0f)) * 0.22f) * specMask;
         float rawFres = std::pow(1.0f - ndv, 2.3f);
         float stepRim = smoothstep(0.28f, 0.52f, rawFres);
-        finalCol = base + specCol * specHit + rimCol * (stepRim * mat.rimStrength);
+        finalCol = base + specCol * specHit * 0.86f + rimCol * (stepRim * mat.rimStrength * 0.80f);
+        // v9 soft-knee highlight roll-off: bevel glints stay bright but steel keeps its colour & form in the lights
+        finalCol = Vec3(softKnee(finalCol.x), softKnee(finalCol.y), softKnee(finalCol.z));
     }
     else if (mat.shaderType == 9) {
         // ARCHITECTURAL 3D STAGE SHADER
@@ -1053,10 +1063,27 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
+                // v9: tapered silhouette ink. Samples out to 3 rings (~1.5 px at final res) so the outer contour
+                // reads as a confident Guilty-Gear / Blade&Soul pen line instead of a half-pixel scratch,
+                // fading inward so it never swallows small features (fingers, lashes, tassel strands).
+                {
+                    const float ringW[3] = {0.84f, 0.64f, 0.40f};
+                    for (int ri = 0; ri < 3; ++ri) {
+                        int rr = rad * (ri + 1) + (ri == 2 ? 0 : 0);
+                        for (int k = 0; k < 8; ++k) {
+                            float sx = (k < 4 ? 1.0f : 0.7071f);
+                            int ox = (int)std::lround((k == 0 || k == 4 || k == 6 ? -1 : (k == 1 || k == 5 || k == 7 ? 1 : 0)) * rr * sx);
+                            int oy = (int)std::lround((k == 2 || k == 4 || k == 5 ? -1 : (k == 3 || k == 6 || k == 7 ? 1 : 0)) * rr * sx);
+                            int nx = (int)clampf((float)(x + ox), 0, (float)(W - 1));
+                            int ny = (int)clampf((float)(y + oy), 0, (float)(H - 1));
+                            if (fb[(size_t)ny * W + nx].a < 0.15f) edgeStr = std::max(edgeStr, ringW[ri]);
+                        }
+                    }
+                }
                 // Light-responsive PaintTool SAI pen pressure (delicate on sunlit side, crisp in shadow)
                 float litF = clampf(c.ndl * 0.5f + 0.5f, 0.0f, 1.0f);
                 float penWeight = 0.68f + 0.42f * (1.0f - litF);
-                float ink = clampf(edgeStr * c.outlineWeight * cfg.outlineScale * penWeight, 0.0f, 0.78f);
+                float ink = clampf(edgeStr * c.outlineWeight * cfg.outlineScale * penWeight, 0.0f, 0.90f);
                 r = r * (1.0f - ink) + c.outlineColor.x * ink;
                 g = g * (1.0f - ink) + c.outlineColor.y * ink;
                 b = b * (1.0f - ink) + c.outlineColor.z * ink;
