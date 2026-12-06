@@ -412,78 +412,77 @@ class StrokeCanvas:
         return np.clip((gx * light[0] + gy * light[1]) / 55.0, -0.4, 0.4) * strength
 
 
+def _edge_preserving_anime_wash(rgb, alpha, sigma_spatial=2.4, sigma_range=22.0, iters=2):
+    """Fast edge-preserving gouache/watercolor wash (Makoto Shinkai anime background finish):
+    harmonizes noisy high-frequency stone/bark/3D micro-grain into silky hand-painted planes
+    while keeping architectural silhouettes, reliefs, and structural edges razor-sharp."""
+    cur = rgb.astype(np.float32).copy()
+    a = alpha[..., None]
+    for it in range(iters):
+        sig = sigma_spatial * (1.0 if it == 0 else 0.55)
+        num = ndi.gaussian_filter(cur * a, (sig, sig, 0))
+        den = ndi.gaussian_filter(a, (sig, sig, 0))
+        blurred = num / np.maximum(den, 1e-3)
+        diff = np.sqrt(np.mean((cur - blurred) ** 2, axis=-1, keepdims=True))
+        # Preserve sharp architectural/silhouette edges, smooth flat noisy interiors cleanly
+        w_smooth = np.exp(-((diff / sigma_range) ** 2))
+        cur = cur * (1.0 - 0.68 * w_smooth) + blurred * (0.68 * w_smooth)
+    return cur
+
+
 def painterly(im, seed=1, passes=None, strength=0.78, keep=0.5, relief=0.55, flow_sigma=5.0, base_angle=-18.0,
-              grain=0.025, tone_jit=0.06, edge_follow=0.85):
-    """Hertzmann-style layered brush painting driven by the structure-tensor flow of the render.
-    passes: [(brush_width, stroke_length, density)] big -> small."""
-    passes = passes or [(15, 46, 1.1), (8, 30, 1.35), (4, 16, 1.5)]
+              grain=0.0, tone_jit=0.0, edge_follow=0.85, ink=0.22, bloom_amt=0.18, is_sky=False):
+    """Makoto Shinkai / CoMix Wave Films clean anime background finishing pass.
+    Zero wormy impasto static, zero canvas-grid noise:
+      - Edge-preserving anime gouache simplification (clean planes, crisp silhouettes)
+      - Subtle dark-tinted anime architectural ink linework on real structural edges
+      - Luminous filmic halation bloom on sunlit / glowing highlights."""
     im = im.convert("RGBA")
     arr = np.asarray(im, np.float32)
+    rgb = arr[..., :3]
     a = arr[..., 3] / 255.0
-    h, w = a.shape
-    rng = random.Random(seed)
-    lum = arr[..., :3] @ np.array([0.299, 0.587, 0.114], np.float32)
 
-    def cblur(s):
-        num = ndi.gaussian_filter(arr[..., :3] * a[..., None], (s, s, 0))
-        den = ndi.gaussian_filter(a, s)[..., None]
-        return num / np.maximum(den, 1e-3)
+    if is_sky:
+        # Skies stay velvet-smooth and luminous: gentle Shinkai highlight halation only
+        lum = rgb @ np.array([0.299, 0.587, 0.114], np.float32)
+        bright = np.clip((lum - 165.0) / 90.0, 0.0, 1.0)[..., None] * rgb
+        halo = ndi.gaussian_filter(bright, (14.0, 14.0, 0)) * (bloom_amt * 1.15)
+        halo += ndi.gaussian_filter(bright, (4.5, 4.5, 0)) * (bloom_amt * 0.55)
+        out = np.clip(rgb + halo, 0, 255)
+        res = Image.fromarray(out.astype(np.uint8), "RGB").convert("RGBA")
+        res.putalpha(im.split()[3])
+        return res
 
-    L = ndi.gaussian_filter(lum, 1.6)
-    gx, gy = ndi.sobel(L, axis=1), ndi.sobel(L, axis=0)
-    jxx, jyy, jxy = (ndi.gaussian_filter(v, flow_sigma) for v in (gx * gx, gy * gy, gx * gy))
-    th = 0.5 * np.arctan2(2 * jxy, jxx - jyy)
-    coh = np.clip(np.sqrt((jxx - jyy) ** 2 + 4 * jxy ** 2) / (jxx + jyy + 1e-3), 0, 1) ** 0.6 * edge_follow
-    ba = math.radians(base_angle)
-    dx = (-np.sin(th)) * coh + math.cos(ba) * (1 - coh)
-    dy = (np.cos(th)) * coh + math.sin(ba) * (1 - coh)
-    dn = np.sqrt(dx * dx + dy * dy) + 1e-6
-    dx, dy = (dx / dn).astype(np.float32), (dy / dn).astype(np.float32)
-    sc = StrokeCanvas(w, h)
-    for (bw, ln, dens) in passes:
-        src = cblur(max(1.0, bw * 0.30))
-        cell = max(2.0, bw * 0.95 / math.sqrt(dens))
-        gxs = np.arange(0, w, cell)
-        gys = np.arange(0, h, cell)
-        pts = [(x + rng.uniform(-cell, cell) * 0.5, y + rng.uniform(-cell, cell) * 0.5) for y in gys for x in gxs]
-        rng.shuffle(pts)
-        step = max(2.0, bw * 0.55)
-        nst = max(2, int(ln / step))
-        for (x, y) in pts:
-            xi, yi = int(x), int(y)
-            if not (0 <= xi < w and 0 <= yi < h) or a[yi, xi] < 0.05:
-                continue
-            path = [(x, y)]
-            pdx = pdy = 0.0
-            cx, cy = x, y
-            for _ in range(nst):
-                xi, yi = int(cx), int(cy)
-                if not (0 <= xi < w and 0 <= yi < h) or a[yi, xi] < 0.05:
-                    break
-                ddx, ddy = float(dx[yi, xi]), float(dy[yi, xi])
-                if pdx * ddx + pdy * ddy < 0:
-                    ddx, ddy = -ddx, -ddy
-                if pdx or pdy:
-                    ddx, ddy = 0.6 * ddx + 0.4 * pdx, 0.6 * ddy + 0.4 * pdy
-                pdx, pdy = ddx, ddy
-                cx += ddx * step
-                cy += ddy * step
-                path.append((cx, cy))
-            if len(path) < 2:
-                continue
-            mx, my = path[len(path) // 2]
-            mxi, myi = min(w - 1, max(0, int(mx))), min(h - 1, max(0, int(my)))
-            col = src[myi, mxi] * (1.0 + rng.uniform(-tone_jit, tone_jit))
-            col = col + np.array([rng.uniform(-3, 3), rng.uniform(-3, 3), rng.uniform(-3, 3)])
-            sc.stroke(path, col, bw * rng.uniform(0.85, 1.15), 255, rng)
-    paint = np.asarray(sc.rgb, np.float32)
-    cov = np.asarray(sc.cov, np.float32)[..., None] / 255.0
-    paint = paint * (1.0 + sc.relief(relief)[..., None])
-    wy, wx = np.mgrid[0:h, 0:w].astype(np.float32)
-    canvas = 1.0 + grain * (np.sin(wx * 1.9) * np.sin(wy * 1.7) + 0.6 * np.sin(wx * 0.77 + wy * 0.41))
-    out = arr[..., :3] * (1 - strength * cov) + paint * strength * cov
-    out = out + keep * (arr[..., :3] - ndi.gaussian_filter(arr[..., :3], (1.6, 1.6, 0)))
-    out = out * canvas[..., None]
+    # 1. Clean edge-preserving anime gouache wash (removes 3D micro-noise, keeps crisp bevels)
+    washed = _edge_preserving_anime_wash(rgb, a, sigma_spatial=2.5, sigma_range=24.0, iters=2)
+    blend_k = float(np.clip(strength, 0.25, 0.85))
+    out = rgb * (1.0 - blend_k) + washed * blend_k
+
+    # 2. Delicate anime architectural linework (crisp 1px ink along true structural boundaries)
+    if ink > 0.0:
+        lum = out @ np.array([0.299, 0.587, 0.114], np.float32)
+        gx = ndi.sobel(lum, axis=1)
+        gy = ndi.sobel(lum, axis=0)
+        grad = np.hypot(gx, gy)
+        # Alpha silhouette contour too
+        agx = ndi.sobel(a * 255.0, axis=1)
+        agy = ndi.sobel(a * 255.0, axis=0)
+        agrad = np.hypot(agx, agy)
+        edge = np.clip((grad - 42.0) / 140.0, 0.0, 1.0)
+        sil = np.clip((agrad - 90.0) / 260.0, 0.0, 1.0) * 0.65
+        line_w = np.clip(np.maximum(edge, sil), 0.0, 1.0) * float(ink) * (a > 0.15)
+        # Tinted cool-dark anime ink (never harsh pure black)
+        ink_col = out * 0.30 + np.array([12.0, 10.0, 22.0], np.float32)
+        out = out * (1.0 - line_w[..., None]) + ink_col * line_w[..., None]
+
+    # 3. Subtle crisp detail clarity + Makoto Shinkai sunlit halation bloom
+    if bloom_amt > 0.0:
+        lum = out @ np.array([0.299, 0.587, 0.114], np.float32)
+        bright = np.clip((lum - 175.0) / 80.0, 0.0, 1.0)[..., None] * out * a[..., None]
+        halo = ndi.gaussian_filter(bright, (9.0, 9.0, 0)) * (bloom_amt * 0.75)
+        halo += ndi.gaussian_filter(bright, (2.8, 2.8, 0)) * (bloom_amt * 0.35)
+        out = out + halo
+
     res = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
     res.putalpha(im.split()[3])
     return res
@@ -491,34 +490,19 @@ def painterly(im, seed=1, passes=None, strength=0.78, keep=0.5, relief=0.55, flo
 
 def accent_strokes(im, mask, color, n=600, width=6, length=36, angle=-20.0, curve=0.35, alpha=0.5, seed=7,
                    jitter=0.4, tone=0.18):
-    """Hand-placed style glaze/highlight strokes laid over an image only where `mask` (float 0..1) is strong
-    (rim-light on ribs, moon halo, mist wisps, ember glow ...)."""
-    rng = random.Random(seed)
+    """Clean Makoto Shinkai backlit rim-glow glaze along bright structural edges (zero noisy scratches)."""
     im = im.convert("RGBA")
-    h, w = mask.shape
-    ys, xs = np.nonzero(mask > 0.25)
-    if len(xs) == 0:
-        return im
-    sc = StrokeCanvas(w, h)
-    wts = mask[ys, xs]
-    wts = wts / wts.sum()
-    idx = np.random.default_rng(seed).choice(len(xs), size=min(n, len(xs) * 2), p=wts)
-    for i in idx:
-        x, y = float(xs[i]), float(ys[i])
-        ang = math.radians(angle + rng.uniform(-jitter, jitter) * 90)
-        pts = []
-        steps = 7
-        for s in range(steps):
-            pts.append((x, y))
-            ang += curve * rng.uniform(-0.25, 0.25)
-            x += math.cos(ang) * length / steps
-            y += math.sin(ang) * length / steps
-        col = tuple(min(255, max(0, c * (1 + rng.uniform(-tone, tone)))) for c in color)
-        sc.stroke(pts, col, width * rng.uniform(0.7, 1.3), int(255 * alpha * rng.uniform(0.6, 1.0)), rng, dry=0.15)
-    cov = np.asarray(sc.cov, np.float32)[..., None] / 255.0
-    paint = np.asarray(sc.rgb, np.float32) * (1.0 + sc.relief(0.4)[..., None])
     a = np.asarray(im, np.float32)
-    out = a[..., :3] * (1 - cov) + paint * cov
+    m = np.clip(mask.astype(np.float32), 0.0, 1.0) * (a[..., 3] / 255.0)
+    if float(m.max()) < 1e-3:
+        return im
+    tight = ndi.gaussian_filter(m, 1.4)
+    soft = ndi.gaussian_filter(m, 6.5)
+    col = np.array(color, np.float32)
+    gain = float(np.clip(alpha, 0.15, 0.75))
+    # Screen-like luminous rim bloom along sunlit architectural edges
+    rim_add = (tight * 0.45 + soft * 0.30)[..., None] * col * gain
+    out = a[..., :3] + rim_add * (1.0 - a[..., :3] / 285.0)
     res = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
     res.putalpha(im.split()[3])
     return res
@@ -538,12 +522,11 @@ def grade(im, lift=(0, 0, 0), gain=(1, 1, 1), sat=1.0, contrast=1.0, gamma=1.0):
 
 
 def save_alpha_png(im, path, colors=256):
-    """Lean palette PNG with alpha (Floyd-Steinberg quantisation keeps painterly gradients smooth)."""
-    q = im.convert("RGBA").quantize(colors=colors, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG)
-    q.save(path, optimize=True)
+    """Lossless crisp 32-bit RGBA PNG (zero Floyd-Steinberg dither noise on anime gradients)."""
+    im.convert("RGBA").save(path, optimize=True, compress_level=9)
 
 
-def save_opaque_jpg(im, path, q=90):
+def save_opaque_jpg(im, path, q=92):
     im.convert("RGB").save(path, quality=q, optimize=True, subsampling=0)
 
 

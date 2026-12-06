@@ -30,37 +30,44 @@ st.save_textures(mats)
 
 
 def sky_base(w):
-    a = vgrad(w, 768, [(0, (44, 98, 190)), (0.3, (104, 166, 230)), (0.55, (186, 218, 246)), (1, (226, 238, 250))])
+    # Pure Makoto Shinkai deep sapphire-cerulean sky + organic billowing cumulonimbus + golden solar eclipse
+    a = vgrad(w, 768, [(0.0, (18, 56, 152)), (0.28, (46, 116, 206)), (0.56, (116, 178, 234)),
+                       (0.78, (182, 214, 244)), (1.0, (216, 228, 246))])
     sx, ex = w * 0.62, w * 0.84
-    a = add_glow(a, sx, 150, w * 0.34, 330, (255, 232, 170), 0.75, 1.3)
+    a = add_glow(a, sx, 148, w * 0.30, 260, (255, 232, 172), 0.52, 1.6)
+    # Sculpted Makoto Shinkai cumulonimbus towers with deep periwinkle-indigo cloud shadows (never blown-out white!)
+    c1_rgb, c1_a = shinkai_clouds(w, 768, 14, y_base=505, height=340, sun_x=sx,
+                                  lit=(252, 248, 240), mid=(186, 206, 236), shd=(92, 124, 182),
+                                  spread=1.05, rim_boost=0.52, thr=0.48)
+    a = a * (1.0 - 0.88 * c1_a[..., None]) + c1_rgb * (0.88 * c1_a[..., None])
+    c2_rgb, c2_a = shinkai_clouds(w, 768, 29, y_base=595, height=185, sun_x=sx,
+                                  lit=(248, 244, 238), mid=(196, 212, 238), shd=(112, 142, 194),
+                                  spread=1.2, rim_boost=0.42, thr=0.46)
+    a = a * (1.0 - 0.82 * c2_a[..., None]) + c2_rgb * (0.82 * c2_a[..., None])
+    # Radiant sun + dramatic velvety black solar eclipse orb with warm amber-gold corona
     yy, xx = np.mgrid[0:768, 0:w].astype(np.float32)
-    d = np.sqrt((xx - ex) ** 2 + (yy - 190) ** 2)
-    a += (np.exp(-(((d - 66) / 30) ** 2)) * 0.9)[..., None] * np.array((255, 220, 150), np.float32)
-    a += (np.exp(-(((d - 66) / 8) ** 2)))[..., None] * np.array((255, 245, 220), np.float32) * 0.8
-    disc = np.clip((64 - d) / 2.0, 0, 1)[..., None]
-    a = a * (1 - disc) + np.array((6, 6, 10), np.float32) * disc
-    a = add_glow(a, sx, 150, 70, 70, (255, 252, 230), 1.0, 2.2)
-    cl = cloud_field(w, 768, 14, base=52, thr=0.44, soft=0.2, stretch=2.4)
-    ym = np.clip((yy[:, :1] - 300) / 230.0, 0, 1)
-    lit = np.clip(0.72 + 1.9 * (cl - ndi.shift(cl, (9, 0), mode="nearest")), 0.35, 1.0)[..., None]
-    col = np.array((148, 170, 214), np.float32) * (1 - lit) + np.array((255, 252, 246), np.float32) * lit
-    al = (cl * (0.30 + 0.70 * ym))[..., None]
-    a = a * (1 - al) + col * al
+    d = np.sqrt((xx - ex) ** 2 + (yy - 188) ** 2)
+    a += (np.exp(-(((d - 64) / 36) ** 2)) * 0.68)[..., None] * np.array((255, 196, 108), np.float32)
+    a += (np.exp(-(((d - 64) / 6.5) ** 2)) * 1.05)[..., None] * np.array((255, 242, 206), np.float32)
+    disc = np.clip((63.0 - d) / 1.8, 0, 1)[..., None]
+    a = a * (1.0 - disc) + np.array((12, 11, 20), np.float32) * disc
+    a = add_glow(a, sx, 148, 72, 72, (255, 248, 220), 0.78, 2.2)
+    a = add_glow(a, sx, 148, 22, 22, (255, 255, 245), 0.85, 2.6)
     return to_rgba(a)
 
 
 def sky_vec(V, c):
-    ex, ey = c["w"] * 0.84, 190
-    for k in range(34):                                    # corona rays around the eclipse
-        t = k / 34 * 6.283
-        l = 90 + 50 * abs(math.sin(k * 2.3))
-        a0, a1 = t - 0.035, t + 0.035
-        V.poly([(ex + math.cos(a0) * 66, ey + math.sin(a0) * 66), (ex + math.cos(t) * (66 + l), ey + math.sin(t) * (66 + l)),
-                (ex + math.cos(a1) * 66, ey + math.sin(a1) * 66)], (255, 226, 160, 85))
+    ex, ey = c["w"] * 0.84, 188
+    for k in range(28):                                    # soft golden eclipse corona petals
+        t = k / 28 * 6.283
+        l = 52 + 38 * abs(math.sin(k * 2.3))
+        a0, a1 = t - 0.045, t + 0.045
+        V.poly([(ex + math.cos(a0) * 63, ey + math.sin(a0) * 63), (ex + math.cos(t) * (63 + l), ey + math.sin(t) * (63 + l)),
+                (ex + math.cos(a1) * 63, ey + math.sin(a1) * 63)], (255, 212, 132, 62))
 
 
-st.layer("sky", 0.04, base=sky_base, vec=sky_vec, opaque=True, seed=2, paint_kw=dict(passes=[(18, 54, 0.9), (9, 30, 1.0), (4, 14, 0.5)]),
-         post=lambda im: tone(im, (1.0, 1.0, 1.0), 1.08, 1.04, 0.18, (30, 50, 100)))
+st.layer("sky", 0.04, base=sky_base, vec=sky_vec, vec_bloom=0.32, opaque=True, seed=2,
+         post=lambda im: tone(im, (0.98, 0.99, 1.01), 1.10, 1.05, 0.16, (20, 42, 92)))
 
 far = []
 isl = [(-36, 22, -92, 1.9, 1), (34, 14, -86, 1.7, 2), (-8, 30, -110, 1.5, 3)]
@@ -125,13 +132,14 @@ fl += [mk(box(0, 0.05, zf - 2, 70, 0.1, 0.18), "gold_trim")]
 
 
 def floor_vec(V, c):
-    for k in range(9):                                      # inlaid gold line work: perspective guide lines (vector)
+    y0 = int(sc.proj((0, 0, FZ), c["w"])[1])
+    for k in range(9):                                      # inlaid gold line work: perspective guide lines on marble floor
         x = 160 + k * (c["w"] - 320) / 8
-        V.line([(c["w"] / 2 + (x - c["w"] / 2) * 0.35, 6), (x, 270)], (230, 200, 120, 55), 1.4)
+        V.line([(c["w"] / 2 + (x - c["w"] / 2) * 0.35, y0 + 6), (x, 764)], (230, 196, 112, 75), 1.6)
 
 
-floor_layer(st, fl, mats, FZ, (210, 214, 226), (244, 240, 230), vec=floor_vec, refl_meshes=row, refl_kw=dict(strength=(0.18, 0.05), ripple=1.5),
-            post=lambda im: tone(im, (1.0, 1.0, 1.0), 1.05, 1.04, 0.15, (30, 50, 100)))
+floor_layer(st, fl, mats, FZ, (172, 182, 206), (216, 214, 212), vec=floor_vec, refl_meshes=row, refl_kw=dict(strength=(0.24, 0.08), ripple=1.2),
+            post=lambda im: tone(im, (0.92, 0.93, 0.98), 1.06, 1.06, 0.22, (28, 46, 94)))
 st.layer("mid", 0.34, mid, mats, seed=5, post=lambda im: tone(ground_haze(im, (220, 232, 248), 0.22, 470, 560), (1, 1, 1), 1.05, 1.04, 0.1),
          accent=lambda im: rim_accent(im, (255, 238, 196), 190, 3, 16, 40, -30, 0.3, 11))
 st.layer("row", 0.68, row, mats, seed=6, post=lambda im: tone(im, (1, 1, 1), 1.06, 1.05, 0.08),

@@ -67,26 +67,27 @@ def fbm1d(w, seed, sig, amp=1.0):
 
 # ---------------------------------------------------------------- sky : cavern backdrop (opaque)
 def sky_base(w):
-    a = vgrad(w, 768, [(0, (5, 3, 7)), (0.4, (30, 9, 10)), (0.7, (118, 34, 12)), (1.0, (190, 78, 22))])
-    a = add_glow(a, w * 0.5, 400, w * 0.38, 330, (255, 120, 36), 0.62, 1.6)
-    smoke = cloud_field(w, 768, 5, base=80, thr=0.42, soft=0.3, stretch=1.6)
-    a = a * (1 - 0.5 * smoke[..., None]) + smoke[..., None] * np.array((60, 22, 16), np.float32) * 0.25
+    a = vgrad(w, 768, [(0, (8, 5, 14)), (0.32, (28, 11, 20)), (0.62, (118, 36, 18)), (0.84, (205, 82, 24)), (1.0, (242, 128, 38))])
+    a = add_glow(a, w * 0.5, 420, w * 0.42, 340, (255, 138, 44), 0.72, 1.55)
+    # Soft volcanic ash clouds backlit by magma glow (smooth anime clouds, no noise)
+    crgb, ca = shinkai_clouds(w, 768, 5, y_base=430, height=250, sun_x=w * 0.5,
+                              lit=(225, 110, 46), mid=(96, 36, 32), shd=(26, 14, 22), puffs=18, spread=1.35, rim_boost=0.35)
+    a = a * (1.0 - 0.58 * ca[..., None]) + crgb * (0.58 * ca[..., None])
     x = np.arange(w)
-    edge = 125 + 65 * fbm1d(w, 3, 60) + 70 * np.abs(np.sin(x / 41.0)) ** 4 + 40 * np.abs(np.sin(x / 17.0 + 2)) ** 6
+    edge = 98 + 52 * fbm1d(w, 3, 75) + 56 * np.abs(np.sin(x / 47.0)) ** 4 + 28 * np.abs(np.sin(x / 21.0 + 1.8)) ** 6
     yy = np.arange(768)[:, None]
-    m = np.clip((edge[None, :] - yy) / 5.0, 0, 1)
-    rimv = np.clip(1 - np.abs(edge[None, :] - yy) / 9.0, 0, 1) ** 2
-    a = a * (1 - m[..., None]) + np.array((7, 4, 8), np.float32) * m[..., None]
-    a += rimv[..., None] * np.array((140, 50, 14), np.float32) * 0.5
+    m = np.clip((edge[None, :] - yy) / 4.0, 0, 1)
+    rimv = np.clip(1 - np.abs(edge[None, :] - yy) / 10.0, 0, 1) ** 2
+    a = a * (1 - m[..., None]) + np.array((9, 6, 13), np.float32) * m[..., None]
+    a += rimv[..., None] * np.array((195, 76, 26), np.float32) * 0.65
     return to_rgba(a)
 
 
 def sky_post(im):
-    return vignette(grade(im, gain=(1.0, 0.95, 0.95), sat=1.1, contrast=1.08), 0.35, tint=(8, 2, 4))
+    return vignette(grade(im, gain=(1.02, 0.96, 0.96), sat=1.12, contrast=1.06), 0.30, tint=(8, 3, 8))
 
 
-st.layer("sky", 0.04, base=sky_base, paint_kw=dict(passes=[(18, 54, 0.9), (9, 30, 1.0), (4, 14, 0.5)]),
-         post=sky_post, opaque=True, seed=2)
+st.layer("sky", 0.04, base=sky_base, post=sky_post, opaque=True, seed=2)
 
 # ---------------------------------------------------------------- far : burnt temple, colossus, lava plain, cavern walls
 far = []
@@ -133,8 +134,8 @@ def far_post(im):
     return vignette(grade(im, gain=(1.02, 0.96, 0.96), contrast=1.08), 0.25, tint=(8, 2, 4))
 
 
-st.layer("far", 0.12, far, mats, emissive=emis, vec=far_vec, post=far_post, seed=3, emi_gain=1.15,
-         accent=lambda im: rim_accent(im, (214, 104, 44), 170, 3, 16, 40, -35, 0.30, 9))
+st.layer("far", 0.12, far, mats, emissive=emis, vec=far_vec, vec_bloom=0.45, post=far_post, seed=3, emi_gain=1.20,
+         accent=lambda im: rim_accent(im, (255, 132, 54), 170, 3, 16, 40, -35, 0.34, 9))
 
 st.overlay("heat_glow", "pulse", 0.12, "add", 0.8, y=60)
 pulse_sheet(os.path.join(st.out, "anim_pulse.png"), color=(255, 100, 30), band=0.62, thickness=0.2)
@@ -193,8 +194,8 @@ def mid_post(im):
     return grade(im, gain=(1.0, 0.96, 0.96), contrast=1.07)
 
 
-st.layer("mid", 0.34, mid, mats, emissive=emis, vec=mid_vec, post=mid_post, seed=5, emi_gain=1.15,
-         accent=lambda im: rim_accent(im, (214, 110, 48), 200, 3, 16, 40, -30, 0.30, 11))
+st.layer("mid", 0.34, mid, mats, emissive=emis, vec=mid_vec, vec_bloom=0.42, post=mid_post, seed=5, emi_gain=1.18,
+         accent=lambda im: rim_accent(im, (255, 136, 56), 200, 3, 16, 40, -30, 0.32, 11))
 
 # ---------------------------------------------------------------- row : black lotuses, crags, fire jets
 zf = -40.0                      # row-layer depth anchor (kept at the reviewed layout)

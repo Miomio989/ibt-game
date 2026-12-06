@@ -44,35 +44,110 @@ def contrast(h, k=1.7):
 
 
 def surface(seed, pal, size=256, cracks=0.0, stripes=0.0, veins=0.0, bump=3.0, crack_w=0.016, k=1.7, bricks=0.0):
-    """Tileable albedo + normal + crack mask.  pal = list of RGB (dark->light)."""
-    h = contrast(fbm(size, size, 5, seed, base=size / 7.0), k)
+    """Clean anime-readable tileable albedo + normal + crack mask.  pal = list of RGB (dark->light)."""
+    # Smooth painterly multi-octave wash (suppress harsh high-frequency grit)
+    h_raw = fbm(size, size, 4, seed, base=size / 5.0)
+    h_raw = ndi.gaussian_filter(h_raw, 1.35, mode="wrap")
+    h = contrast(h_raw, min(k, 1.25))
     yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
     if stripes:
-        warp = fbm(size, size, 3, seed + 11, base=size / 5.0)
-        s = 0.5 + 0.5 * np.sin((xx / size) * stripes * 2 * math.pi + warp * 9.0)
-        h = 0.45 * h + 0.55 * s
+        warp = ndi.gaussian_filter(fbm(size, size, 3, seed + 11, base=size / 4.2), 1.6, mode="wrap")
+        s = 0.5 + 0.5 * np.sin((xx / size) * stripes * 2 * math.pi + warp * 5.2)
+        h = 0.52 * h + 0.48 * s
     if bricks:
         n = int(bricks)
         row = np.floor(yy / size * n)
         off = (row % 2) * 0.5
         gx = ((xx / size * n * 0.5 + off) % 1.0)
         gy = (yy / size * n) % 1.0
-        mortar = (np.minimum(gx, 1 - gx) < 0.035) | (np.minimum(gy, 1 - gy) < 0.05)
-        h = np.where(mortar, h * 0.45, h * 0.9 + 0.1)
+        # Subtle per-block tonal variation for clean anime stonework
+        bx = np.floor(xx / size * n * 0.5 + off)
+        b_hash = np.sin(bx * 12.9898 + row * 78.233 + seed * 3.1) * 43758.5453
+        b_var = (b_hash - np.floor(b_hash)) * 0.16 - 0.08
+        mortar = (np.minimum(gx, 1 - gx) < 0.032) | (np.minimum(gy, 1 - gy) < 0.044)
+        h = np.where(mortar, h * 0.42, np.clip(h * 0.78 + 0.18 + b_var, 0.0, 1.0))
     crack = np.zeros_like(h)
     if cracks:
-        r = fbm(size, size, 4, seed + 3, base=size / 9.0)
+        r = ndi.gaussian_filter(fbm(size, size, 4, seed + 3, base=size / 7.5), 0.9, mode="wrap")
         crack = np.exp(-(((r - 0.5) / crack_w) ** 2))
-        r2 = fbm(size, size, 4, seed + 4, base=size / 5.0)
-        crack = np.maximum(crack, np.exp(-(((r2 - 0.5) / (crack_w * 1.3)) ** 2)) * 0.8) * cracks
+        r2 = ndi.gaussian_filter(fbm(size, size, 3, seed + 4, base=size / 4.5), 1.0, mode="wrap")
+        crack = np.maximum(crack, np.exp(-(((r2 - 0.5) / (crack_w * 1.35)) ** 2)) * 0.75) * cracks
     if veins:
-        v = fbm(size, size, 4, seed + 7, base=size / 4.0)
-        vein = np.exp(-(((v - 0.5) / 0.022) ** 2)) * veins
-        h = np.clip(h * (1 - vein * 0.6) + vein * 0.9, 0, 1)
+        v = ndi.gaussian_filter(fbm(size, size, 3, seed + 7, base=size / 3.8), 1.2, mode="wrap")
+        vein = np.exp(-(((v - 0.5) / 0.024) ** 2)) * veins
+        h = np.clip(h * (1 - vein * 0.45) + vein * 0.82, 0, 1)
     col = ramp(h, pal)
     col = col * (1.0 - 0.65 * crack)[..., None]
-    nrm = e3d.height_to_normal_map((h - crack * 0.5).astype(np.float32), bump)
+    nrm = e3d.height_to_normal_map(ndi.gaussian_filter((h - crack * 0.55).astype(np.float32), 0.7, mode="wrap"), bump * 0.55)
     return to_img(col), nrm, crack.astype(np.float32)
+
+
+def shinkai_clouds(w, h, seed, y_base=430, height=260, sun_x=None,
+                   lit=(255, 253, 248), mid=(218, 228, 245), shd=(122, 146, 192),
+                   puffs=26, spread=1.0, rim_boost=0.45, thr=0.46):
+    """Authentic Makoto Shinkai sculpted painterly cumulus clouds:
+    Organic domain-warped FBM billows modulated by atmospheric cloud-bank silhouettes,
+    with crisp sunlit silver-gold crests, layered billowing internal relief, and rich cool undersides.
+    Zero noisy grit and zero geometric cartoon circles."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    sun_x = w * 0.65 if sun_x is None else float(sun_x)
+    # 1. Domain-warped organic multi-scale cloud density (smooth painterly scales, zero high-freq static)
+    warp_x = (fbm(h, w, 3, seed + 101, base=95.0, tile=False) - 0.5) * 75.0
+    warp_y = (fbm(h, w, 3, seed + 202, base=75.0, tile=False) - 0.5) * 48.0
+    wx = np.clip(xx + warp_x, 0, w - 1)
+    wy = np.clip(yy + warp_y, 0, h - 1)
+    # Multi-scale billow field (large tower masses + medium cumulus ridges + crisp cauliflower crowns)
+    f_big = fbm(h, w, 3, seed + 1, base=110.0 * spread, tile=False)
+    f_med = fbm(h, w, 3, seed + 7, base=46.0 * spread, tile=False)
+    f_fine = fbm(h, w, 2, seed + 19, base=18.0 * spread, tile=False)
+    # Sample warped coordinates for organic windswept Shinkai billow contours
+    coords = np.stack([wy, wx])
+    f_big_w = ndi.map_coordinates(f_big, coords, order=1, mode="nearest")
+    f_med_w = ndi.map_coordinates(f_med, coords, order=1, mode="nearest")
+    f_fine_w = ndi.map_coordinates(f_fine, coords, order=1, mode="nearest")
+    billow = 0.54 * f_big_w + 0.32 * f_med_w + 0.14 * f_fine_w
+
+    # 2. Atmospheric cloud-bank altitude envelope (towering peaks around horizon/flanks, open sky zenith)
+    y_top = y_base - height
+    vert = np.clip((yy - y_top) / max(1.0, float(height)), 0.0, 1.0)
+    # Gentle wave modulation of cloud deck tops across horizontal span
+    deck_wave = 0.14 * np.sin(xx / w * math.pi * 2.7 + seed) + 0.09 * np.cos(xx / w * math.pi * 5.1 + seed * 1.7)
+    env = np.clip(vert + deck_wave, 0.0, 1.0) ** 0.72
+    base_fade = np.clip((y_base + 95.0 - yy) / 115.0, 0.0, 1.0)
+    dens = billow * (0.28 + 0.88 * env) * (0.2 + 0.8 * base_fade)
+
+    # 3. Crisp anti-aliased anime cloud silhouette contour
+    alpha = np.clip((dens - thr) / 0.10, 0.0, 1.0)
+    alpha = ndi.gaussian_filter(alpha, 0.8)
+
+    # 4. Directional 3D cloud-billow shading (sample density shifted toward light source!)
+    sx_dir = np.clip((sun_x - xx) / (w * 0.45), -1.0, 1.0)
+    d_up = ndi.shift(dens, (11, 0), mode="nearest")
+    d_sun_l = ndi.shift(dens, (7, 10), mode="nearest")
+    d_sun_r = ndi.shift(dens, (7, -10), mode="nearest")
+    d_sun = np.where(sx_dir >= 0, d_sun_r, d_sun_l)
+    # Self-shadowing: upper/sun-facing ridges catch luminous warm light; deep lower bellies turn rich cool shadow
+    ridge = (dens - d_up) * 3.8 + (dens - d_sun) * 2.2
+    alt_lit = np.clip(1.0 - vert * 0.78, 0.0, 1.0) * 0.55
+    illum = np.clip(0.32 + alt_lit + ridge, 0.0, 1.0)
+    illum = ndi.gaussian_filter(illum, 2.2)
+
+    # Crisp sunlit silver-lining rim along upper cloud silhouettes
+    rim = np.clip((alpha - ndi.shift(alpha, (4, 0), mode="nearest")) * 1.9, 0.0, 1.0) * rim_boost
+    t = np.clip(illum + rim, 0.0, 1.0)[..., None]
+
+    c_shd = np.array(shd, np.float32)
+    c_mid = np.array(mid, np.float32)
+    c_lit = np.array(lit, np.float32)
+    # Rich 3-stop painterly cloud color ramp (cool shadow -> atmospheric mid -> luminous sunlit crown)
+    rgb = np.where(t < 0.48,
+                   c_shd + (c_mid - c_shd) * (t / 0.48),
+                   c_mid + (c_lit - c_mid) * ((t - 0.48) / 0.52))
+    # Subtle warm silver glow near sun direction
+    sun_prox = np.exp(-(((xx - sun_x) / (w * 0.30)) ** 2 + ((yy - (y_base - height * 0.45)) / (height * 1.0)) ** 2))
+    rgb = np.clip(rgb + sun_prox[..., None] * c_lit * 0.16 * (0.35 + 0.65 * t), 0, 255)
+    return rgb, alpha
 
 
 def emit_map(mask, color, gain=1.0):
@@ -173,11 +248,11 @@ def ground_haze(im, color, amt=0.5, y0=455, y1=560):
 
 
 def rim_accent(im, color, n=420, width=5, length=30, thr=60, angle=-30, alpha=0.5, seed=5):
-    """Glaze strokes laid on the bright edge band of the render (brush rim-light)."""
+    """Clean Makoto Shinkai backlit rim-glow along bright architectural silhouettes (zero scratch noise)."""
     a = np.asarray(im.convert("RGBA"), np.float32)
     lum = a[..., :3] @ np.array([0.299, 0.587, 0.114], np.float32)
-    edge = np.clip(lum - ndi.gaussian_filter(lum, 5.0), 0, None)
-    m = (edge > thr * 0.25).astype(np.float32) * (a[..., 3] > 200)
+    edge = np.clip(lum - ndi.gaussian_filter(lum, 4.5), 0.0, None)
+    m = np.clip((edge - thr * 0.22) / max(10.0, thr * 0.45), 0.0, 1.0) * (a[..., 3] > 180)
     return accent_strokes(im, m, color, n=n, width=width, length=length, angle=angle, alpha=alpha, seed=seed)
 
 
@@ -336,7 +411,7 @@ class Stage:
 
     def layer(self, lid, par, meshes=None, mats=None, base=None, lights_=None, emissive=None, vec=None, paint=True,
               paint_kw=None, accent=None, post=None, opaque=False, band=None, ssaa=2, bloom=((6, 0.55), (20, 0.45)),
-              emi_gain=1.0, colors=224, refl=None, seed=1, keep_image=False, jpg_q=88):
+              emi_gain=1.0, colors=224, refl=None, seed=1, keep_image=False, jpg_q=92, vec_bloom=0.0):
         w = layer_width(par)
         lt = dict(self.default_lights)
         lt.update(lights_ or {})
@@ -350,15 +425,20 @@ class Stage:
                 r3 = mirror_composite(r3, rr, **rk)
             im = Image.alpha_composite(im, r3)
             self.dev_meshes += as_dev(meshes)
+        # Step 3a: Clean Makoto Shinkai edge-preserving anime wash on 3D/base BEFORE razor-crisp vector overlay
+        if paint:
+            kw = dict(seed=seed * 17 + int(par * 100), is_sky=(lid == "sky"))
+            kw.update(paint_kw or {})
+            im = painterly(im, **kw)
+        # Step 2/3b: Crisp vector artwork composited cleanly on top so stained glass / runes / flags stay razor-sharp
         if vec is not None:
             V = Vec(w, SCREEN_H)
             vec(V, dict(w=w, h=SCREEN_H, px=lambda p, w=w: sc.proj(p, w), img=im))
-            im = Image.alpha_composite(im, V.render())
+            vr = V.render()
+            im = Image.alpha_composite(im, vr)
+            if vec_bloom > 0.0:
+                im = bloom_add(im, vr, gain=vec_bloom, bloom=((7, 0.45), (22, 0.35)))
             V.save_svg(os.path.join(self.dev, f"vector_{lid}.svg"))
-        if paint:
-            kw = dict(seed=seed * 17 + int(par * 100))
-            kw.update(paint_kw or {})
-            im = painterly(im, **kw)
         if accent is not None:
             im = accent(im)
         if post is not None:

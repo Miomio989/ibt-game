@@ -38,28 +38,33 @@ HY = 468
 
 
 def sky_base(w):
-    a = vgrad(w, 768, [(0, (46, 56, 100)), (0.28, (150, 110, 124)), (0.5, (250, 178, 104)), (0.61, (255, 214, 150)), (0.612, (92, 130, 150)),
-                       (0.75, (46, 86, 118)), (1, (24, 56, 90))])
+    # Makoto Shinkai golden-violet twilight sunset sky + tranquil shimmering ocean
+    a = vgrad(w, 768, [(0.0, (26, 40, 88)), (0.22, (74, 68, 116)), (0.40, (186, 112, 112)),
+                       (0.54, (252, 174, 102)), (0.608, (255, 224, 160)), (0.612, (98, 128, 152)),
+                       (0.75, (48, 86, 122)), (1.0, (22, 50, 84))])
     sx = w * 0.78
-    a = add_glow(a, sx, 440, w * 0.36, 300, (255, 170, 80), 0.75, 1.3)
-    cl = cloud_field(w, 468, 12, base=44, thr=0.46, soft=0.22, stretch=3.0)
-    lit = np.clip(blob(w, 468, sx, 450, w * 0.7, 380, 1.1), 0, 1)[..., None]
-    ccol = np.array((120, 96, 128), np.float32) * (1 - lit) + np.array((255, 176, 112), np.float32) * lit
-    top = a[:468]
-    top = top * (1 - 0.88 * cl[..., None]) + cl[..., None] * ccol * 0.88
-    a[:468] = top
+    a = add_glow(a, sx, 442, w * 0.42, 290, (255, 176, 88), 0.78, 1.45)
+    # Sculpted Makoto Shinkai sunset cumulus clouds (lit gold-apricot underside, cool violet shadow)
+    crgb, ca = shinkai_clouds(w, 468, 12, y_base=395, height=270, sun_x=sx,
+                              lit=(255, 226, 168), mid=(236, 142, 108), shd=(86, 70, 114),
+                              puffs=24, spread=1.35, rim_boost=0.55)
+    a[:468] = a[:468] * (1.0 - 0.86 * ca[..., None]) + crgb * (0.86 * ca[..., None])
+    # Clean sunset ocean horizon with glittering solar reflection path
     sea = a[470:]
     yy = np.arange(sea.shape[0], dtype=np.float32)[:, None]
     xx = np.arange(w, dtype=np.float32)[None, :]
-    glit = np.exp(-(((xx - sx) / (60 + yy * 1.6)) ** 2)) * np.clip(0.5 + 0.5 * np.sin(yy * 0.9 + xx * 0.03), 0, 1) * np.exp(-yy / 230.0)
-    sea += glit[..., None] * np.array((255, 200, 120), np.float32) * 0.9
-    sea += (np.sin(yy * 0.5 + 3 * np.sin(xx / 70.0)) * 4)[..., None]
-    a = add_glow(a, sx, 452, 90, 90, (255, 235, 180), 1.0, 2.2)
+    # Subtle reflected rose-gold sky tint on the ocean
+    sea_refl = np.exp(-yy / 95.0)[..., None] * np.array((255, 188, 124), np.float32) * 0.32
+    sea += sea_refl
+    glit = np.exp(-(((xx - sx) / (46 + yy * 1.35)) ** 2)) * (0.45 + 0.55 * np.clip(np.sin(yy * 0.85 + np.sin(xx * 0.04) * 2.0), 0, 1)) * np.exp(-yy / 210.0)
+    sea += glit[..., None] * np.array((255, 224, 155), np.float32) * 1.05
+    a = add_glow(a, sx, 448, 85, 85, (255, 246, 208), 1.0, 2.2)
+    a = add_glow(a, sx, 448, 28, 28, (255, 255, 240), 0.9, 2.4)
     return to_rgba(a)
 
 
-st.layer("sky", 0.04, base=sky_base, opaque=True, seed=2, paint_kw=dict(passes=[(18, 54, 0.9), (9, 30, 1.0), (4, 14, 0.5)]),
-         post=lambda im: tone(im, (1.02, 1.0, 0.98), 1.1, 1.06, 0.25, (30, 20, 40)))
+st.layer("sky", 0.04, base=sky_base, opaque=True, seed=2,
+         post=lambda im: tone(im, (1.02, 1.0, 0.99), 1.10, 1.05, 0.20, (24, 16, 38)))
 
 far = floor_plane(-190, 190, -150, FZ - 0.01, 0.06, "sea_far")
 far += place(p_gopuram("gopuram_stone", "gopuram_roof", "gold_trim", "void", 9.0, 7), 0, 0, -66, 2.45)
@@ -101,25 +106,26 @@ fl = floor_plane(-80, 80, FZ, 16, 0.07, "wet_sand")
 fl += p_rubble(18, (-26, 26, FZ + 6, zf - 4), 31, "rock", (0.2, 0.6))
 
 
-def floor_vec(V, c):                                          # tide pools mirroring the sunset sky (vector gradients)
+def floor_vec(V, c):                                          # glassy mirror tide-pool sky reflections + golden sunset shimmer
     rng = np.random.default_rng(21)
-    sx = c["w"] * 0.62
-    for k in range(26):
-        y = rng.uniform(40, 270) + 0
-        t = y / 276.0
-        rx = (60 + 360 * t ** 1.4) * rng.uniform(0.5, 1.0)
-        ry = rx * 0.16
+    y0 = int(sc.proj((0, 0, FZ), c["w"])[1])
+    sx = c["w"] * 0.76
+    for k in range(18):
+        ty = rng.uniform(0.08, 0.94)
+        y = y0 + ty * (760 - y0)
+        rx = (90 + 340 * ty ** 1.35) * rng.uniform(0.55, 1.0)
+        ry = rx * 0.11
         x = rng.uniform(0, c["w"])
-        ring = [(x + math.cos(a) * rx * (1 + 0.15 * math.sin(a * 3 + k)), y + 500 - 460 * 0 + math.sin(a) * ry) for a in np.linspace(0, 6.283, 36)]
-        ring = [(p[0], p[1] - 480 + 468 + 0) for p in ring]
-        # sky reflection bands inside the pool
-        V.poly(ring, (255, 190, 120, 70))
-        V.poly([(x + (p[0] - x) * 0.75, y + (p[1] - y) * 0.75 - 480 + 468 + 12) for p in ring[:30]], (255, 226, 160, 60))
-        V.line(ring + ring[:1], (255, 236, 190, 90), 1.6)
-    for k in range(120):                                      # sun glitter streaks
-        y = rng.uniform(30, 270)
-        x = sx + rng.normal(0, 40 + y * 2.0)
-        V.line([(x, y + 30), (x + rng.uniform(14, 60) * (0.3 + y / 270), y + 30)], (255, 224, 160, 150), 1.6)
+        ring = [(x + math.cos(a) * rx * (1 + 0.12 * math.sin(a * 3 + k)), y + math.sin(a) * ry) for a in np.linspace(0, 6.283, 40)]
+        V.poly(ring, (255, 188, 124, 34))
+        inner = [(x + (p[0] - x) * 0.72, y + (p[1] - y) * 0.65) for p in ring]
+        V.poly(inner, (255, 228, 170, 28))
+    for k in range(135):                                      # crisp horizontal sunset water glints
+        ty = rng.uniform(0.04, 0.96)
+        y = y0 + ty * (762 - y0)
+        x = sx + rng.normal(0, 55 + ty * 440)
+        ln = rng.uniform(16, 72) * (0.35 + ty * 0.85)
+        V.line([(x, y), (x + ln, y)], (255, 232, 175, int(70 + 115 * (1 - abs(x - sx) / (c["w"] * 0.85)))), 1.3 + ty * 0.8)
 
 
 floor_layer(st, fl, mats, FZ, (214, 150, 116), (88, 108, 128), refl_meshes=row + mid, refl_kw=dict(strength=(0.45, 0.14), ripple=2.5),

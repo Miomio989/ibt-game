@@ -30,17 +30,32 @@ FLAGS = [(190, 50, 50, 235), (230, 190, 70, 235), (60, 110, 170, 235), (230, 230
 
 
 def sky_base(w):
-    a = vgrad(w, 768, [(0, (12, 20, 34)), (0.45, (38, 60, 80)), (0.72, (86, 108, 120)), (1, (62, 80, 92))])
-    mx, my, mr = w * 0.5, 175, 104
-    a = add_glow(a, mx, my, 330, 330, (150, 190, 215), 0.6, 1.5)
-    cl = cloud_field(w, 768, 18, base=56, thr=0.46, soft=0.25, stretch=2.6)
-    a = a * (1 - 0.45 * cl[..., None]) + cl[..., None] * np.array((110, 130, 150), np.float32) * 0.45
+    # Makoto Shinkai crystal indigo night sky + misty chasm glow + luminous shattered moon
+    a = vgrad(w, 768, [(0.0, (9, 16, 32)), (0.36, (28, 48, 76)), (0.68, (76, 108, 130)), (1.0, (54, 78, 96))])
+    mx, my, mr = w * 0.5, 172, 104
+    # Crisp subtle night starfield in upper sky
+    rng = np.random.default_rng(66)
+    for _ in range(110):
+        sx = int(rng.uniform(0, w))
+        sy = int(rng.uniform(8, 340))
+        br = rng.uniform(130, 235)
+        a[max(0, sy - 1):sy + 2, max(0, sx - 1):sx + 2] += np.array((br * 0.85, br * 0.92, br), np.float32) * 0.35
+        a[sy, sx] = np.clip(a[sy, sx] + np.array((br * 0.9, br * 0.95, br), np.float32), 0, 255)
+    a = add_glow(a, mx, my, 360, 340, (148, 198, 232), 0.65, 1.55)
+    # Sculpted moonlit night clouds framing the lower chasm smoothly
+    crgb, ca = shinkai_clouds(w, 768, 18, y_base=465, height=235, sun_x=mx,
+                              lit=(165, 198, 224), mid=(82, 112, 140), shd=(26, 40, 62),
+                              puffs=22, spread=1.35, rim_boost=0.4)
+    a = a * (1.0 - 0.68 * ca[..., None]) + crgb * (0.68 * ca[..., None])
     yy, xx = np.mgrid[0:768, 0:w].astype(np.float32)
     d = np.sqrt((xx - mx) ** 2 + (yy - my) ** 2)
-    n = fbm(768, w, 4, 21, base=60, tile=False)
-    moon = np.array((232, 238, 240), np.float32) * (0.78 + 0.3 * n[..., None]) * (1 - 0.14 * np.clip((d / mr), 0, 1)[..., None])
-    disc = np.clip((mr - d) / 2.0, 0, 1)[..., None]
-    return to_rgba(a * (1 - disc) + moon * disc)
+    n = ndi.gaussian_filter(fbm(768, w, 4, 21, base=75, tile=False), 2.5)
+    moon = np.array((236, 244, 252), np.float32) * (0.80 + 0.24 * n[..., None]) * (1.0 - 0.16 * np.clip(d / mr, 0, 1)[..., None])
+    disc = np.clip((mr - d) / 1.8, 0, 1)[..., None]
+    a = a * (1.0 - disc) + moon * disc
+    # Crisp luminous moon rim halo
+    a += np.exp(-(((d - mr) / 8.0) ** 2))[..., None] * np.array((190, 226, 255), np.float32) * 0.42
+    return to_rgba(a)
 
 
 def sky_vec(V, c):
@@ -73,8 +88,8 @@ def sky_vec(V, c):
         V.line(pts, (34, 44, 58, 240), 3)
 
 
-st.layer("sky", 0.04, base=sky_base, vec=sky_vec, opaque=True, seed=2, paint_kw=dict(passes=[(18, 54, 0.9), (9, 30, 1.0), (4, 14, 0.5)]),
-         post=lambda im: tone(im, (0.96, 1.0, 1.04), 1.05, 1.05, 0.28, (6, 10, 18)))
+st.layer("sky", 0.04, base=sky_base, vec=sky_vec, vec_bloom=0.22, opaque=True, seed=2,
+         post=lambda im: tone(im, (0.97, 1.0, 1.05), 1.06, 1.04, 0.24, (6, 10, 18)))
 
 far = []
 for s in (-1, 1):
@@ -98,9 +113,9 @@ def far_vec(V, c):
             V.poly([(p[0] + math.cos(t) * r_, p[1] + math.sin(t) * r_) for t in np.linspace(0, 6.283, 12)], (255, 170, 80, a_))
 
 
-st.layer("far", 0.12, far, mats, emissive=emis, vec=far_vec, seed=3, emi_gain=1.2,
-         post=lambda im: tone(depth_haze(ground_haze(im, (110, 135, 150), 0.5, 440, 540), (70, 90, 108), 0, 520, 0.25), (0.97, 1.0, 1.04), 1.05, 1.05, 0.25, (6, 10, 18)),
-         accent=lambda im: rim_accent(im, (150, 190, 230), 170, 3, 16, 40, -35, 0.28, 9))
+st.layer("far", 0.12, far, mats, emissive=emis, vec=far_vec, vec_bloom=0.28, seed=3, emi_gain=1.25,
+         post=lambda im: tone(depth_haze(ground_haze(im, (105, 136, 156), 0.42, 440, 540), (65, 88, 110), 0, 520, 0.22), (0.97, 1.0, 1.04), 1.06, 1.05, 0.22, (6, 10, 18)),
+         accent=lambda im: rim_accent(im, (165, 208, 245), 170, 3, 16, 40, -35, 0.30, 9))
 
 mid, row = [], []
 for s in (-1, 1):
@@ -125,9 +140,11 @@ fl += [mk(tube([(x, 1.1, FZ + 0.6) for x in np.linspace(-24, 24, 12)], 0.04, 6, 
 
 
 def floor_vec(V, c):
-    for k in range(14):                                       # plank seams / nail heads
-        y = 6 + k * 20
-        V.line([(0, y), (c["w"], y)], (14, 10, 8, 50), 1.5)
+    y0 = int(sc.proj((0, 0, FZ), c["w"])[1])
+    for k in range(14):                                       # perspective wooden deck plank seams
+        t = (k / 13.0) ** 1.35
+        y = y0 + 6 + t * (762 - y0)
+        V.line([(0, y), (c["w"], y)], (18, 12, 9, 75), 1.4 + t * 1.2)
 
 
 floor_layer(st, fl, mats, FZ, (70, 82, 94), (44, 36, 30), vec=floor_vec, refl_meshes=None, emissive=emis,

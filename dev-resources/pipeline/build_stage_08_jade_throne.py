@@ -19,7 +19,7 @@ mats, emis = {}, {}
 mats["jade"] = M("jade", surface(81, [(12, 48, 34), (26, 92, 62), (70, 150, 100), (130, 200, 150)], 256, veins=0.7, bump=2.5), rough=0.2, metal=0.1,
                  shadow=(0.12, 0.28, 0.24), rim=(0.5, 1.0, 0.7), rim_s=1.0, spec=(0.8, 1, 0.9))
 mats["sage_stone"] = M("sage_stone", surface(82, [(60, 64, 56), (110, 114, 100), (156, 158, 138)], 256, bump=3), shadow=(0.2, 0.28, 0.26), rim=(0.5, 1, 0.65), rim_s=0.9)
-mats["throne_stone"] = M("throne_stone", surface(83, [(22, 22, 26), (48, 48, 54), (86, 84, 90)], 256, bump=3.5), shadow=(0.14, 0.2, 0.2), rim=(1, 0.3, 0.2), rim_s=0.9)
+mats["throne_stone"] = M("throne_stone", surface(83, [(16, 18, 22), (36, 39, 44), (66, 68, 74)], 256, bricks=10, bump=2.2), shadow=(0.12, 0.18, 0.18), rim=(0.95, 0.35, 0.25), rim_s=0.85)
 mats["bone"] = M("bone", surface(84, [(120, 116, 100), (180, 174, 150), (228, 220, 190)], 128, bump=2), shadow=(0.3, 0.3, 0.3), rim=(0.6, 1, 0.7))
 mats["carpet_red"] = M("carpet_red", surface(85, [(70, 10, 16), (120, 22, 28), (160, 40, 40)], 256, stripes=14, bump=2), shadow=(0.3, 0.1, 0.16), rim=(1, 0.4, 0.3), rim_s=0.5)
 mats["gold_trim"] = M("gold_trim", None, base=(0.7, 0.55, 0.25), metal=0.9, rough=0.3, rim=(0.8, 1, 0.6), rim_s=0.9)
@@ -43,8 +43,8 @@ def sky_base(w):
     return img
 
 
-st.layer("sky", 0.04, base=sky_base, opaque=True, seed=2, paint_kw=dict(passes=[(18, 54, 0.9), (9, 30, 1.0), (4, 14, 0.5)]),
-         post=lambda im: tone(im, (0.95, 1.02, 0.98), 1.05, 1.05, 0.3, (2, 6, 4)))
+st.layer("sky", 0.04, base=sky_base, opaque=True, seed=2,
+         post=lambda im: tone(im, (0.95, 1.03, 0.99), 1.06, 1.05, 0.28, (2, 6, 4)))
 
 far = floor_plane(-150, 150, -80, FZ - 0.01, 0.1, "marble_black")
 far += [mk(box(0, 30, -62, 150, 60, 1.6), "throne_stone")]
@@ -75,9 +75,9 @@ def far_vec(V, c):
                 V.line([a_, b_], (230, 200, 110, 140), 1.8)
 
 
-st.layer("far", 0.12, far, mats, emissive=emis, vec=far_vec, seed=3,
-         post=lambda im: tone(ground_haze(im, (30, 90, 70), 0.3, 440, 540), (0.97, 1.02, 0.99), 1.08, 1.06, 0.3, (2, 6, 4)),
-         accent=lambda im: rim_accent(im, (120, 230, 160), 170, 3, 16, 40, -35, 0.26, 9))
+st.layer("far", 0.12, far, mats, emissive=emis, vec=far_vec, vec_bloom=0.40, seed=3,
+         post=lambda im: tone(ground_haze(im, (28, 92, 72), 0.26, 440, 540), (0.97, 1.03, 0.99), 1.08, 1.06, 0.26, (2, 6, 4)),
+         accent=lambda im: rim_accent(im, (130, 242, 172), 170, 3, 16, 40, -35, 0.30, 9))
 flame_sheet(os.path.join(st.out, "anim_flame_green.png"), 96, 170, 8, core=(230, 255, 210), mid=(90, 255, 130), outer=(10, 130, 70), seed=8, width=0.8, lean=0.22)
 st.anim("flame_green", "anim_flame_green.png", 8, 8, 1, 12)
 for s in (-1, 1):
@@ -106,10 +106,15 @@ for s in (-1, 1):
 
 def floor_vec(V, c):
     rng = np.random.default_rng(5)
-    for k in range(40):                                        # reflected green fire streaks on the polished marble
-        x = c["w"] / 2 + rng.choice([-1, 1]) * rng.uniform(150, 640)
-        y = rng.uniform(20, 270)
-        V.line([(x, y), (x + rng.normal(0, 3), y + rng.uniform(16, 52))], (110, 255, 160, 70), 3)
+    y0 = int(sc.proj((0, 0, FZ), c["w"])[1])
+    # Soft glossy emerald spirit-fire reflection pools under the left & right brazier rows
+    for sgn in (-1, 1):
+        for bx_off, by_t, rx, ry in [(260, 0.14, 95, 22), (430, 0.32, 130, 32), (560, 0.56, 155, 40)]:
+            cx = c["w"] / 2 + sgn * bx_off
+            cy = y0 + by_t * (760 - y0)
+            for sc_r, al in [(1.35, 18), (0.85, 30), (0.45, 42)]:
+                ring = [(cx + math.cos(t) * rx * sc_r, cy + math.sin(t) * ry * sc_r) for t in np.linspace(0, 6.283, 28)]
+                V.poly(ring, (85, 255, 155, al))
 
 
 floor_layer(st, fl, mats, FZ, (20, 32, 30), (6, 10, 10), refl_meshes=row + mid, refl_kw=dict(strength=(0.55, 0.22), ripple=1.2), vec=floor_vec,

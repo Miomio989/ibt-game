@@ -42,8 +42,8 @@ def sky_base(w):
     return img
 
 
-st.layer("sky", 0.04, base=sky_base, opaque=True, seed=2, paint_kw=dict(passes=[(18, 54, 0.9), (9, 30, 1.0), (4, 14, 0.5)]),
-         post=lambda im: tone(im, (0.95, 0.98, 1.04), 1.05, 1.05, 0.3, (4, 4, 10)))
+st.layer("sky", 0.04, base=sky_base, opaque=True, seed=2,
+         post=lambda im: tone(im, (0.95, 0.98, 1.05), 1.05, 1.05, 0.28, (4, 4, 10)))
 
 WZ, WY0, HW, SP, PK = -45.0, 8.0, 3.2, 11.0, 17.0
 WX = [-30, -20, -10, 0, 10, 20, 30]
@@ -82,24 +82,24 @@ def far_vec(V, c):
         V.poly([px((x + math.cos(t) * 0.55, cy + 0.15 + math.sin(t) * 0.62, z)) for t in np.linspace(0, 6.283, 20)], (238, 206, 168, 255))   # face
         V.poly([px((x - 1.0, cy - 1.0, z)), px((x + 1.0, cy - 1.0, z)), px((x + 2.3, WY0 + 2.0, z)), px((x - 2.3, WY0 + 2.0, z))], (*robe, 255))
         V.poly([px((x - 0.35, cy - 0.6, z)), px((x + 0.35, cy - 0.6, z)), px((x + 0.7, WY0 + 2.0, z)), px((x - 0.7, WY0 + 2.0, z))], (255, 244, 220, 160))
-        for s in (-1, 1):                                    # six arms
-            for j, ang in enumerate((0.35, -0.15, -0.65)):
-                sh = (x + s * 0.9, cy - 0.9 - j * 0.3)
-                hand = (sh[0] + s * 2.4 * math.cos(ang), sh[1] + 2.4 * math.sin(ang) + 0.8)
-                mid_ = ((sh[0] + hand[0]) / 2, (sh[1] + hand[1]) / 2 + 0.5)
-                V.line([px((sh[0], sh[1], z)), px((mid_[0], mid_[1], z)), px((hand[0], hand[1], z))], (*robe, 255), 6)
+        for s in (-1, 1):                                    # six graceful arms tucked cleanly INSIDE the lancet arch
+            for j, ang in enumerate((0.28, -0.18, -0.62)):
+                sh = (x + s * 0.68, cy - 1.05 - j * 0.38)
+                hand = (sh[0] + s * 1.52 * math.cos(ang), sh[1] + 1.52 * math.sin(ang) + 0.55)
+                mid_ = ((sh[0] + hand[0]) / 2, (sh[1] + hand[1]) / 2 + 0.32)
+                V.line([px((sh[0], sh[1], z)), px((mid_[0], mid_[1], z)), px((hand[0], hand[1], z))], (*robe, 245), 4.6)
                 p = px((hand[0], hand[1], z))
-                V.poly([(p[0] + math.cos(t) * 5, p[1] + math.sin(t) * 5) for t in np.linspace(0, 6.283, 8)], (238, 206, 168, 255))
+                V.poly([(p[0] + math.cos(t) * 3.8, p[1] + math.sin(t) * 3.8) for t in np.linspace(0, 6.283, 8)], (238, 206, 168, 250))
         for gx in (-HW * 0.5, HW * 0.5):                     # lead cames
-            V.line([px((x + gx, WY0, z)), px((x + gx, WY0 + SP + 2, z))], (14, 12, 22, 235), 2.6)
+            V.line([px((x + gx, WY0, z)), px((x + gx, WY0 + SP + 2, z))], (14, 12, 22, 235), 2.4)
         for gy in np.arange(WY0 + 2.5, WY0 + PK - 2, 3.0):
-            V.line([px((x - HW, gy, z)), px((x + HW, gy, z))], (14, 12, 22, 215), 2.2)
-        V.line([px((a, b, z)) for (a, b) in arch(x, 0.0)] + [px((x - HW, WY0, z))], (14, 12, 22, 255), 4)
+            V.line([px((x - HW, gy, z)), px((x + HW, gy, z))], (14, 12, 22, 215), 2.0)
+        V.line([px((a, b, z)) for (a, b) in arch(x, 0.0)] + [px((x - HW, WY0, z))], (14, 12, 22, 255), 4.2)
 
 
-st.layer("far", 0.12, far, mats, vec=far_vec, seed=3,
-         post=lambda im: tone(ground_haze(im, (60, 70, 110), 0.3, 440, 540), (0.97, 0.99, 1.04), 1.08, 1.06, 0.3, (4, 4, 10)),
-         accent=lambda im: rim_accent(im, (170, 140, 230), 170, 3, 16, 40, -35, 0.26, 9))
+st.layer("far", 0.12, far, mats, vec=far_vec, vec_bloom=0.28, seed=3,
+         post=lambda im: tone(ground_haze(im, (46, 56, 98), 0.24, 440, 540), (0.98, 1.0, 1.05), 1.12, 1.06, 0.26, (4, 4, 10)),
+         accent=lambda im: rim_accent(im, (185, 155, 245), 170, 3, 16, 40, -35, 0.30, 9))
 
 mid, row = [], []
 for s in (-1, 1):
@@ -125,13 +125,15 @@ fl = floor_plane(-80, 80, FZ, 16, 0.1, "wet_flag")
 
 def floor_vec(V, c):
     rng = np.random.default_rng(7)
+    y0 = int(sc.proj((0, 0, FZ), c["w"])[1])
     cx = c["w"] / 2
-    for k in range(70):                                       # rain ripple rings (perspective squashed)
-        y = rng.uniform(20, 270)
-        sc_ = 0.3 + y / 270.0
-        x = rng.normal(cx, c["w"] * 0.22)
+    for k in range(75):                                       # glistening Garden-of-Words rain ripple rings on flooded floor
+        t_y = rng.uniform(0.05, 0.96)
+        y = y0 + t_y * (762 - y0)
+        sc_ = 0.35 + t_y * 0.95
+        x = rng.normal(cx, c["w"] * 0.26)
         rx = (14 + rng.uniform(0, 26)) * sc_
-        V.line([(x + math.cos(t) * rx, y + math.sin(t) * rx * 0.2) for t in np.linspace(0, 6.283, 22)], (170, 190, 240, 80), 1.5)
+        V.line([(x + math.cos(t) * rx, y + math.sin(t) * rx * 0.19) for t in np.linspace(0, 6.283, 24)], (188, 212, 255, 95), 1.4)
 
 
 floor_layer(st, fl, mats, FZ, (30, 34, 52), (12, 14, 24), refl_meshes=row + mid, refl_kw=dict(strength=(0.55, 0.2), ripple=3.0), emissive=emis,

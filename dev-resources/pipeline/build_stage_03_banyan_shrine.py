@@ -48,20 +48,55 @@ def fbm1d(w, seed, sig, amp=1.0):
 
 
 def sky_base(w):
-    a = vgrad(w, 768, [(0, (10, 30, 34)), (0.45, (38, 90, 88)), (0.62, (92, 150, 134)), (1, (60, 110, 100))])
-    a = add_glow(a, w * 0.5, 160, w * 0.3, 300, (150, 230, 190), 0.55, 1.5)
-    trees = cloud_field(w, 768, 8, base=46, thr=0.5, soft=0.2, stretch=1.0)
-    a = a * (1 - 0.55 * trees[..., None]) + trees[..., None] * np.array((14, 40, 36), np.float32) * 0.55
-    x = np.arange(w)
-    edge = 110 + 70 * fbm1d(w, 4, 50) + 50 * np.abs(np.sin(x / 23.0)) ** 2
-    yy = np.arange(768)[:, None]
-    m = np.clip((edge[None, :] - yy) / 7.0, 0, 1)
-    a = a * (1 - m[..., None]) + np.array((6, 22, 20), np.float32) * m[..., None]
+    # Makoto Shinkai sunlit misty emerald rainforest depth (clean atmospheric planes, zero wall static!)
+    a = vgrad(w, 768, [(0.0, (12, 34, 40)), (0.28, (30, 74, 76)), (0.56, (94, 166, 152)),
+                       (0.76, (142, 212, 188)), (1.0, (46, 98, 94))])
+    # Sunbreak clearing directly behind the sacred pagoda (balanced luminous emerald-gold, never clipped white)
+    a = add_glow(a, w * 0.52, 175, w * 0.34, 340, (145, 218, 190), 0.52, 1.65)
+    a = add_glow(a, w * 0.52, 110, w * 0.18, 190, (205, 245, 218), 0.28, 2.1)
+    # Soft misty forest cloud-haze layers (clean low-freq glow)
+    yy, xx = np.mgrid[0:768, 0:w].astype(np.float32)
+    # 3 crisp receding misty jungle treeline silhouettes (Makoto Shinkai atmospheric perspective!)
+    rng = np.random.default_rng(33)
+    for layer_i, (base_y, col, trunk_w, count, haze_a) in enumerate([
+        (360, (66, 128, 118), 18, 22, 0.52),
+        (300, (32, 76, 72), 28, 16, 0.68),
+        (230, (15, 42, 40), 42, 10, 0.80),
+    ]):
+        sil = np.zeros((768, w), np.float32)
+        for k in range(count):
+            tx = rng.uniform(-40, w + 40)
+            # Leave bright sunlit clearing open near center behind the pagoda
+            if layer_i >= 1 and abs(tx - w * 0.5) < w * (0.14 + 0.06 * layer_i):
+                continue
+            tw = trunk_w * rng.uniform(0.7, 1.4)
+            lean = rng.uniform(-0.12, 0.12)
+            # Tapered trunk silhouette
+            dx = np.abs(xx - (tx + (yy - 500) * lean))
+            trunk = np.clip((tw * (0.55 + 0.45 * np.clip(yy / 768.0, 0, 1)) - dx) / 2.2, 0, 1)
+            sil = np.maximum(sil, trunk * (yy > base_y - 140))
+            # Soft layered foliage canopy crown
+            cy = base_y - rng.uniform(20, 130)
+            rx, ry = tw * rng.uniform(3.2, 5.4), rng.uniform(55, 110)
+            d = np.sqrt(((xx - tx) / rx) ** 2 + ((yy - cy) / ry) ** 2)
+            sil = np.maximum(sil, np.clip((1.0 - d) / 0.12, 0, 1))
+        # Upper canopy foliage border framing the top corners cleanly
+        if layer_i == 2:
+            edge = 68 + 46 * fbm1d(w, 14, 70) + 75 * np.clip(np.abs(xx[0] / w - 0.5) * 2.0, 0, 1) ** 1.6
+            sil = np.maximum(sil, np.clip((edge[None, :] - yy) / 8.0, 0, 1))
+        sil = ndi.gaussian_filter(sil, 1.2 + (2 - layer_i) * 1.1)
+        m = (sil * haze_a)[..., None]
+        a = a * (1.0 - m) + np.array(col, np.float32) * m
+    # Diagonal Makoto Shinkai golden-emerald sunbeams piercing the canopy
+    for bx, bw, ba in [(w * 0.54, 95, 0.20), (w * 0.42, 65, 0.14), (w * 0.66, 75, 0.15)]:
+        beam_x = bx - (yy - 80) * 0.34
+        beam = np.exp(-(((xx - beam_x) / (bw + yy * 0.14)) ** 2)) * np.clip(1.15 - yy / 768.0, 0, 1)
+        a += beam[..., None] * np.array((210, 255, 224), np.float32) * ba
     return to_rgba(a)
 
 
-st.layer("sky", 0.04, base=sky_base, opaque=True, seed=2, paint_kw=dict(passes=[(18, 54, 0.9), (9, 30, 1.0), (4, 14, 0.5)]),
-         post=lambda im: tone(im, (0.95, 1.02, 1.0), 1.05, 1.05, 0.3, (4, 14, 14)))
+st.layer("sky", 0.04, base=sky_base, opaque=True, seed=2,
+         post=lambda im: tone(im, (0.97, 1.03, 1.0), 1.06, 1.04, 0.24, (4, 16, 16)))
 
 # ---- far
 far = floor_plane(-190, 190, -150, FZ - 0.01, 0.07, "water", y=-0.2)
