@@ -458,7 +458,7 @@
   "materials": {
     "face": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -473,7 +473,7 @@
     },
     "face_attack": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -488,7 +488,7 @@
     },
     "face_hurt": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -503,7 +503,7 @@
     },
     "face_victory": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -518,7 +518,7 @@
     },
     "face_smirk": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -533,7 +533,7 @@
     },
     "face_fierce": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -548,7 +548,7 @@
     },
     "face_blink": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -566,9 +566,9 @@
       "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
-        0.9725490196078431,
-        0.8784313725490196,
-        0.8313725490196079,
+        0.9882352941176471,
+        0.9098039215686274,
+        0.8705882352941177,
         1.0
       ],
       "textures": {}
@@ -589,7 +589,7 @@
     },
     "hair_black": {
       "shader_type": 1,
-      "roughness": 0.26,
+      "roughness": 0.24,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -604,7 +604,7 @@
     },
     "hair_crimson": {
       "shader_type": 1,
-      "roughness": 0.26,
+      "roughness": 0.24,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -619,7 +619,7 @@
     },
     "crimson_corset": {
       "shader_type": 2,
-      "roughness": 0.36,
+      "roughness": 0.34,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -635,12 +635,12 @@
     },
     "black_velvet": {
       "shader_type": 2,
-      "roughness": 0.48,
+      "roughness": 0.62,
       "metallic": 0.0,
       "base_color": [
-        0.11,
         0.1,
-        0.14,
+        0.095,
+        0.135,
         1.0
       ],
       "textures": {
@@ -649,12 +649,12 @@
     },
     "puff_sleeve": {
       "shader_type": 2,
-      "roughness": 0.42,
+      "roughness": 0.44,
       "metallic": 0.0,
       "base_color": [
-        0.12,
-        0.11,
-        0.15,
+        0.115,
+        0.108,
+        0.148,
         1.0
       ],
       "textures": {
@@ -663,10 +663,10 @@
     },
     "crimson_silk": {
       "shader_type": 2,
-      "roughness": 0.34,
+      "roughness": 0.3,
       "metallic": 0.0,
       "base_color": [
-        0.72,
+        0.74,
         0.09,
         0.16,
         1.0
@@ -675,34 +675,49 @@
         "normal": "textures/crimson_silk_normal.png"
       }
     },
-    "patent_leather": {
-      "shader_type": 3,
-      "roughness": 0.14,
+    "crimson_train": {
+      "shader_type": 2,
+      "roughness": 0.3,
       "metallic": 0.0,
       "base_color": [
-        0.09,
-        0.08,
-        0.12,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/crimson_train_albedo.png",
+        "normal": "textures/crimson_train_normal.png"
+      }
+    },
+    "patent_leather": {
+      "shader_type": 3,
+      "roughness": 0.11,
+      "metallic": 0.0,
+      "base_color": [
+        0.085,
+        0.078,
+        0.122,
         1.0
       ],
       "textures": {}
     },
     "scythe_shaft": {
       "shader_type": 4,
-      "roughness": 0.26,
+      "roughness": 0.24,
       "metallic": 0.65,
       "base_color": [
-        0.15,
         0.14,
-        0.19,
+        0.13,
+        0.18,
         1.0
       ],
       "textures": {}
     },
     "scythe_blade": {
       "shader_type": 4,
-      "roughness": 0.14,
-      "metallic": 0.88,
+      "roughness": 0.12,
+      "metallic": 0.9,
       "base_color": [
         1.0,
         1.0,
@@ -715,7 +730,7 @@
     },
     "antique_gold": {
       "shader_type": 4,
-      "roughness": 0.2,
+      "roughness": 0.18,
       "metallic": 0.92,
       "base_color": [
         0.86,
