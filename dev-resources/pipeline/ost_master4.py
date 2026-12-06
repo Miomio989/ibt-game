@@ -17,6 +17,7 @@ Chain
   6  Soft-clipper + 4x-oversampled look-ahead true-peak limiter, iterated to hit the loudness target (ITU-R BS.1770
      integrated LUFS, gated) with a ceiling of -1.0 dBTP
   7  TPDF dither to 16 bit
+  (optional `pre_lufs` normalises hot raw mixes to a nominal level first so the dynamics stages behave consistently)
 
 QC helpers (lufs, true_peak_db, ltas_bands) are shared with ost_analyze.py.
 """
@@ -217,7 +218,7 @@ DEFAULT = dict(
     target_lufs=-11.5, ceil_db=-1.0, eq_strength=0.55, eq_slope=-4.6, static_eq=(), sub_trim_db=0.0,
     width=1.10, air_db=1.2, exciter=0.07, tape=0.10,
     mb_low=(-19.0, 2.4, 22.0, 140.0, 0.0), mb_mid=(-21.0, 1.9, 14.0, 110.0, 0.0), mb_high=(-27.0, 2.2, 5.0, 70.0, 0.0),
-    pad_s=2.0, verbose=True,
+    pre_lufs=None, pad_s=2.0, verbose=True,
 )
 
 
@@ -228,6 +229,10 @@ def master(x, **kw):
     say = print if p["verbose"] else (lambda *a, **k: None)
     x = np.asarray(x, dtype=np.float64)
     n = len(x)
+    in_l = lufs(x)
+    say(f"   input level {in_l:.1f} LUFS" + (f" -> normalised to {p['pre_lufs']} LUFS before dynamics" if p["pre_lufs"] is not None else ""))
+    if p["pre_lufs"] is not None:      # dynamics thresholds are level-dependent: always feed them the same nominal level
+        x = x * 10.0 ** ((p["pre_lufs"] - in_l) / 20.0)
     pad = int(p["pad_s"] * SR)
     xp = np.concatenate([x[-pad:], x, x[:pad]], axis=0)
     x = None
