@@ -26,7 +26,7 @@ RIM_COLORS = {
     "baek_yeonhwa": (0.98, 0.68, 0.52),
     "yoon_seolrin": (0.80, 0.88, 1.00),
     "han_chaeryeon": (0.58, 1.00, 0.78),
-    "ryu_seolah": (1.00, 0.90, 0.78),
+    "ryu_seolah": (0.74, 0.86, 1.00),
     "kang_yeseul": (0.86, 0.72, 1.00),
     "shin_ahrin": (0.94, 0.66, 1.00),
 }

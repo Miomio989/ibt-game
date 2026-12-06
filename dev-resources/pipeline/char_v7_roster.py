@@ -156,23 +156,23 @@ def make_ivory_lace_corset_texture(w=1024, h=1024) -> Tuple[Image.Image, Image.I
     boning = np.exp(-(((np.sin(u * 8.0 * math.pi)) / 0.14) ** 2))
     brocade = (np.sin(u * 28.0 * math.pi) * np.sin(v * 28.0 * math.pi)) ** 2
     arr = np.zeros((h, w, 3), np.float32)
-    arr[..., 0] = 216 - 24 * boning - 14 * brocade
-    arr[..., 1] = 205 - 26 * boning - 16 * brocade
-    arr[..., 2] = 190 - 28 * boning - 18 * brocade
+    arr[..., 0] = 208 - 30 * boning - 16 * brocade
+    arr[..., 1] = 208 - 30 * boning - 17 * brocade
+    arr[..., 2] = 222 - 24 * boning - 14 * brocade
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
     d = ImageDraw.Draw(img)
     cx = w // 2
     # Center satin ribbon lacing & pearl grommets
     for k in range(9):
         y0 = int((0.12 + k * 0.088) * h)
-        d.ellipse([cx - 28, y0 - 5, cx - 18, y0 + 5], fill=(196, 178, 152), outline=(142, 124, 102), width=2)
-        d.ellipse([cx + 18, y0 - 5, cx + 28, y0 + 5], fill=(196, 178, 152), outline=(142, 124, 102), width=2)
-        d.line([(cx - 22, y0), (cx + 22, y0 + 22)], fill=(252, 248, 240), width=4)
-        d.line([(cx + 22, y0), (cx - 22, y0 + 22)], fill=(238, 228, 212), width=4)
+        d.ellipse([cx - 28, y0 - 5, cx - 18, y0 + 5], fill=(176, 180, 196), outline=(88, 92, 112), width=2)
+        d.ellipse([cx + 18, y0 - 5, cx + 28, y0 + 5], fill=(176, 180, 196), outline=(88, 92, 112), width=2)
+        d.line([(cx - 22, y0), (cx + 22, y0 + 22)], fill=(92, 28, 52), width=5)
+        d.line([(cx + 22, y0), (cx - 22, y0 + 22)], fill=(64, 18, 38), width=5)
     # Fine scalloped ivory lace border along top & bottom edges
     for edge_y in (22, h - 22):
         for i in range(0, w, 24):
-            d.arc([i, edge_y - 16, i + 24, edge_y + 16], 0, 360, fill=(214, 198, 178), width=2)
+            d.arc([i, edge_y - 16, i + 24, edge_y + 16], 0, 360, fill=(186, 188, 208), width=2)
     hf = (0.5 + 0.24 * boning + 0.09 * brocade).astype(np.float32)
     norm = e3d.height_to_normal_map(hf, strength=2.6)
     return img, norm, hf
@@ -186,19 +186,47 @@ def make_ivory_lace_skirt_texture(w=1024, h=512) -> Tuple[Image.Image, Image.Ima
     lace_band = (v > 0.78).astype(np.float32)
     eyelets = ((np.sin(u * 72.0 * math.pi) * np.sin(v * 32.0 * math.pi)) ** 2) * lace_band
     arr = np.zeros((h, w, 3), np.float32)
-    arr[..., 0] = 220 - 24 * (1 - folds) * v - 30 * eyelets
-    arr[..., 1] = 209 - 26 * (1 - folds) * v - 32 * eyelets
-    arr[..., 2] = 194 - 28 * (1 - folds) * v - 34 * eyelets
+    arr[..., 0] = 212 - 26 * (1 - folds) * v - 34 * eyelets
+    arr[..., 1] = 212 - 26 * (1 - folds) * v - 34 * eyelets
+    arr[..., 2] = 226 - 22 * (1 - folds) * v - 26 * eyelets
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
     d = ImageDraw.Draw(img)
     # Delicate gold-champagne filigree trim ribbon above the lace border
     y_trim = int(0.76 * h)
-    d.line([(0, y_trim), (w, y_trim)], fill=(208, 188, 156), width=5)
-    d.line([(0, y_trim + 9), (w, y_trim + 9)], fill=(224, 206, 178), width=3)
+    d.line([(0, y_trim), (w, y_trim)], fill=(150, 156, 184), width=5)
+    d.line([(0, y_trim + 9), (w, y_trim + 9)], fill=(92, 28, 52), width=3)
     for i in range(0, w, 32):
-        d.arc([i, int(0.84 * h), i + 32, int(0.98 * h)], 0, 180, fill=(192, 174, 148), width=3)
+        d.arc([i, int(0.84 * h), i + 32, int(0.98 * h)], 0, 180, fill=(168, 172, 198), width=3)
     hf = (0.5 + 0.16 * folds + 0.12 * eyelets).astype(np.float32)
     return img, e3d.height_to_normal_map(hf, strength=2.2)
+
+
+def make_ivory_underrobe_texture(w=512, h=512) -> Tuple[Image.Image, Image.Image]:
+    """Kang Ye-seul inner robe (6.jpg): cool silk-white gradient, faint indigo moon-vine embroidery and an indigo + gold hem band.
+    UV: x = around the skirt, y = waist (0) -> hem (1)."""
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, v = xx / w, yy / h
+    arr = np.zeros((h, w, 3), np.float32)
+    base = np.array([226, 222, 224], np.float32)
+    low = np.array([196, 196, 218], np.float32)
+    t = np.clip((v - 0.35) / 0.65, 0, 1)[..., None]
+    arr[:] = base * (1 - t * 0.5) + low * (t * 0.5)
+    silk = 0.5 + 0.5 * np.sin(u * 40.0 * math.pi + np.sin(v * 9.0) * 1.4)
+    arr *= (0.975 + 0.025 * silk)[..., None]
+    img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(img)
+    # embroidered crescent / vine motifs in muted indigo-gold above the hem
+    for i in range(10):
+        cx = int((i + 0.5) * w / 10)
+        cy = int(0.80 * h)
+        d.arc([cx - 14, cy - 14, cx + 14, cy + 14], 40, 320, fill=(84, 78, 150), width=3)
+        d.line([(cx, cy + 14), (cx, cy + 56)], fill=(150, 140, 190), width=2)
+        d.ellipse([cx - 3, cy + 54, cx + 3, cy + 60], fill=(206, 170, 86))
+    d.rectangle([0, int(0.915 * h), w, h], fill=(40, 36, 96))
+    d.rectangle([0, int(0.905 * h), w, int(0.915 * h)], fill=(214, 176, 88))
+    d.rectangle([0, int(0.972 * h), w, int(0.984 * h)], fill=(214, 176, 88))
+    hf = (0.5 + 0.10 * silk).astype(np.float32)
+    return img, e3d.height_to_normal_map(hf, strength=1.4)
 
 
 def make_priestess_brocade_texture(w=1024, h=512, gold_trim_bottom: bool = True) -> Tuple[Image.Image, Image.Image]:
@@ -828,53 +856,53 @@ def build_ryu_seolah() -> e3d.RiggedCharacter3D:
         rim_color=(1.0, 0.92, 0.80), roughness=0.44, rim_strength=0.30,
         normal_strength=0.0, outline_weight=0.38, outline_color=(0.36, 0.22, 0.24), mat_group=1,
     ))
-    hair_alb, hair_norm, _ = make_sai_hair_texture((214, 196, 184), (254, 248, 240), (138, 120, 114), seed=44)
+    hair_alb, hair_norm, _ = make_sai_hair_texture((148, 118, 92), (214, 190, 150), (84, 64, 58), seed=44)
     ch.add_material(e3d.MaterialSpec(
         name="hair_platinum", shader_type=1, albedo_img=hair_alb, normal_img=hair_norm,
-        shadow_tint=(0.68, 0.62, 0.70), spec_color=(1.0, 0.99, 0.96),
-        rim_color=(1.0, 0.94, 0.84), roughness=0.22, rim_strength=0.52,
-        normal_strength=0.48, outline_weight=0.40, outline_color=(0.32, 0.26, 0.26), mat_group=2,
+        shadow_tint=(0.58, 0.46, 0.58), spec_color=(1.0, 0.96, 0.84),
+        rim_color=(1.0, 0.86, 0.60), roughness=0.22, rim_strength=0.52,
+        normal_strength=0.48, outline_weight=0.40, outline_color=(0.30, 0.20, 0.18), mat_group=2,
     ))
     cor_alb, cor_norm, cor_disp = make_ivory_lace_corset_texture()
     ch.add_material(e3d.MaterialSpec(
         name="ivory_corset", shader_type=2, albedo_img=cor_alb, normal_img=cor_norm,
-        shadow_tint=(0.78, 0.72, 0.76), spec_color=(1.0, 0.98, 0.94),
-        rim_color=(1.0, 0.92, 0.80), roughness=0.42, rim_strength=0.44,
+        shadow_tint=(0.62, 0.64, 0.82), spec_color=(1.0, 1.0, 1.0),
+        rim_color=(0.70, 0.82, 1.0), roughness=0.42, rim_strength=0.44,
         normal_strength=0.68, outline_weight=0.48, outline_color=(0.30, 0.24, 0.24), mat_group=3,
     ))
     lace_alb, lace_norm = make_ivory_lace_skirt_texture()
     ch.add_material(e3d.MaterialSpec(
         name="ivory_lace", shader_type=2, albedo_img=lace_alb, normal_img=lace_norm,
-        shadow_tint=(0.76, 0.70, 0.76), spec_color=(1.0, 0.98, 0.94),
-        rim_color=(1.0, 0.92, 0.80), roughness=0.46, rim_strength=0.46,
+        shadow_tint=(0.58, 0.60, 0.82), spec_color=(1.0, 1.0, 1.0),
+        rim_color=(0.76, 0.86, 1.0), roughness=0.46, rim_strength=0.46,
         normal_strength=0.62, outline_weight=0.46, outline_color=(0.28, 0.23, 0.24), mat_group=4,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="ivory_sleeve", shader_type=2,
-        base_color=(0.85, 0.81, 0.76, 1.0), shadow_tint=(0.64, 0.58, 0.64),
-        spec_color=(1.0, 0.98, 0.96), rim_color=(1.0, 0.94, 0.84),
+        base_color=(0.78, 0.78, 0.86, 1.0), shadow_tint=(0.58, 0.60, 0.80),
+        spec_color=(1.0, 1.0, 1.0), rim_color=(0.76, 0.86, 1.0),
         roughness=0.44, rim_strength=0.40, normal_strength=0.0,
         outline_weight=0.46, outline_color=(0.28, 0.23, 0.24), mat_group=3,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="ivory_stocking", shader_type=2,
-        base_color=(0.86, 0.83, 0.81, 1.0), shadow_tint=(0.68, 0.62, 0.70),
-        spec_color=(1.0, 0.98, 0.96), rim_color=(1.0, 0.94, 0.86),
+        base_color=(0.80, 0.80, 0.88, 1.0), shadow_tint=(0.60, 0.62, 0.82),
+        spec_color=(1.0, 1.0, 1.0), rim_color=(0.78, 0.88, 1.0),
         roughness=0.30, rim_strength=0.42, normal_strength=0.0,
         outline_weight=0.44, outline_color=(0.30, 0.24, 0.26), mat_group=5,
     ))
     pat_norm, _ = make_patent_leather_maps()
     ch.add_material(e3d.MaterialSpec(
         name="ivory_boot", shader_type=2, normal_img=pat_norm,
-        base_color=(0.86, 0.81, 0.75, 1.0), shadow_tint=(0.64, 0.56, 0.60),
-        spec_color=(1.0, 0.98, 0.95), rim_color=(1.0, 0.92, 0.80),
+        base_color=(0.78, 0.78, 0.86, 1.0), shadow_tint=(0.54, 0.56, 0.78),
+        spec_color=(1.0, 1.0, 1.0), rim_color=(0.78, 0.88, 1.0),
         roughness=0.18, rim_strength=0.58, normal_strength=0.38,
         outline_weight=0.52, outline_color=(0.26, 0.21, 0.20), mat_group=6,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="cathedral_silver", shader_type=4, normal_img=pat_norm,
-        base_color=(0.74, 0.71, 0.66, 1.0), shadow_tint=(0.44, 0.42, 0.48),
-        spec_color=(1.0, 0.98, 0.92), rim_color=(1.0, 0.92, 0.78),
+        base_color=(0.42, 0.44, 0.52, 1.0), shadow_tint=(0.22, 0.24, 0.44),
+        spec_color=(0.92, 0.96, 1.0), rim_color=(0.70, 0.84, 1.0),
         roughness=0.16, metallic=0.88, rim_strength=0.66, normal_strength=0.46,
         outline_weight=0.56, outline_color=(0.14, 0.12, 0.12), mat_group=8,
     ))
@@ -1045,14 +1073,17 @@ def _build_kang_hair_and_moon(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
     # Signature extra-long slender cheek-framing hime sidelocks falling smoothly past bust (6.jpg!)
     for side in (-1.0, 1.0):
         pts_sl = [
-            (side * 0.054, 1.668, 0.048),
-            (side * 0.086, 1.572, 0.076),
-            (side * 0.078, 1.430, 0.096),
-            (side * 0.070, 1.240, 0.128),
-            (side * 0.064, 1.115, 0.118),
+            # v8: lock runs BESIDE the skull/ear (z ~ 0.02-0.04) and only swings in front of the shoulder below the chin,
+            # so in the 3/4 + profile game views it no longer curtains the eye (QC: eye fully hidden in 72-degree frames)
+            (side * 0.070, 1.668, 0.010),
+            (side * 0.116, 1.585, 0.018),
+            (side * 0.122, 1.470, 0.030),
+            (side * 0.104, 1.350, 0.070),
+            (side * 0.082, 1.215, 0.122),
+            (side * 0.066, 1.105, 0.118),
         ]
         parts.append(_build_sai_hair_ribbon(
-            skel, f"kang_sidelock_{int(side)}", pts_sl, [0.018, 0.022, 0.018, 0.014, 0.003], "hair_plum",
+            skel, f"kang_sidelock_{int(side)}", pts_sl, [0.018, 0.024, 0.022, 0.018, 0.014, 0.003], "hair_plum",
             thickness_ratio=0.14, normal_hint=(side * 0.4, 0.1, 0.9), head_only=False, sim_role="hair_side", dome_normal_blend=0.86,
         ))
 
@@ -1184,6 +1215,13 @@ def build_kang_yeseul() -> e3d.RiggedCharacter3D:
         shadow_tint=(0.42, 0.38, 0.64), spec_color=(0.94, 0.90, 1.0),
         rim_color=(0.86, 0.74, 1.0), roughness=0.38, rim_strength=0.50,
         normal_strength=0.58, outline_weight=0.50, outline_color=(0.08, 0.06, 0.18), mat_group=3,
+    ))
+    und_alb, und_norm = make_ivory_underrobe_texture()
+    ch.add_material(e3d.MaterialSpec(
+        name="ivory_underrobe", shader_type=2, albedo_img=und_alb, normal_img=und_norm,
+        shadow_tint=(0.58, 0.58, 0.80), spec_color=(1.0, 0.98, 0.98), rim_color=(0.90, 0.84, 1.0),
+        roughness=0.40, rim_strength=0.40, normal_strength=0.30,
+        outline_weight=0.48, outline_color=(0.20, 0.16, 0.30), mat_group=4,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="ivory_robe", shader_type=2,
@@ -1330,10 +1368,11 @@ def build_kang_yeseul() -> e3d.RiggedCharacter3D:
 
     # High-Slit Ivory Under-Skirt Panels (open front revealing asymmetric legs!) + Sweeping Midnight-Indigo Train!
     def _slit_hem(th):
-        front = gk.smooth01((np.cos(th) - 0.25) / 0.75)
-        return 0.44 + 0.44 * front  # Sweeps high up over thighs in front, drops gracefully at sides/back!
+        # v8: smooth asymmetric diagonal hem like 6.jpg (mid-thigh at front centre, long on one side, ankle-length behind)
+        front = gk.smooth01((np.cos(th) - 0.05) / 0.95)
+        return 0.30 + 0.40 * front + 0.07 * np.sin(th) - 0.05 * (1.0 - front) * np.cos(th * 2.0)
     ch.add_part(gk.build_lined_skirt(
-        skel, "kang", "ivory_slit_robe", "ivory_robe",
+        skel, "kang", "ivory_slit_robe", "ivory_underrobe",
         y_top=0.970, hem_y=_slit_hem, flare=0.145, margin=0.008,
         fold=lambda u, th: np.sin(th * 8.0), fold_amp=(0.002, 0.022),
         n_rows=20, n_cols=112, contact_y=0.975, ao_valley=0.22,
