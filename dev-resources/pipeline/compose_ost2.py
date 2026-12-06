@@ -184,12 +184,27 @@ def compose():
     pad *= 0.36 + 0.64 * sc
     arp *= 0.62 + 0.38 * sc
 
-    lead_w = co.apply_pingpong_delay(lead, mix=0.28, fb=0.40)
-    arp_w = co.apply_pingpong_delay(arp, mix=0.22, fb=0.32)
-    send = pad * 0.7 + lead_w * 0.45 + arp_w * 0.25 + fx * 0.6
-    ret = co.apply_cathedral_reverb(send, mix=0.32) - send
-    master = drums * 0.95 + bass * 0.82 + lead_w * 0.72 + arp_w * 0.58 + pad * 0.55 + fx * 0.66 + ret * 0.55
-    master = co.master_chain(master)
+    import ost_voices as _ov
+    # Tempo-exact 150 BPM ping-pong delay (fixes 138 BPM drift!), lush stereo spread, balanced mid/hi-mid lead clarity!
+    lead_st = co._stereo_widen_bus(lead, delay_ms=4.5, width=1.12)
+    pad_st = co._stereo_widen_bus(pad, delay_ms=9.0, width=1.24)
+    arp_st = co._stereo_widen_bus(arp, delay_ms=3.5, width=1.10)
+    drums_room = _ov.room(drums, mix=0.14, rt=0.24, seed=150, dark=7000.0)
+
+    lead_w = _ov.pingpong_delay(lead_st, STEP, mix=0.26, fb=0.38, taps=5)
+    arp_w = _ov.pingpong_delay(arp_st, STEP, mix=0.22, fb=0.30, taps=4)
+    send = pad_st * 0.74 + lead_w * 0.50 + arp_w * 0.30 + fx * 0.60
+    ret = co.apply_cathedral_reverb(send, mix=0.34) - send
+    master = (
+        drums_room * 0.86
+        + bass * 0.68
+        + lead_w * 1.14
+        + arp_w * 0.88
+        + pad_st * 0.78
+        + fx * 0.64
+        + ret * 0.64
+    )
+    master = co.master_chain(master, target_rms_db=-12.8)
     out = os.path.join(co.AUDIO_DIR, "ost_obsidian_moonrise.flac")
     co.save_flac_16bit_stereo(out, master, SR)
     rms = 20 * math.log10(float(np.sqrt(np.mean(master ** 2))) + 1e-9)
