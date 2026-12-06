@@ -88,7 +88,7 @@ class GameUI:
         draw_text_outlined(screen, self.f_title, "IMMORTAL BLADES", COL_GOLD_BRIGHT, (SCREEN_W // 2, 118), center=True, thickness=3)
         draw_text_outlined(screen, self.f_sub, "T O U R N A M E N T", COL_CRIMSON, (SCREEN_W // 2, 168), center=True, thickness=2)
         pygame.draw.line(screen, COL_GOLD, (SCREEN_W // 2 - 220, 194), (SCREEN_W // 2 + 220, 194), 2)
-        draw_text_outlined(screen, self.f_small, "SHAREWARE BUILD v0.00.0.1  |  SANCTUM OF THE CRIMSON LOTUS ROSE", COL_SILVER, (SCREEN_W // 2, 214), center=True, thickness=1)
+        draw_text_outlined(screen, self.f_small, "SHAREWARE BUILD v0.00.0.4  |  SANCTUM OF THE CRIMSON LOTUS ROSE", COL_SILVER, (SCREEN_W // 2, 214), center=True, thickness=1)
 
         # Menu Box
         items = ["PLAYER VS CPU", "CPU VS CPU  (AI SPECTATE)", "CONTROLS & MOVELIST", "EXIT"]
@@ -241,7 +241,10 @@ class GameUI:
         pygame.draw.polygon(screen, COL_GOLD, [(cx - 56, 16), (cx + 56, 16), (cx + 42, 84), (cx - 42, 84)], 2)
         t_col = COL_CRIMSON if timer_sec <= 15 else COL_GOLD_BRIGHT
         draw_text_outlined(screen, self.f_timer, f"{int(math.ceil(timer_sec)):02d}", t_col, (cx, 48), center=True, thickness=2)
-        draw_text_outlined(screen, self.f_small, f"ROUND {round_num}", COL_GOLD, (cx, 94), center=True, thickness=1)
+        rp = pygame.Rect(cx - 56, 84, 112, 22)
+        pygame.draw.rect(screen, (14, 10, 22), rp, border_radius=4)
+        pygame.draw.rect(screen, COL_GOLD, rp, 1, border_radius=4)
+        draw_text_outlined(screen, self.f_small, f"ROUND {round_num}", COL_GOLD_BRIGHT, (cx, 95), center=True, thickness=1)
 
         # Draw Both Fighters' Health Bars, Portraits, Names, Round Orbs & Tension Gauges
         for idx, f in enumerate([p1, p2]):
@@ -339,6 +342,7 @@ class GameUI:
             pim = self.cutins[cid + "_super"]
             px_c = 110 if slot == 0 else (SCREEN_W - 430)
             screen.blit(pim, (px_c, by - 95))
+            pygame.draw.rect(screen, COL_GOLD_BRIGHT, (px_c - 2, by - 97, pim.get_width() + 4, pim.get_height() + 4), 2)
             draw_text_outlined(screen, self.f_sub, "OVERDRIVE ART", COL_GOLD_BRIGHT, (SCREEN_W // 2, by + 56), center=True, thickness=2)
             draw_text_outlined(screen, self.f_title, move_name, COL_IVORY, (SCREEN_W // 2, by + 116), center=True, thickness=3)
 
