@@ -218,6 +218,56 @@ def _sample_height_bilinear(hf: np.ndarray, u_coord: float, v_coord: float) -> f
     return v00 * (1.0 - fy) + v10 * fy
 
 
+def _material_fields(verts: np.ndarray, faces: List[List[int]], face_mats: List[str], iters: int):
+    """Smoothed per-vertex material indicator fields. Returns (names, vfield[n_v, n_mat], face_center_winner[n_f])."""
+    names = sorted(set(face_mats))
+    fa = np.asarray(faces, dtype=np.int64)
+    n_v = len(verts)
+    idx = {n: i for i, n in enumerate(names)}
+    cur = np.asarray([idx[m] for m in face_mats], dtype=np.int64)
+    ind = np.zeros((len(fa), len(names)), np.float32)
+    ind[np.arange(len(fa)), cur] = 1.0
+    cnt = np.zeros(n_v, np.float32)
+    for k in range(4):
+        np.add.at(cnt, fa[:, k], 1.0)
+    cnt = np.maximum(cnt, 1.0)[:, None]
+
+    def f2v(field):
+        vf = np.zeros((n_v, len(names)), np.float32)
+        for k in range(4):
+            np.add.at(vf, fa[:, k], field)
+        return vf / cnt
+
+    def v2f(vf):
+        return 0.25 * (vf[fa[:, 0]] + vf[fa[:, 1]] + vf[fa[:, 2]] + vf[fa[:, 3]])
+
+    vf = f2v(ind)
+    for _ in range(iters):
+        vf = f2v(v2f(vf))
+    return names, vf, cur
+
+
+def _split_border_faces(names, vf, faces, cur, grid: int = 4):
+    """Faces straddling a material border get a grid x grid mini-quad split whose material follows the smooth
+    iso-contour of the relaxed fields (border jaggies shrink from ~1.2 cm steps to ~3 mm)."""
+    fa = np.asarray(faces, dtype=np.int64)
+    vwin = vf.argmax(axis=1)
+    cw = vwin[fa]
+    border = ~np.all(cw == cw[:, :1], axis=1)
+    centre = vf[fa].mean(axis=1).argmax(axis=1)
+    centre = np.where(border, centre, cw[:, 0])
+    splits = {}
+    g = (np.arange(grid) + 0.5) / grid
+    ss, tt = np.meshgrid(g, g, indexing="ij")
+    w00 = ((1 - ss) * (1 - tt)).ravel(); w10 = (ss * (1 - tt)).ravel()
+    w11 = (ss * tt).ravel(); w01 = ((1 - ss) * tt).ravel()
+    for fi in np.nonzero(border)[0]:
+        q = fa[fi]
+        fld = (w00[:, None] * vf[q[0]] + w10[:, None] * vf[q[1]] + w11[:, None] * vf[q[2]] + w01[:, None] * vf[q[3]])
+        splits[int(fi)] = fld.argmax(axis=1).reshape(grid, grid)
+    return centre, splits
+
+
 def subdivide_and_split_parts(
     verts: np.ndarray,
     faces: List[List[int]],
@@ -231,7 +281,9 @@ def subdivide_and_split_parts(
     crease_edges: Optional[Set[Tuple[int, int]]] = None,
     part_prefix: str = "body",
     disp_maps: Optional[Dict[str, Tuple[np.ndarray, float]]] = None,
+    smooth_mat_iters: int = 3,
 ) -> List[e3d.MeshPart]:
+    GRID = 4
     v, f, u, fu, fm, bi, bw, a, cr = verts, faces, uvs, face_uvs, face_mats, bone_indices, bone_weights, ao, crease_edges
     for _ in range(levels):
         v, f, u, fu, fm, bi, bw, a, cr = catmull_clark_step(v, f, u, fu, fm, bi, bw, a, cr)
@@ -245,6 +297,16 @@ def subdivide_and_split_parts(
                 vn[vi] += fn
         vn /= (np.linalg.norm(vn, axis=1, keepdims=True) + 1e-8)
         return vn
+
+    # v9 base fix: material regions were authored per BASE cell, so after Catmull-Clark the skin/cloth/leather
+    # borders were 5 cm staircases (read as "torn", ragged hems on Lim/Shin/Yoon). Relax the per-material
+    # indicator fields over the face-vertex graph and re-pick the winner per face -> rounded, flowing borders.
+    splits: Dict[int, np.ndarray] = {}
+    mat_names: List[str] = []
+    if smooth_mat_iters > 0 and len(set(fm)) > 1:
+        mat_names, vfield, cur0 = _material_fields(v, f, fm, smooth_mat_iters)
+        centre, splits = _split_border_faces(mat_names, vfield, f, cur0, grid=GRID)
+        fm = [mat_names[i] for i in centre]
 
     # Unified continuous vertex normals BEFORE displacement & material split -> ZERO shading seams!
     v_norm = _compute_unified_normals(v)
@@ -275,7 +337,15 @@ def subdivide_and_split_parts(
 
     by_mat: Dict[str, List[int]] = defaultdict(list)
     for fi, m in enumerate(fm):
-        by_mat[m].append(fi)
+        if fi not in splits:
+            by_mat[m].append(fi)
+    mini_by_mat: Dict[str, List[Tuple[int, int, int]]] = defaultdict(list)
+    for fi, grid_mat in splits.items():
+        for gi in range(grid_mat.shape[0]):
+            for gj in range(grid_mat.shape[1]):
+                mini_by_mat[mat_names[int(grid_mat[gi, gj])]].append((fi, gi, gj))
+    for mname in mini_by_mat:
+        by_mat.setdefault(mname, [])
 
     parts: List[e3d.MeshPart] = []
     for mname, fis in by_mat.items():
@@ -306,6 +376,34 @@ def subdivide_and_split_parts(
             i3 = get_vert(q[3], qu[3])
             p_tris.append([i0, i1, i2])
             p_tris.append([i0, i2, i3])
+
+        # Border mini-quads (bilinear over the parent quad; custom normals / UV / AO / skin weights blended)
+        node_cache: Dict[Tuple[int, int, int], int] = {}
+
+        def mini_node(fi: int, gi: int, gj: int) -> int:
+            key = (fi, gi, gj)
+            idx = node_cache.get(key)
+            if idx is None:
+                q = f[fi]; qu = fu[fi]
+                sx, ty = gi / float(GRID), gj / float(GRID)
+                ws = [(1 - sx) * (1 - ty), sx * (1 - ty), sx * ty, (1 - sx) * ty]
+                pos = sum(w * v[q[k]] for k, w in enumerate(ws))
+                nrm = sum(w * v_norm[q[k]] for k, w in enumerate(ws))
+                nrm = nrm / (np.linalg.norm(nrm) + 1e-8)
+                uvp = sum(w * u[qu[k]] for k, w in enumerate(ws))
+                aop = sum(w * a[q[k]] for k, w in enumerate(ws))
+                mbi, mbw = _combine_skin_weights([(bi[q[k]], bw[q[k]], w) for k, w in enumerate(ws)])
+                idx = len(p_pos)
+                node_cache[key] = idx
+                p_pos.append(pos); p_uv.append(uvp); p_bi.append(mbi); p_bw.append(mbw)
+                p_ao.append(aop); p_cn.append(nrm)
+            return idx
+
+        for fi, gi, gj in mini_by_mat.get(mname, []):
+            n00 = mini_node(fi, gi, gj); n10 = mini_node(fi, gi + 1, gj)
+            n11 = mini_node(fi, gi + 1, gj + 1); n01 = mini_node(fi, gi, gj + 1)
+            p_tris.append([n00, n10, n11])
+            p_tris.append([n00, n11, n01])
 
         parts.append(e3d.MeshPart(
             name=f"{part_prefix}_{mname}",

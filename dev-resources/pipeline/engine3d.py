@@ -353,6 +353,7 @@ def build_ribbon_strand(
     thicknesses: Optional[List[float]] = None,
     normal_dir=(0.0, 0.0, 1.0),
     n_cross: int = 4,
+    smooth: bool = True,
 ):
     """
     Build a sculpted 3D hair lock / cloth ribbon / flowing banner along a 3D spine curve.
@@ -362,6 +363,33 @@ def build_ribbon_strand(
     n_p = len(pts_arr)
     if thicknesses is None:
         thicknesses = [w * 0.42 for w in widths]
+    if smooth and n_p >= 3:
+        # v9 base fix: author-time control polylines (3-6 points) used to be meshed 1:1, so any cloth/hair
+        # solver bend became a hard crease ("bent paper" tassels, faceted locks). Resample the spine with a
+        # centripetal-ish Catmull-Rom spline and smooth-step interpolate width/thickness along it.
+        sub = 5 if n_p <= 4 else (4 if n_p <= 6 else 2)
+        n_new = (n_p - 1) * sub + 1
+        ext = np.vstack([2 * pts_arr[0] - pts_arr[1], pts_arr, 2 * pts_arr[-1] - pts_arr[-2]])
+        out = []
+        for i in range(n_p - 1):
+            p0, p1, p2, p3 = ext[i], ext[i + 1], ext[i + 2], ext[i + 3]
+            for k in range(sub):
+                t = k / float(sub)
+                t2, t3 = t * t, t * t * t
+                out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+        out.append(pts_arr[-1])
+        pts_arr = np.asarray(out, dtype=np.float32)
+        src_t = np.linspace(0.0, 1.0, n_p)
+        dst_t = np.linspace(0.0, 1.0, n_new)
+        def _rs(arr):
+            arr = np.asarray(arr, dtype=np.float32)
+            idx = np.clip(np.searchsorted(src_t, dst_t, side="right") - 1, 0, n_p - 2)
+            f = (dst_t - src_t[idx]) * (n_p - 1)
+            f = f * f * (3.0 - 2.0 * f)
+            return (arr[idx] * (1.0 - f) + arr[idx + 1] * f).tolist()
+        widths = _rs(widths)
+        thicknesses = _rs(thicknesses)
+        n_p = n_new
     nd = np.array(normal_dir, dtype=np.float32)
     nd /= np.linalg.norm(nd) + 1e-9
 
