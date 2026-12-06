@@ -98,32 +98,67 @@ class AudioManager:
 
         adir = os.path.join(ASSETS_DIR, "audio")
         self.tracks = {
-            "crimson": os.path.join(adir, "ost_crimson_sanctum.flac"),    # Crimson Pulse      - 138 BPM breakbeat / hard techno
-            "obsidian": os.path.join(adir, "ost_obsidian_moonrise.flac"),  # Obsidian Moonrise  - 150 BPM techno-trance (menus)
+            "crimson": os.path.join(adir, "ost_crimson_sanctum.flac"),     # Crimson Pulse       - 138 BPM breakbeat / hard techno
+            "obsidian": os.path.join(adir, "ost_obsidian_moonrise.flac"),  # Obsidian Moonrise   - 150 BPM techno-trance (menus)
             "jade": os.path.join(adir, "ost_jade_serpent.flac"),           # Jade Serpent Breaks - 130 BPM breakbeat / rave
             "lotus": os.path.join(adir, "ost_black_lotus.flac"),           # Black Lotus Descent - 160 BPM hard techno / rave
+            "meridian": os.path.join(adir, "ost_neon_meridian.flac"),      # Neon Meridian       - 124 BPM progressive techno
+            "hellgate": os.path.join(adir, "ost_hellgate_protocol.flac"),  # Hellgate Protocol   - 148 BPM hard techno / industrial
+            "pursuit": os.path.join(adir, "ost_neon_pursuit.flac"),        # Neon Pursuit        - 132 BPM breakbeat / big-beat
+            "aurora": os.path.join(adir, "ost_aurora_gate.flac"),          # Aurora Gate         - 138 BPM techno-trance
         }
-        self.menu_playlist = ["obsidian"]
-        self.fight_playlist = ["crimson", "jade", "lotus"]   # one per match, rotating
-        self.fight_idx = random.randrange(len(self.fight_playlist))
+        self.track_titles = {
+            "crimson": "Crimson Pulse", "obsidian": "Obsidian Moonrise", "jade": "Jade Serpent Breaks", "lotus": "Black Lotus Descent",
+            "meridian": "Neon Meridian", "hellgate": "Hellgate Protocol", "pursuit": "Neon Pursuit", "aurora": "Aurora Gate",
+        }
+        # menus alternate between the two most melodic / calm tracks; fights draw from a no-repeat shuffle bag of all the rest
+        self.menu_playlist = ["obsidian", "meridian"]
+        self.fight_playlist = ["crimson", "jade", "lotus", "hellgate", "pursuit", "aurora", "meridian"]
+        self.menu_idx = random.randrange(len(self.menu_playlist))
+        self._fight_bag: List[str] = []
+        self._last_fight: Optional[str] = None
+        self.fight_idx = 0
+        self._fight_name: Optional[str] = None
         self.current_track = None
         self.music_loaded = any(os.path.exists(p) for p in self.tracks.values())
+        self._pick_fight_track()
+
+    def _pick_fight_track(self):
+        """Shuffle bag: every available fight track plays once before any repeats; never the same track twice in a row."""
+        avail = [n for n in self.fight_playlist if os.path.exists(self.tracks.get(n, ""))]
+        if not avail:
+            self._fight_name = None
+            return
+        if not self._fight_bag:
+            self._fight_bag = avail[:]
+            random.shuffle(self._fight_bag)
+            if len(self._fight_bag) > 1 and self._fight_bag[-1] == self._last_fight:
+                self._fight_bag.insert(0, self._fight_bag.pop())     # the next pop() must not repeat the previous track
+        self._fight_name = self._fight_bag.pop()
+        self._last_fight = self._fight_name
 
     def _resolve(self, kind: str) -> Optional[str]:
         """Map a logical context ('menu' / 'fight') to an existing track name (skips missing files)."""
-        playlist = self.fight_playlist if kind == "fight" else self.menu_playlist
-        for k in range(len(playlist)):
-            name = playlist[(self.fight_idx + k) % len(playlist)] if kind == "fight" else playlist[k]
+        if kind == "fight":
+            return self._fight_name
+        for k in range(len(self.menu_playlist)):
+            name = self.menu_playlist[(self.menu_idx + k) % len(self.menu_playlist)]
             if os.path.exists(self.tracks.get(name, "")):
                 return name
         return None
 
     def next_fight_track(self):
-        """Advance the fight playlist (called when a new match starts)."""
-        self.fight_idx = (self.fight_idx + 1) % len(self.fight_playlist)
+        """Advance to the next fight track (called when a new match starts); the menu track alternates after each match."""
+        self._pick_fight_track()
+        self.menu_idx = (self.menu_idx + 1) % len(self.menu_playlist)
+
+    def now_playing(self) -> str:
+        """Display title of the current music track (empty when nothing plays)."""
+        return self.track_titles.get(self.current_track or "", "")
 
     def ensure_track(self, kind: str):
-        """Menus play 'Obsidian Moonrise'; each match plays the next fight track. All are seamless loops."""
+        """Menus alternate Obsidian Moonrise / Neon Meridian; each match plays the next track of the shuffle bag.
+        All tracks are seamless loops."""
         if not (self.enabled and self.music_loaded):
             return
         name = self._resolve(kind)
