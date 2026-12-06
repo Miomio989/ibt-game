@@ -1,19 +1,22 @@
-// Immortal Blades Tournament — Studio NPR Anime Illustration 3D Software Renderer (v3)
-// Inspired by Idolmaster (Xbox 360), Persona 3/4, Project Diva F, Koikatsu, Guilty Gear Xrd, KOF XIII.
-// Features:
-//   - Custom transferred smooth anime normals (eliminates polygonal shadows on anime faces)
-//   - Shader 0: Anime Body Skin (2-band warm porcelain cel + peach-rose SSS terminator + subtle sheen)
-//   - Shader 1: Anime Hair (smooth cel + Koikatsu/Project Diva F Angel-Ring anisotropic halo + backlit rim)
-//   - Shader 2: Anime Cloth / Fabric (sharp 2-band chromatic cel + subtle rim + fold bounce)
-//   - Shader 3: Glossy Patent Leather (deep obsidian/crimson cel + razor-crisp anime specular ribbons + violet/warm rim)
-//   - Shader 4: Mirror Steel / Antique Gold Metal (high-contrast cel bands + cathedral environment sheen + sharp glare)
-//   - Shader 5: Anime Eye / Luminous Detail (crisp unlit-biased jewel clarity)
-//   - Shader 6: Emissive / Glowing Stained Glass & Accents
-//   - Shader 7: Pixiv Anime Face with ILM control map (R=lip/nose gloss, G=shadow bias, B=unlit eye/ink preservation)
-//   - Shader 8: Sheer Nylon / Fishnet Stockings (view-angle Fresnel skin-through-sheer-black transition)
-//   - Shader 9: Architectural 3D Stage (chiaroscuro Gothic-Oriental stonework, gilded reliefs, ambient occlusion)
-//   - Hue-tinted dynamic-weight ultra-thin artistic ink outlines (silhouette + depth + selective mat-group)
-//   - Premultiplied SSAA downsampling with clean edge antialiasing.
+// Immortal Blades Tournament — Studio NPR Anime Illustration 3D Software Renderer (v4)
+// Calibrated to Pixiv / Danbooru 2D anime illustrations + Idolmaster (Xbox 360),
+// Persona 3/4, Project Diva F, Koikatsu, MMD, Guilty Gear Xrd, and KOF XIII.
+//
+// Shaders:
+//   0: Anime Body Skin (crisp 2-band warm porcelain cel + coral-rose SSS terminator + subtle rim)
+//   1: Anime Hair (vibrant 2-tone cel + crisp scalloped Koikatsu/Project Diva F Angel-Ring halo + backlit rim)
+//   2: Anime Cloth / Fabric (sharp chromatic cel + subtle satin sheen + crisp rim separation)
+//   3: Glossy Patent Leather (deep obsidian-violet cel + graphic razor-crisp anime reflection ribbons)
+//   4: Mirror Steel & Antique Gold Metal (3-band anime metallic cel + environment reflection + sharp glare)
+//   5: Anime Eye / Luminous Detail (vibrant unlit-biased jewel clarity)
+//   6: Emissive / Glowing Stained Glass & Accents
+//   7: Pixiv Anime Face with ILM map (R=lip/nose pinpoint gloss, G=cel shadow bias, B=unlit eye/ink mask)
+//   8: Sheer Nylon Stockings (Pixiv/Azur Lane view-angle Fresnel skin-through-nylon + silky contour)
+//   9: Architectural 3D Stage (chiaroscuro Gothic-Oriental stonework, gilded reliefs, ambient occlusion)
+//
+// Outline Pass:
+//   Light-modulated, hue-tinted, ultra-thin variable-weight anime ink lineart (silhouette + depth +
+//   selective material-group & hair/cloth fold creases) with premultiplied SSAA downsampling.
 
 #include <cmath>
 #include <cstdint>
@@ -124,7 +127,7 @@ struct Texture {
 };
 
 struct Material {
-    int shaderType = 2; // 0=skin, 1=hair, 2=cloth, 3=leather, 4=metal, 5=eye, 6=emissive, 7=anime_face, 8=sheer_stocking, 9=arch_stage
+    int shaderType = 2;
     int translucent = 0;
     int doubleSided = 1;
     int albedoTex = -1;
@@ -161,7 +164,7 @@ struct RenderConfig {
     int width = 512;
     int height = 512;
     int ssaa = 2;
-    int renderMode = 0; // 0=anime beauty, 1=normal map viz, 2=wireframe clay preview
+    int renderMode = 0;
     Mat4 viewProj;
     Vec3 camPos;
     Vec3 keyDir;
@@ -178,6 +181,7 @@ struct PixelGBuf {
     float r = 0, g = 0, b = 0, a = 0;
     float depth = 1e9f;
     Vec3 normal = Vec3(0, 0, 1);
+    float ndl = 0.5f;
     int matGroup = -1;
     int shaderType = -1;
     float outlineWeight = 0.0f;
@@ -195,12 +199,13 @@ inline void shadeAnimeFragment(
     float ao,
     const RenderConfig& cfg,
     float outRGBA[4],
-    Vec3& outShadedN
+    Vec3& outShadedN,
+    float& outNdl
 ) {
-    bool clampFaceUV = (mat.shaderType == 7 || mat.shaderType == 5);
+    bool clampUV = (mat.shaderType == 7 || mat.shaderType == 5 || mat.shaderType == 1);
     float texC[4] = {1, 1, 1, 1};
     if (mat.albedoTex >= 0 && mat.albedoTex < (int)textures.size()) {
-        textures[mat.albedoTex].sampleRGBA(uv.x, uv.y, texC, clampFaceUV);
+        textures[mat.albedoTex].sampleRGBA(uv.x, uv.y, texC, clampUV);
     }
     Vec3 albedo(
         texC[0] * mat.baseColor[0] * vcol.x,
@@ -215,10 +220,10 @@ inline void shadeAnimeFragment(
 
     if (mat.normalTex >= 0 && mat.normalTex < (int)textures.size() && mat.normalStrength > 1e-4f) {
         float nSample[4];
-        textures[mat.normalTex].sampleRGBA(uv.x, uv.y, nSample, clampFaceUV);
+        textures[mat.normalTex].sampleRGBA(uv.x, uv.y, nSample, clampUV);
         float nx = (nSample[0] * 2.0f - 1.0f) * mat.normalStrength;
         float ny = (nSample[1] * 2.0f - 1.0f) * mat.normalStrength;
-        float nz = std::max(0.20f, nSample[2] * 2.0f - 1.0f);
+        float nz = std::max(0.25f, nSample[2] * 2.0f - 1.0f);
         N = normalize(T * nx + B * ny + N * nz);
     }
     outShadedN = N;
@@ -228,6 +233,7 @@ inline void shadeAnimeFragment(
         outRGBA[1] = N.y * 0.5f + 0.5f;
         outRGBA[2] = N.z * 0.5f + 0.5f;
         outRGBA[3] = alpha;
+        outNdl = 0.5f;
         return;
     }
 
@@ -237,7 +243,7 @@ inline void shadeAnimeFragment(
     float ilmUnlitMask = 0.0f;
     if (mat.specTex >= 0 && mat.specTex < (int)textures.size()) {
         float sp[4];
-        textures[mat.specTex].sampleRGBA(uv.x, uv.y, sp, clampFaceUV);
+        textures[mat.specTex].sampleRGBA(uv.x, uv.y, sp, clampUV);
         specMask = sp[0];
         if (mat.shaderType == 7) {
             ilmShadowBias = sp[1];
@@ -255,6 +261,7 @@ inline void shadeAnimeFragment(
     float ndl = dot(N, L);
     float ndv = std::max(0.0f, dot(N, V));
     float ndh = std::max(0.0f, dot(N, H));
+    outNdl = ndl;
 
     if (cfg.renderMode == 2) {
         float diff = 0.25f + 0.75f * smoothstep(-0.25f, 0.75f, ndl);
@@ -276,7 +283,7 @@ inline void shadeAnimeFragment(
     }
 
     if (mat.shaderType == 5) {
-        float eyeLit = 0.92f + 0.08f * smoothstep(-0.4f, 0.6f, ndl);
+        float eyeLit = 0.94f + 0.06f * smoothstep(-0.4f, 0.6f, ndl);
         Vec3 col = albedo * eyeLit;
         outRGBA[0] = clampf(col.x, 0.0f, 1.0f);
         outRGBA[1] = clampf(col.y, 0.0f, 1.0f);
@@ -289,145 +296,173 @@ inline void shadeAnimeFragment(
     Vec3 specCol(mat.specColor[0], mat.specColor[1], mat.specColor[2]);
     Vec3 rimCol(mat.rimColor[0], mat.rimColor[1], mat.rimColor[2]);
 
-    // Soft-wrapped anime Lambert + AO
-    float litVal = (ndl * 0.5f + 0.5f) * (0.78f + 0.22f * ao);
+    // Half-Lambert wrapped anime lighting modulated by baked anatomical AO
+    float litVal = (ndl * 0.5f + 0.5f) * (0.72f + 0.28f * ao);
     Vec3 finalCol(0, 0, 0);
 
     if (mat.shaderType == 7) {
-        // PIXIV / KOIKATSU / PROJECT DIVA F ANIME FACE SHADER
-        // Key secret: gentle cel transition on transferred ellipsoidal normals, NO blown-out white,
-        // warm peach-coral shadow terminator, and ILM unlit preservation for luminous eyes & crisp lashes!
-        float biasedLit = litVal + (ilmShadowBias - 0.5f) * 0.40f;
-        // Soft luminous anime face ramp (keeps front & lit cheek warm creamy porcelain, clean cel shadow on far cheek!)
-        float mainCel = smoothstep(0.34f, 0.46f, biasedLit);
-        float deepCel = smoothstep(0.14f, 0.28f, biasedLit);
-        float sssEdge = smoothstep(0.28f, 0.40f, biasedLit) * (1.0f - smoothstep(0.40f, 0.52f, biasedLit));
+        // =====================================================================
+        // SHADER 7: PIXIV / IDOLMASTER / PROJECT DIVA F / KOIKATSU ANIME FACE
+        // Crisp-yet-delicate warm cel cheek shadow on transferred spherical normals,
+        // vibrant peach-coral SSS edge band, gentle lip/cheek glow, and ILM-masked
+        // 100% crisp illustrated eyes, lashes, brows & catchlights!
+        // =====================================================================
+        float biasedLit = litVal + (ilmShadowBias - 0.5f) * 0.52f;
+        // Crisp anime cel ramp (clean side-cheek cel crescent without muddy gradients)
+        float mainCel = smoothstep(0.36f, 0.435f, biasedLit);
+        float deepCel = smoothstep(0.16f, 0.25f, biasedLit);
+        float sssBand = smoothstep(0.30f, 0.39f, biasedLit) * (1.0f - smoothstep(0.39f, 0.48f, biasedLit));
 
-        Vec3 litSkin = albedo * mix3(Vec3(1.0f, 0.995f, 0.99f), clamp3(cfg.keyColor, 0.90f, 1.02f), 0.12f);
+        Vec3 litSkin = albedo * mix3(Vec3(1.01f, 0.995f, 0.99f), clamp3(cfg.keyColor, 0.92f, 1.03f), 0.14f);
+        // Warm rosy-peach anime shadow (NEVER muddy grey!)
         Vec3 midShadow = albedo * shadowTint;
-        Vec3 deepShadow = albedo * shadowTint * Vec3(0.91f, 0.86f, 0.91f);
+        Vec3 deepShadow = albedo * shadowTint * Vec3(0.92f, 0.85f, 0.90f);
 
         Vec3 shadedSkin = mix3(deepShadow, midShadow, deepCel);
         shadedSkin = mix3(shadedSkin, litSkin, mainCel);
-        // Warm peach-rose subsurface glow along anime shadow boundary
-        shadedSkin = shadedSkin + Vec3(0.065f, 0.020f, 0.025f) * sssEdge * (1.0f - ilmUnlitMask);
+        // Warm Pixiv coral-peach SSS glow right along the cel shadow boundary
+        shadedSkin = shadedSkin + Vec3(0.082f, 0.024f, 0.028f) * sssBand * (1.0f - ilmUnlitMask);
 
-        // Delicate lip/nose pinpoint gloss driven by specMask
-        float lipSpec = smoothstep(0.65f, 0.92f, std::pow(ndh, 32.0f)) * specMask * 0.24f;
-        // Soft delicate jawline rim light
-        float fresnel = std::pow(1.0f - ndv, 3.8f) * smoothstep(-0.15f, 0.7f, dot(N, RL));
-        shadedSkin = shadedSkin + specCol * lipSpec + rimCol * (fresnel * mat.rimStrength * 0.42f * (1.0f - ilmUnlitMask));
+        // Pinpoint anime lip & nose-tip specular sheen (ILM R channel)
+        float lipSpec = smoothstep(0.55f, 0.82f, std::pow(ndh, 38.0f)) * specMask * 0.34f;
+        // Soft stepped anime jawline rim light
+        float rawFres = std::pow(1.0f - ndv, 3.2f) * smoothstep(-0.10f, 0.65f, dot(N, RL));
+        float stepRim = smoothstep(0.24f, 0.52f, rawFres);
+        shadedSkin = shadedSkin + specCol * lipSpec + rimCol * (stepRim * mat.rimStrength * 0.42f * (1.0f - ilmUnlitMask));
 
-        // Preserve eyes, lashes, eyebrows, catchlights & mouth with vibrant illustrated clarity!
-        Vec3 unlitIllustrative = albedo * (0.94f + 0.06f * mainCel);
+        // Preserve illustrated eyes, double-lid creases, winged lashes, brows, mouth lines!
+        Vec3 unlitIllustrative = albedo * (0.96f + 0.04f * mainCel);
         finalCol = mix3(shadedSkin, unlitIllustrative, clampf(ilmUnlitMask, 0.0f, 1.0f));
     }
     else if (mat.shaderType == 0) {
-        // ANIME BODY SKIN (neck, collarbones, shoulders, arms, thighs): crisp 2-band cel + warm rose terminator
-        float mainCel = smoothstep(0.37f, 0.49f, litVal);
-        float deepCel = smoothstep(0.18f, 0.30f, litVal);
-        float sssEdge = smoothstep(0.31f, 0.43f, litVal) * (1.0f - smoothstep(0.43f, 0.55f, litVal));
+        // =====================================================================
+        // SHADER 0: ANIME BODY SKIN (neck, clavicles, shoulders, arms, thighs)
+        // Sharp 2-band cel + rich coral-rose SSS terminator + ZERO plastic blobs!
+        // =====================================================================
+        float mainCel = smoothstep(0.39f, 0.465f, litVal);
+        float deepCel = smoothstep(0.18f, 0.27f, litVal);
+        float sssBand = smoothstep(0.33f, 0.42f, litVal) * (1.0f - smoothstep(0.42f, 0.51f, litVal));
 
-        Vec3 litColor = albedo * mix3(Vec3(0.99f, 0.98f, 0.975f), clamp3(cfg.keyColor, 0.85f, 1.03f), 0.16f);
+        Vec3 litColor = albedo * mix3(Vec3(1.00f, 0.985f, 0.98f), clamp3(cfg.keyColor, 0.88f, 1.03f), 0.16f);
         Vec3 midShadow = albedo * shadowTint;
-        Vec3 deepShadow = albedo * shadowTint * Vec3(0.88f, 0.83f, 0.90f);
+        Vec3 deepShadow = albedo * shadowTint * Vec3(0.90f, 0.83f, 0.89f);
 
         Vec3 base = mix3(deepShadow, midShadow, deepCel);
         base = mix3(base, litColor, mainCel);
-        base = base + Vec3(0.085f, 0.028f, 0.036f) * sssEdge;
+        base = base + Vec3(0.090f, 0.028f, 0.036f) * sssBand;
 
-        // Clean anime silky highlight ribbon along collarbones & thighs
-        float spPow = std::pow(ndh, 28.0f);
-        float spec = smoothstep(0.60f, 0.85f, spPow) * 0.14f * specMask;
-        float fresnel = std::pow(1.0f - ndv, 3.2f) * smoothstep(-0.1f, 0.7f, dot(N, RL));
-        finalCol = base + specCol * spec + rimCol * (fresnel * mat.rimStrength * 0.58f);
+        // Ultra-subtle collarbone/thigh anime satin glint (NO wide plastic Phong!)
+        float spPow = std::pow(ndh, 54.0f);
+        float spec = smoothstep(0.66f, 0.86f, spPow) * 0.10f * specMask * mainCel;
+        // Stepped crisp directional anime rim light
+        float rawFres = std::pow(1.0f - ndv, 2.8f) * smoothstep(-0.10f, 0.65f, dot(N, RL));
+        float stepRim = smoothstep(0.28f, 0.56f, rawFres);
+        finalCol = base + specCol * spec + rimCol * (stepRim * mat.rimStrength * 0.55f);
     }
     else if (mat.shaderType == 8) {
-        // SHEER NYLON STOCKINGS (Pixiv / Azur Lane / DOA signature look!)
-        // Facing center shows warm skin subtly through sheer charcoal-black nylon; edges darken smoothly!
-        float sheer = std::pow(clampf(ndv, 0.0f, 1.0f), 1.35f);
-        Vec3 skinUnder(0.96f, 0.84f, 0.79f);
-        // specMask controls opacity (1.0 = sheer nylon, 0.0 = opaque garter band/lace)
-        float sheerAmt = clampf(sheer * 0.48f * specMask, 0.0f, 0.55f);
-        Vec3 nylonCol = mix3(albedo * 0.55f, mix3(albedo, skinUnder, 0.52f), sheerAmt);
+        // =====================================================================
+        // SHADER 8: SHEER NYLON STOCKINGS (Pixiv / Azur Lane / concept 2.jpg)
+        // Translucent warm skin center fading smoothly into rich charcoal-black
+        // nylon edges with crisp anime cel contrast & delicate contour sheen!
+        // =====================================================================
+        float sheer = std::pow(clampf(ndv, 0.0f, 1.0f), 1.48f);
+        Vec3 skinUnder(0.98f, 0.86f, 0.81f);
+        float sheerAmt = clampf(sheer * 0.54f * specMask, 0.0f, 0.60f);
+        Vec3 nylonCol = mix3(albedo * 0.46f, mix3(albedo * 0.72f, skinUnder, 0.60f), sheerAmt);
 
-        float cel = smoothstep(0.32f, 0.48f, litVal);
-        Vec3 shCol = nylonCol * shadowTint * 0.78f;
-        Vec3 litCol = nylonCol * 1.12f;
+        float cel = smoothstep(0.35f, 0.44f, litVal);
+        Vec3 shCol = nylonCol * shadowTint * 0.74f;
+        Vec3 litCol = nylonCol * 1.14f;
         Vec3 base = mix3(shCol, litCol, cel);
 
-        // Silky vertical sheen on nylon thigh
-        float sp = smoothstep(0.45f, 0.78f, std::pow(ndh, 24.0f)) * 0.16f * specMask;
-        float fresnel = std::pow(1.0f - ndv, 2.8f) * smoothstep(-0.2f, 0.8f, dot(N, RL));
-        finalCol = base + specCol * sp + rimCol * (fresnel * mat.rimStrength * 0.70f);
+        // Crisp vertical nylon thigh sheen
+        float sp = smoothstep(0.54f, 0.76f, std::pow(ndh, 34.0f)) * 0.16f * specMask * cel;
+        float rawFres = std::pow(1.0f - ndv, 2.5f) * smoothstep(-0.15f, 0.75f, dot(N, RL));
+        float stepRim = smoothstep(0.25f, 0.58f, rawFres);
+        finalCol = base + specCol * sp + rimCol * (stepRim * mat.rimStrength * 0.68f);
     }
     else if (mat.shaderType == 1) {
-        // ANIME HAIR (Koikatsu / Project Diva F / Persona 4):
-        // Smooth vibrant 2-band cel + crisp scalloped Angel-Ring specular halo (NO corrugated stripes!)
-        float band1 = smoothstep(0.32f, 0.46f, litVal);
-        float band2 = smoothstep(0.62f, 0.78f, litVal);
-        Vec3 shCol = albedo * shadowTint * 0.78f;
-        Vec3 midCol = albedo * 1.05f;
-        Vec3 hiCol = albedo * 1.24f + Vec3(0.03f, 0.02f, 0.03f);
+        // =====================================================================
+        // SHADER 1: ANIME HAIR (Koikatsu / Project Diva F / Persona 4 / Pixiv)
+        // Saturated 2-tone cel + CRISP scalloped graphic Angel-Ring halo +
+        // soft backlit tip glow & rim!
+        // =====================================================================
+        float band1 = smoothstep(0.35f, 0.44f, litVal);
+        float band2 = smoothstep(0.68f, 0.78f, litVal);
+        Vec3 shCol = albedo * shadowTint * 0.74f;
+        Vec3 midCol = albedo * 1.06f;
+        Vec3 hiCol = albedo * 1.24f + Vec3(0.03f, 0.025f, 0.04f);
 
         Vec3 base = mix3(shCol, midCol, band1);
-        base = mix3(base, hiCol, band2 * 0.45f);
+        base = mix3(base, hiCol, band2 * 0.42f);
 
-        // Silky Pixiv / Koikatsu Angel-Ring sheen shifted softly along hair strand
-        Vec3 shiftedB = normalize(B + N * 0.18f);
+        // Crisp Kajiya-Kay scalloped anime Angel-Ring specular (stepped like 2D Pixiv paint!)
+        float scallopWave = 0.08f * std::sin(uv.x * 18.8495f) + 0.05f * std::cos(uv.x * 37.699f + 0.7f);
+        Vec3 shiftedB = normalize(B + N * (0.20f + scallopWave));
         float tdh = dot(shiftedB, H);
         float sinTH = std::sqrt(std::max(0.0f, 1.0f - tdh * tdh));
-        float halo1 = smoothstep(0.68f, 0.92f, std::pow(sinTH, 14.0f));
-        float halo2 = smoothstep(0.82f, 0.97f, std::pow(sinTH, 42.0f));
-        float scallop = 0.78f + 0.22f * std::sin(uv.x * 6.283f + uv.y * 1.8f);
-        float halo = (halo1 * 0.16f + halo2 * 0.20f) * scallop * specMask * smoothstep(0.25f, 0.55f, litVal);
+        float haloBroad = smoothstep(0.76f, 0.85f, std::pow(sinTH, 16.0f));
+        float haloCrisp = smoothstep(0.87f, 0.93f, std::pow(sinTH, 44.0f));
+        // Clean segmented anime highlight gaps across strands
+        float strandBreak = 0.58f + 0.42f * smoothstep(-0.25f, 0.45f, std::sin(uv.x * 12.566f + uv.y * 2.2f));
+        float haloMask = specMask * smoothstep(0.28f, 0.50f, litVal);
+        float halo = (haloBroad * 0.20f + haloCrisp * 0.34f) * strandBreak * haloMask;
 
-        // Subtle cool-sky / warm-backlit anime rim light on outer locks
-        float fresnel = std::pow(1.0f - ndv, 2.6f) * (0.35f + 0.65f * smoothstep(-0.25f, 0.75f, dot(N, RL)));
-        finalCol = base + specCol * halo + rimCol * (fresnel * mat.rimStrength * 0.85f);
+        // Soft upper-tip translucent bounce & crisp outer rim light
+        float rawFres = std::pow(1.0f - ndv, 2.4f) * (0.35f + 0.65f * smoothstep(-0.20f, 0.75f, dot(N, RL)));
+        float stepRim = smoothstep(0.22f, 0.54f, rawFres);
+        Vec3 tipBounce = mix3(cfg.groundFill, cfg.skyFill, 0.55f) * albedo * 0.14f * (1.0f - band1);
+        finalCol = base + tipBounce + specCol * halo + rimCol * (stepRim * mat.rimStrength * 0.88f);
     }
     else if (mat.shaderType == 3) {
-        // GLOSSY PATENT LEATHER (thigh-high boots, opera gloves, choker, heels):
-        // Crisp dark anime cel + razor-sharp vertical/curved glossy reflection strips like Pixiv art!
-        float cel = smoothstep(0.30f, 0.46f, litVal);
-        Vec3 shCol = albedo * shadowTint * 0.62f;
+        // =====================================================================
+        // SHADER 3: GLOSSY PATENT LEATHER (boots, opera gloves, choker, loafers)
+        // Graphic Pixiv-style razor-sharp specular reflection ribbons + rim!
+        // =====================================================================
+        float cel = smoothstep(0.34f, 0.43f, litVal);
+        Vec3 shCol = albedo * shadowTint * 0.58f;
         Vec3 litCol = albedo * 1.18f;
         Vec3 base = mix3(shCol, litCol, cel);
 
-        float spSharp = std::pow(ndh, std::max(18.0f, (1.0f - rough) * 90.0f));
-        float spMid = std::pow(ndh, 16.0f);
-        // Clean cel-thresholded anime patent-leather highlight ribbon!
-        float specRibbon = (smoothstep(0.42f, 0.56f, spSharp) * 0.72f + smoothstep(0.35f, 0.65f, spMid) * 0.16f) * specMask;
+        // Crisp hard-edged anime glossy leather highlight ribbons (like 1.png boots!)
+        float spSharp = std::pow(ndh, std::max(36.0f, (1.0f - rough) * 96.0f));
+        float spWide  = std::pow(ndh, 18.0f);
+        float specRibbon = (smoothstep(0.46f, 0.54f, spSharp) * 0.82f
+                          + smoothstep(0.56f, 0.66f, spWide) * 0.18f) * specMask;
 
-        float fresnel = std::pow(1.0f - ndv, 2.4f);
-        Vec3 envBounce = mix3(cfg.groundFill, cfg.skyFill, N.y * 0.5f + 0.5f) * 0.16f;
-        finalCol = base + envBounce + specCol * specRibbon + rimCol * (fresnel * mat.rimStrength * 1.10f);
+        // Sharp anime edge reflection ribbon along boot/glove silhouette
+        float rawFres = std::pow(1.0f - ndv, 2.3f);
+        float stepRim = smoothstep(0.32f, 0.56f, rawFres);
+        Vec3 envBounce = mix3(cfg.groundFill, cfg.skyFill, N.y * 0.5f + 0.5f) * 0.14f;
+        finalCol = base + envBounce + specCol * specRibbon + rimCol * (stepRim * mat.rimStrength * 1.12f);
     }
     else if (mat.shaderType == 4) {
-        // METAL / SCYTHE & NAGINATA MIRROR-STEEL BLADE / ANTIQUE GOLD FILIGREE
-        float band1 = smoothstep(0.24f, 0.38f, litVal);
-        float band2 = smoothstep(0.56f, 0.70f, litVal);
-        Vec3 darkMetal = albedo * shadowTint * 0.52f;
-        Vec3 midMetal = albedo * 1.06f;
-        Vec3 brightMetal = albedo * 1.42f + Vec3(0.10f, 0.09f, 0.08f);
+        // =====================================================================
+        // SHADER 4: MIRROR STEEL & ANTIQUE GOLD METAL (weapons, bells, buckles)
+        // Crisp 3-band anime metallic reflection + razor blade glint!
+        // =====================================================================
+        float band1 = smoothstep(0.26f, 0.34f, litVal);
+        float band2 = smoothstep(0.58f, 0.66f, litVal);
+        Vec3 darkMetal = albedo * shadowTint * 0.48f;
+        Vec3 midMetal = albedo * 1.08f;
+        Vec3 brightMetal = albedo * 1.44f + Vec3(0.11f, 0.10f, 0.10f);
 
         Vec3 base = mix3(darkMetal, midMetal, band1);
         base = mix3(base, brightMetal, band2);
 
-        // Stylized sky-to-ground anime metal reflection gradient
         Vec3 R = N * (2.0f * dot(N, V)) - V;
-        float envGrad = smoothstep(-0.30f, 0.60f, R.y * 0.65f + R.x * 0.35f);
-        Vec3 envCol = mix3(Vec3(0.22f, 0.15f, 0.24f), Vec3(1.08f, 0.95f, 0.82f), envGrad);
-        base = mix3(base, base * envCol * 1.18f, 0.42f + 0.32f * mat.metallic);
+        float envGrad = smoothstep(-0.22f, 0.52f, R.y * 0.65f + R.x * 0.35f);
+        Vec3 envCol = mix3(Vec3(0.20f, 0.14f, 0.26f), Vec3(1.12f, 0.98f, 0.88f), envGrad);
+        base = mix3(base, base * envCol * 1.18f, 0.44f + 0.32f * mat.metallic);
 
-        float sp = std::pow(ndh, std::max(20.0f, (1.0f - rough) * 105.0f));
-        float specHit = (smoothstep(0.36f, 0.52f, sp) * 0.88f + std::pow(ndh, 16.0f) * 0.18f) * specMask;
-        float fresnel = std::pow(1.0f - ndv, 2.4f);
-        finalCol = base + specCol * specHit + rimCol * (fresnel * mat.rimStrength);
+        float sp = std::pow(ndh, std::max(28.0f, (1.0f - rough) * 110.0f));
+        float specHit = (smoothstep(0.40f, 0.50f, sp) * 0.92f + smoothstep(0.58f, 0.72f, std::pow(ndh, 18.0f)) * 0.20f) * specMask;
+        float rawFres = std::pow(1.0f - ndv, 2.3f);
+        float stepRim = smoothstep(0.28f, 0.54f, rawFres);
+        finalCol = base + specCol * specHit + rimCol * (stepRim * mat.rimStrength);
     }
     else if (mat.shaderType == 9) {
-        // ARCHITECTURAL 3D STAGE SHADER (Dark Souls / Heretic / Oriental-Gothic Sanctum):
-        // Rich painterly chiaroscuro lighting with smooth warm key, cool gothic shadow, AO crevice depth, golden rim!
+        // ARCHITECTURAL 3D STAGE SHADER (Dark Souls / Heretic / Oriental-Gothic Sanctum)
         float diff = smoothstep(-0.25f, 0.85f, ndl);
         float warmBounce = smoothstep(-0.4f, 0.6f, -N.y) * 0.22f;
         Vec3 shCol = albedo * shadowTint * (0.45f + 0.55f * ao);
@@ -441,21 +476,26 @@ inline void shadeAnimeFragment(
         finalCol = base + specCol * sp + rimCol * (fresnel * mat.rimStrength);
     }
     else {
-        // CLOTH / FABRIC (corset, gothic blazer, pleated skirt, crimson train, ribbons)
-        // Sharp clean 2-band Pixiv anime cel shading with chromatic cool shadows!
-        float band1 = smoothstep(0.30f, 0.44f, litVal);
-        float band2 = smoothstep(0.66f, 0.82f, litVal);
-        Vec3 shCol = albedo * shadowTint * 0.76f;
-        Vec3 litCol = albedo * mix3(Vec3(1.01f, 1.0f, 1.0f), clamp3(cfg.keyColor, 0.88f, 1.05f), 0.16f);
-        Vec3 hiCol = albedo * 1.15f + Vec3(0.025f, 0.02f, 0.025f);
+        // =====================================================================
+        // SHADER 2: ANIME CLOTH / FABRIC (corset, blazer, skirt, velvet, silk)
+        // Sharp clean 2-step Pixiv cel shading + cool chromatic shadows +
+        // crisp rim separation (ZERO blurry plastic Phong!)
+        // =====================================================================
+        float band1 = smoothstep(0.34f, 0.42f, litVal);
+        float band2 = smoothstep(0.72f, 0.82f, litVal);
+        Vec3 shCol = albedo * shadowTint * 0.74f;
+        Vec3 litCol = albedo * mix3(Vec3(1.01f, 1.0f, 1.0f), clamp3(cfg.keyColor, 0.88f, 1.05f), 0.15f);
+        Vec3 hiCol = albedo * 1.16f + Vec3(0.025f, 0.022f, 0.028f);
 
         Vec3 base = mix3(shCol, litCol, band1);
-        base = mix3(base, hiCol, band2 * 0.35f);
+        base = mix3(base, hiCol, band2 * 0.32f);
 
-        Vec3 amb = mix3(cfg.groundFill, cfg.skyFill, N.y * 0.5f + 0.5f) * albedo * 0.15f;
-        float sp = std::pow(ndh, std::max(8.0f, (1.0f - rough) * 44.0f)) * 0.12f * specMask;
-        float fresnel = std::pow(1.0f - ndv, 3.0f) * smoothstep(-0.15f, 0.75f, dot(N, RL));
-        finalCol = base + amb + specCol * sp + rimCol * (fresnel * mat.rimStrength * 0.72f);
+        Vec3 amb = mix3(cfg.groundFill, cfg.skyFill, N.y * 0.5f + 0.5f) * albedo * 0.14f;
+        // Tight subtle satin glint only on silky materials (low roughness)
+        float satin = smoothstep(0.62f, 0.82f, std::pow(ndh, std::max(24.0f, (1.0f - rough) * 60.0f))) * (0.12f * (1.0f - rough)) * specMask * band1;
+        float rawFres = std::pow(1.0f - ndv, 2.7f) * smoothstep(-0.15f, 0.72f, dot(N, RL));
+        float stepRim = smoothstep(0.28f, 0.58f, rawFres);
+        finalCol = base + amb + specCol * satin + rimCol * (stepRim * mat.rimStrength * 0.74f);
     }
 
     outRGBA[0] = clampf(finalCol.x, 0.0f, 1.0f);
@@ -483,7 +523,7 @@ int main(int argc, char** argv) {
 
     uint32_t magic = 0;
     readExact(f, &magic, 4);
-    if (magic != 0x49425431) { // 'IBT1'
+    if (magic != 0x49425431) {
         std::fprintf(stderr, "Invalid scene magic: 0x%x\n", magic);
         std::fclose(f);
         return 1;
@@ -664,7 +704,8 @@ int main(int argc, char** argv) {
 
                 float rgba[4];
                 Vec3 shadedN;
-                shadeAnimeFragment(mat, textures, wPos, wN, wT, uv, vcol, ao, cfg, rgba, shadedN);
+                float pixNdl = 0.5f;
+                shadeAnimeFragment(mat, textures, wPos, wN, wT, uv, vcol, ao, cfg, rgba, shadedN, pixNdl);
 
                 if (cfg.renderMode == 2) {
                     float minEdge = std::min({w0, w1, w2});
@@ -674,13 +715,14 @@ int main(int argc, char** argv) {
                 }
 
                 if (!isTranslucent) {
-                    if (rgba[3] < 0.35f) continue;
+                    if (rgba[3] < 0.42f) continue;
                     pix.depth = depth;
                     pix.r = rgba[0];
                     pix.g = rgba[1];
                     pix.b = rgba[2];
                     pix.a = 1.0f;
                     pix.normal = shadedN;
+                    pix.ndl = pixNdl;
                     pix.matGroup = mat.matGroup;
                     pix.shaderType = mat.shaderType;
                     pix.outlineWeight = mat.outlineWeight;
@@ -699,6 +741,7 @@ int main(int argc, char** argv) {
                     if (sa > 0.55f && pix.matGroup < 0) {
                         pix.matGroup = mat.matGroup;
                         pix.shaderType = mat.shaderType;
+                        pix.ndl = pixNdl;
                         pix.outlineWeight = mat.outlineWeight * 0.45f;
                         pix.outlineColor = Vec3(mat.outlineColor[0], mat.outlineColor[1], mat.outlineColor[2]);
                     }
@@ -710,7 +753,10 @@ int main(int argc, char** argv) {
     for (int ti : opaqueTris) rasterizeTri(ti, false);
     for (const auto& tp : transTris) rasterizeTri(tp.second, true);
 
-    // Dynamic-weight artistic hue-tinted thin ink outline pass
+    // =========================================================================
+    // LIGHT-MODULATED VARIABLE-WEIGHT PIXIV ANIME INK LINEART PASS
+    // Crisp colored ultra-thin ink: slightly bolder in shadow, delicate on lit edge!
+    // =========================================================================
     std::vector<float> outCol((size_t)W * H * 4);
     #pragma omp parallel for schedule(static)
     for (int y = 0; y < H; ++y) {
@@ -720,7 +766,7 @@ int main(int argc, char** argv) {
 
             if (cfg.renderMode == 0 && cfg.outlineScale > 0.01f && a > 0.2f && c.outlineWeight > 0.01f) {
                 float edgeStr = 0.0f;
-                int rad = std::max(1, cfg.ssaa / 2);
+                int rad = std::max(1, (cfg.ssaa + 1) / 2);
                 const int dx[8] = {-rad, rad, 0, 0, -rad, rad, -rad, rad};
                 const int dy[8] = {0, 0, -rad, rad, -rad, -rad, rad, rad};
                 for (int k = 0; k < 8; ++k) {
@@ -729,28 +775,34 @@ int main(int argc, char** argv) {
                     const PixelGBuf& nb = fb[(size_t)ny * W + nx];
                     float diagW = (k < 4) ? 1.0f : 0.72f;
                     if (nb.a < 0.15f) {
-                        edgeStr = std::max(edgeStr, 0.76f * diagW);
+                        // Clean exterior anime ink contour
+                        edgeStr = std::max(edgeStr, 0.84f * diagW);
                     } else {
                         float dz = nb.depth - c.depth;
-                        if (dz > 0.0065f) {
-                            edgeStr = std::max(edgeStr, clampf((dz - 0.0065f) * 52.0f, 0.0f, 0.66f) * diagW);
+                        // Crisp interior occlusion contour (hair locks over cheek, jaw over neck, skirt over leg)
+                        float zThresh = (c.shaderType == 7) ? 0.0048f : 0.0042f;
+                        if (dz > zThresh) {
+                            edgeStr = std::max(edgeStr, clampf((dz - zThresh) * 72.0f, 0.0f, 0.78f) * diagW);
                         }
                         if (nb.matGroup != c.matGroup && nb.depth >= c.depth - 0.002f) {
-                            // Subtle delicate seam line between different outfit/hair/skin groups
-                            float grpW = (c.shaderType == 7 && nb.shaderType == 0) ? 0.0f : 0.34f;
+                            // Suppress seam between face(7) and body skin(0); delicate ink between clothing groups!
+                            bool skinJoin = (c.shaderType == 7 && nb.shaderType == 0) || (c.shaderType == 0 && nb.shaderType == 7);
+                            float grpW = skinJoin ? 0.0f : 0.44f;
                             edgeStr = std::max(edgeStr, grpW * diagW);
                         }
-                        // Suppress noisy internal normal-creases on anime face (shaderType == 7) & skin (0)
-                        if (c.shaderType != 7 && c.shaderType != 0 && c.shaderType != 8 && c.shaderType != 9) {
+                        // Crisp interior fold lineart ONLY on hair, cloth & metal (zero artifacts on skin/face!)
+                        if (c.shaderType == 1 || c.shaderType == 2 || c.shaderType == 4) {
                             float nd = dot(c.normal, nb.normal);
-                            if (nd < 0.22f) {
-                                edgeStr = std::max(edgeStr, (0.22f - nd) * 0.45f * diagW);
+                            if (nd < 0.24f) {
+                                edgeStr = std::max(edgeStr, (0.24f - nd) * 0.56f * diagW);
                             }
                         }
                     }
                 }
-                float ink = clampf(edgeStr * c.outlineWeight * cfg.outlineScale, 0.0f, 0.74f);
-                // Hue-tinted ink outline (never harsh pure black on skin!)
+                // Dynamic light-responsive pen pressure (finer on sunlit side, slightly stronger in shadow)
+                float penWeight = 0.78f + 0.34f * (1.0f - clampf(c.ndl * 0.5f + 0.5f, 0.0f, 1.0f));
+                float ink = clampf(edgeStr * c.outlineWeight * cfg.outlineScale * penWeight, 0.0f, 0.82f);
+                // Blend toward hue-tinted dark anime ink (warm sepia on skin, deep wine on crimson, dark indigo on hair)
                 r = r * (1.0f - ink) + c.outlineColor.x * ink;
                 g = g * (1.0f - ink) + c.outlineColor.y * ink;
                 b = b * (1.0f - ink) + c.outlineColor.z * ink;
@@ -793,27 +845,27 @@ int main(int argc, char** argv) {
                     sa += a;
                 }
             }
-            float finalA = sa * invN;
-            float finalR = 0, finalG = 0, finalB = 0;
+            sa *= invN;
+            float r = 0, g = 0, b = 0;
             if (sa > 1e-5f) {
-                finalR = sr / sa;
-                finalG = sg / sa;
-                finalB = sb / sa;
+                r = (sr * invN) / sa;
+                g = (sg * invN) / sa;
+                b = (sb * invN) / sa;
             }
             size_t oidx = ((size_t)y * outW + x) * 4;
-            outBytes[oidx + 0] = (uint8_t)clampf(finalR * 255.0f + 0.5f, 0.0f, 255.0f);
-            outBytes[oidx + 1] = (uint8_t)clampf(finalG * 255.0f + 0.5f, 0.0f, 255.0f);
-            outBytes[oidx + 2] = (uint8_t)clampf(finalB * 255.0f + 0.5f, 0.0f, 255.0f);
-            outBytes[oidx + 3] = (uint8_t)clampf(finalA * 255.0f + 0.5f, 0.0f, 255.0f);
+            outBytes[oidx + 0] = (uint8_t)clampf(r * 255.0f + 0.5f, 0.0f, 255.0f);
+            outBytes[oidx + 1] = (uint8_t)clampf(g * 255.0f + 0.5f, 0.0f, 255.0f);
+            outBytes[oidx + 2] = (uint8_t)clampf(b * 255.0f + 0.5f, 0.0f, 255.0f);
+            outBytes[oidx + 3] = (uint8_t)clampf(sa * 255.0f + 0.5f, 0.0f, 255.0f);
         }
     }
 
-    FILE* out = std::fopen(argv[2], "wb");
-    if (!out) {
+    FILE* fo = std::fopen(argv[2], "wb");
+    if (!fo) {
         std::fprintf(stderr, "Failed to open output file: %s\n", argv[2]);
         return 1;
     }
-    std::fwrite(outBytes.data(), 1, outBytes.size(), out);
-    std::fclose(out);
+    std::fwrite(outBytes.data(), 1, outBytes.size(), fo);
+    std::fclose(fo);
     return 0;
 }

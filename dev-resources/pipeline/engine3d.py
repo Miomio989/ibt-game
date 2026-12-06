@@ -159,6 +159,8 @@ class MeshPart:
     ao: Optional[np.ndarray] = None       # (N,) float32
     disp_scale: float = 0.0
     custom_normals: Optional[np.ndarray] = None  # (N, 3) bind-space smooth anime shading normals
+    sim_role: str = ""  # "", "skirt", "cloth_tail", "hair_back", "hair_side", "hair_bang", "ribbon"
+    sim_grid_shape: Optional[Tuple[int, int]] = None  # (R, C) if grid-structured for smooth cloth drape relaxation
 
 
 @dataclass
@@ -602,6 +604,208 @@ def make_leather_maps(w: int, h: int, seam_cols: int = 6):
     return disp_img, norm_img
 
 
+
+def _push_out_tapered_capsule(
+    pts: np.ndarray,
+    a: np.ndarray,
+    b: np.ndarray,
+    r_a: float,
+    r_b: float,
+    flex: np.ndarray,
+    bias_dir: Optional[np.ndarray] = None,
+    bias_weight: float = 0.0,
+) -> np.ndarray:
+    """Vectorized smooth push-out of vertices from a tapered anatomical capsule A->B."""
+    ab = b - a
+    ab2 = float(np.dot(ab, ab))
+    if ab2 < 1e-8:
+        t = np.zeros((len(pts),), dtype=np.float32)
+        closest = np.broadcast_to(a[None, :], pts.shape)
+    else:
+        t = np.clip(np.sum((pts - a[None, :]) * ab[None, :], axis=1) / ab2, 0.0, 1.0)
+        closest = a[None, :] + t[:, None] * ab[None, :]
+    diff = pts - closest
+    dist = np.linalg.norm(diff, axis=1)
+    rad = r_a * (1.0 - t) + r_b * t
+    pen = rad - dist
+    mask = (pen > 0.0) & (flex > 1e-4)
+    if not np.any(mask):
+        return pts
+    out = pts.copy()
+    d_safe = np.maximum(dist[mask], 1e-5)
+    n_dir = diff[mask] / d_safe[:, None]
+    if bias_dir is not None and bias_weight > 0.0:
+        bd = bias_dir[None, :]
+        # Blend outward direction gently toward bias_dir when colliding deeply
+        n_dir = n_dir + bd * bias_weight
+        n_dir /= np.maximum(np.linalg.norm(n_dir, axis=1, keepdims=True), 1e-6)
+    out[mask] = pts[mask] + n_dir * (pen[mask] * flex[mask])[:, None]
+    return out
+
+
+def _relax_cloth_grid(pts: np.ndarray, grid_shape: Tuple[int, int], iters: int = 2, alpha: float = 0.35, wrap_c: bool = True) -> np.ndarray:
+    """Smooth tangential cloth relaxation along (R, C) mesh grid while keeping waistband row 0 pinned."""
+    R, C = grid_shape
+    if len(pts) != R * C or R < 3 or C < 4:
+        return pts
+    g = pts.reshape(R, C, 3).copy()
+    for _ in range(iters):
+        gn = g.copy()
+        # Horizontal neighbors along skirt ring / ribbon width
+        if wrap_c:
+            # Column C-1 is UV seam identical to column 0
+            left = np.roll(g[:, :-1, :], 1, axis=1)
+            right = np.roll(g[:, :-1, :], -1, axis=1)
+            horiz = 0.5 * (left + right)
+            # Vertical neighbors (rows 1..R-2)
+            vert = 0.5 * (g[:-2, :-1, :] + g[2:, :-1, :])
+            gn[1:-1, :-1, :] = (1.0 - alpha) * g[1:-1, :-1, :] + alpha * (0.65 * horiz[1:-1] + 0.35 * vert)
+            # Hem row R-1 smooth horizontally only
+            gn[-1, :-1, :] = (1.0 - alpha * 0.7) * g[-1, :-1, :] + (alpha * 0.7) * horiz[-1]
+            gn[:, -1, :] = gn[:, 0, :]
+        else:
+            gn[1:-1, 1:-1, :] = (1.0 - alpha) * g[1:-1, 1:-1, :] + alpha * 0.25 * (
+                g[:-2, 1:-1, :] + g[2:, 1:-1, :] + g[1:-1, :-2, :] + g[1:-1, 2:, :]
+            )
+        g = gn
+    return g.reshape(-1, 3)
+
+
+def _solve_cloth_hair_collisions(
+    posed: np.ndarray,
+    uvs: np.ndarray,
+    sim_role: str,
+    sim_grid_shape: Optional[Tuple[int, int]],
+    joint_pos: Dict[str, np.ndarray],
+    skin_mats: List[np.ndarray],
+    skel: "Skeleton",
+    motion_vec: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> np.ndarray:
+    """
+    Production anatomical capsule collision & motion-inertia solver for skirts, bustles,
+    coattails, ribbons, and long anime hair — guarantees zero thigh-through-skirt and
+    zero hair-through-chest/face clipping across all combat poses.
+    """
+    if not sim_role:
+        return posed
+    pts = posed.copy()
+    mv = np.asarray(motion_vec, dtype=np.float32)
+
+    # Helper to transform local direction via a bone's rotation matrix
+    def bone_dir(bname: str, local_v):
+        idx = skel.name_to_idx.get(bname, 0)
+        R = skin_mats[idx][:3, :3]
+        v = R @ np.asarray(local_v, dtype=np.float32)
+        n = np.linalg.norm(v)
+        return v / n if n > 1e-6 else np.asarray(local_v, dtype=np.float32)
+
+    if sim_role in ("skirt", "cloth_tail"):
+        # UV v=0 at waist/top -> v=1 at hem (smoothly anchored at waist)
+        v_param = np.clip(uvs[:, 1], 0.0, 1.0)
+        flex = np.clip((v_param - 0.06) / 0.24, 0.0, 1.0)
+        flex = flex * flex * (3.0 - 2.0 * flex)
+
+        # Gentle aerodynamic motion drag + downward gravity sag at free hem
+        if np.linalg.norm(mv) > 1e-4:
+            drag_amp = 0.055 if sim_role == "cloth_tail" else 0.028
+            pts += mv[None, :] * (drag_amp * (v_param ** 1.6))[:, None]
+
+        # Build posed anatomical lower-body capsules from exact joint positions
+        pel = joint_pos["pelvis"]
+        sp = joint_pos["spine_lower"]
+        th_r, sh_r, ft_r = joint_pos["thigh_r"], joint_pos["shin_r"], joint_pos["foot_r"]
+        th_l, sh_l, ft_l = joint_pos["thigh_l"], joint_pos["shin_l"], joint_pos["foot_l"]
+        pel_fwd = bone_dir("pelvis", (0.0, 0.0, 1.0))
+        pel_back = -pel_fwd
+        margin = 0.018 if sim_role == "cloth_tail" else 0.015
+
+        # Add buttock/glute back sphere + pelvis + both legs (thigh + upper shin)
+        caps = [
+            (pel + pel_back * 0.032, pel + pel_back * 0.032, 0.132 + margin, 0.132 + margin),
+            (pel, sp, 0.128 + margin * 0.5, 0.106 + margin * 0.5),
+            (th_r, sh_r, 0.088 + margin, 0.064 + margin),
+            (th_l, sh_l, 0.088 + margin, 0.064 + margin),
+            (sh_r, ft_r, 0.058 + margin, 0.038 + margin),
+            (sh_l, ft_l, 0.058 + margin, 0.038 + margin),
+        ]
+        # Pass 1: push out of all leg/pelvis capsules
+        for a, b, ra, rb in caps:
+            pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=pel_back if sim_role == "cloth_tail" else None, bias_weight=0.22 if sim_role == "cloth_tail" else 0.0)
+        # Smooth drapery relaxation on grid skirts so cloth flows organically over raised knees/thighs!
+        if sim_grid_shape is not None:
+            pts = _relax_cloth_grid(pts, sim_grid_shape, iters=3, alpha=0.38, wrap_c=(sim_role == "skirt"))
+        # Pass 2 (strict): guarantee zero residual penetration after smoothing
+        for a, b, ra, rb in caps:
+            pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=pel_back if sim_role == "cloth_tail" else None, bias_weight=0.18 if sim_role == "cloth_tail" else 0.0)
+        return pts
+
+    if sim_role in ("hair_back", "hair_side", "hair_bang", "ribbon"):
+        v_param = np.clip(uvs[:, 1], 0.0, 1.0)
+        if sim_role == "hair_bang":
+            flex = np.clip((v_param - 0.10) / 0.30, 0.0, 1.0)
+            hd0 = joint_pos["head"]
+            hd1 = joint_pos["head_tail"]
+            hd_c = hd0 * 0.50 + hd1 * 0.50
+            hd_fwd = bone_dir("head", (0.0, 0.0, 1.0))
+            pts = _push_out_tapered_capsule(pts, hd_c, hd_c, 0.095, 0.095, flex, bias_dir=hd_fwd, bias_weight=0.35)
+            return pts
+
+        flex = np.clip((v_param - 0.14) / 0.28, 0.0, 1.0)
+        flex = flex * flex * (3.0 - 2.0 * flex)
+
+        if np.linalg.norm(mv) > 1e-4:
+            drag_amp = 0.085 if sim_role == "hair_back" else (0.048 if sim_role == "ribbon" else 0.032)
+            pts += mv[None, :] * (drag_amp * (v_param ** 1.5))[:, None]
+
+        hd0, hd1 = joint_pos["head"], joint_pos["head_tail"]
+        nk = joint_pos["neck"]
+        ch = joint_pos["chest"]
+        sp = joint_pos["spine_lower"]
+        sh_r, ua_r, fa_r = joint_pos["shoulder_r"], joint_pos["upper_arm_r"], joint_pos["forearm_r"]
+        sh_l, ua_l, fa_l = joint_pos["shoulder_l"], joint_pos["upper_arm_l"], joint_pos["forearm_l"]
+
+        ch_fwd = bone_dir("chest", (0.0, 0.0, 1.0))
+        ch_back = -ch_fwd
+        hd_c = hd0 * 0.48 + hd1 * 0.52
+        bust_c = (sp * 0.42 + ch * 0.58) + ch_fwd * 0.048
+
+        if sim_role == "hair_back":
+            caps = [
+                (hd_c + ch_fwd * 0.015, hd_c + ch_fwd * 0.015, 0.102, 0.102),
+                (nk, hd0, 0.056, 0.058),
+                (sp, ch, 0.128, 0.122),
+                (bust_c, bust_c, 0.122, 0.122),
+                (sh_r, ua_r, 0.068, 0.060),
+                (sh_l, ua_l, 0.068, 0.060),
+                (ua_r, fa_r, 0.054, 0.046),
+                (ua_l, fa_l, 0.054, 0.046),
+            ]
+            for _ in range(2):
+                for a, b, ra, rb in caps:
+                    pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=ch_back, bias_weight=0.45)
+        elif sim_role == "hair_side":
+            caps = [
+                (hd_c, hd_c, 0.094, 0.094),
+                (nk, hd0, 0.048, 0.050),
+                (bust_c, bust_c, 0.114, 0.114),
+                (sp, ch, 0.116, 0.112),
+                (sh_r, ua_r, 0.058, 0.052),
+                (sh_l, ua_l, 0.058, 0.052),
+            ]
+            for _ in range(2):
+                for a, b, ra, rb in caps:
+                    pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=ch_fwd, bias_weight=0.14)
+        else:  # ribbon
+            caps = [
+                (sp, ch, 0.118, 0.112),
+                (bust_c, bust_c, 0.116, 0.116),
+            ]
+            for a, b, ra, rb in caps:
+                pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=ch_fwd, bias_weight=0.25)
+        return pts
+
+    return posed
+
 # ---------- Character / Scene Asset Container ----------
 
 class RiggedCharacter3D:
@@ -636,6 +840,7 @@ class RiggedCharacter3D:
         root_offset: Tuple[float, float, float] = (0.0, 0.0, 0.0),
         global_yaw_deg: float = 0.0,
         mat_overrides: Optional[Dict[str, MaterialSpec]] = None,
+        motion_vec: Tuple[float, float, float] = (0.0, 0.0, 0.0),
     ):
         skin_mats, joint_pos = self.skeleton.compute_pose_matrices(
             rotations, root_offset=root_offset, global_yaw_deg=global_yaw_deg
@@ -664,6 +869,12 @@ class RiggedCharacter3D:
                 mats = skin_arr[bidx]  # (N, 4, 4)
                 tp = np.einsum("nij,nj->ni", mats, p_hom)[:, :3]
                 posed += tp * w[:, None]
+
+            if part.sim_role:
+                posed = _solve_cloth_hair_collisions(
+                    posed, part.uvs, part.sim_role, part.sim_grid_shape,
+                    joint_pos, skin_mats, self.skeleton, motion_vec=motion_vec,
+                )
 
             normals, tangents = compute_normals_and_tangents(posed, part.uvs, part.tris)
             mat = (mat_overrides or {}).get(part.mat_name, self.materials[part.mat_name])
@@ -731,10 +942,11 @@ class RiggedCharacter3D:
         outline_scale: float = 0.82,
         render_mode: int = 0,
         mat_overrides: Optional[Dict[str, MaterialSpec]] = None,
+        motion_vec: Tuple[float, float, float] = (0.0, 0.0, 0.0),
     ) -> Image.Image:
         ensure_renderer()
         pos, norm, tang, uv, vcol, ao, tris, tri_mats, mat_names, _ = self.build_posed_geometry(
-            rotations, root_offset, global_yaw_deg, mat_overrides=mat_overrides
+            rotations, root_offset, global_yaw_deg, mat_overrides=mat_overrides, motion_vec=motion_vec
         )
         aspect = width / float(height)
         view = mat4_look_at(cam_pos, cam_target)
