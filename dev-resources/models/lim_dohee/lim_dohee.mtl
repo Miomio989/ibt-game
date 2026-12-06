@@ -86,7 +86,7 @@ d 1.0000
 map_Bump textures/quiver_leather_normal.png
 
 newmtl ash_wood
-Kd 0.3800 0.2600 0.1800
+Kd 0.2300 0.1000 0.0900
 Ks 0.9200 0.8200 0.7200
 d 1.0000
 
@@ -96,6 +96,11 @@ Ks 1.0000 1.0000 1.0000
 d 1.0000
 map_Kd textures/valkyrie_silver_albedo.png
 map_Bump textures/valkyrie_silver_normal.png
+
+newmtl valkyrie_brass
+Kd 0.7800 0.5800 0.2400
+Ks 1.0000 0.9000 0.6600
+d 1.0000
 
 newmtl ice_gem
 Kd 0.4200 0.8400 1.0000

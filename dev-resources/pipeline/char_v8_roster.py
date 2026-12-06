@@ -386,6 +386,23 @@ def _build_crescent_moon_halberd(wx: float, wy: float, wz: float, skel: e3d.Skel
     spbi, spbw = _single_weights(len(spv), b_wr)
     parts.append(e3d.MeshPart("halberd_finial", spv, spu, spt, "lunar_blade", spbi, spbw))
 
+    # v9 gilded wing-root crossbar + central lotus knuckle (reference: gold-banded mirror-steel halberd)
+    xb_v, xb_u, xb_t = e3d.build_lofted_tube([
+        (np.array([wx - 0.085, wy + 0.79, wz], np.float32), 0.010, 0.016, 0.0, 0.0),
+        (np.array([wx, wy + 0.79, wz], np.float32), 0.016, 0.022, 0.5, 0.0),
+        (np.array([wx + 0.085, wy + 0.79, wz], np.float32), 0.010, 0.016, 1.0, 0.0),
+    ], n_seg=10)
+    xb_bi, xb_bw = _single_weights(len(xb_v), b_wr)
+    parts.append(e3d.MeshPart("halberd_crossbar", xb_v, xb_u, xb_t, "lunar_gold", xb_bi, xb_bw))
+    for gy_, gr_ in [(0.79, 0.030), (0.43, 0.024), (-0.12, 0.024)]:
+        gv_, gu_, gt_ = e3d.build_lofted_tube([
+            (np.array([wx, wy + gy_ - 0.022, wz], np.float32), gr_ * 0.9, gr_ * 0.9, 0.0, 0.0),
+            (np.array([wx, wy + gy_, wz], np.float32), gr_, gr_, 0.5, 0.0),
+            (np.array([wx, wy + gy_ + 0.022, wz], np.float32), gr_ * 0.9, gr_ * 0.9, 1.0, 0.0),
+        ], n_seg=14)
+        gbi_, gbw_ = _single_weights(len(gv_), b_wr)
+        parts.append(e3d.MeshPart(f"halberd_gold_band_{int(gy_*100)}", gv_, gu_, gt_, "lunar_gold", gbi_, gbw_))
+
     # Double-winged sculpted Crescent Battle-Axe heads (left & right symmetrical wide moons, 5.jpg!)
     for side in (-1.0, 1.0):
         sn = "l" if side > 0 else "r"
@@ -421,8 +438,10 @@ def _build_crescent_moon_halberd(wx: float, wy: float, wz: float, skel: e3d.Skel
             t = iu / float(n_u - 1)
             ang = math.radians(-76.0 + 152.0 * t)
             ca, sa = math.cos(ang), math.sin(ang)
-            r_in = 0.022 + 0.118 * (abs(t - 0.5) * 2.0) ** 1.45
-            r_out = 0.245 + 0.058 * (abs(t - 0.5) * 2.0) ** 1.70 + 0.026 * math.exp(-(((t - 0.5) / 0.13) ** 2))
+            # v9: open CRESCENT (was a filled lens disc): deep inner notch, thin sweeping horn tips, fat mid-belly
+            e_ = abs(t - 0.5) * 2.0
+            r_in = 0.052 + 0.205 * e_ ** 1.55
+            r_out = 0.250 + 0.062 * e_ ** 1.70 + 0.026 * math.exp(-(((t - 0.5) / 0.13) ** 2))
             for iv in range(n_v):
                 tv = iv / float(n_v - 1)
                 rad = r_in * (1.0 - tv) + r_out * tv
@@ -497,6 +516,12 @@ def build_seo_jiyeon() -> e3d.RiggedCharacter3D:
         shadow_tint=(0.46, 0.52, 0.72), spec_color=(1.0, 1.0, 1.0),
         rim_color=(0.84, 0.94, 1.0), roughness=0.08, metallic=0.96, rim_strength=0.82,
         normal_strength=0.60, outline_weight=0.58, outline_color=(0.08, 0.10, 0.18), mat_group=7,
+    ))
+    ch.add_material(e3d.MaterialSpec(
+        name="lunar_gold", shader_type=4,
+        base_color=(0.80, 0.62, 0.28, 1.0), shadow_tint=(0.50, 0.32, 0.26),
+        spec_color=(1.0, 0.92, 0.70), rim_color=(1.0, 0.78, 0.52), roughness=0.22, metallic=0.85,
+        rim_strength=0.60, normal_strength=0.0, outline_weight=0.50, outline_color=(0.24, 0.14, 0.06), mat_group=7,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="dark_steel", shader_type=4, normal_img=pat_norm,

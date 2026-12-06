@@ -281,9 +281,9 @@ def subdivide_and_split_parts(
     crease_edges: Optional[Set[Tuple[int, int]]] = None,
     part_prefix: str = "body",
     disp_maps: Optional[Dict[str, Tuple[np.ndarray, float]]] = None,
-    smooth_mat_iters: int = 3,
+    smooth_mat_iters: int = 5,
 ) -> List[e3d.MeshPart]:
-    GRID = 4
+    GRID = 6
     v, f, u, fu, fm, bi, bw, a, cr = verts, faces, uvs, face_uvs, face_mats, bone_indices, bone_weights, ao, crease_edges
     for _ in range(levels):
         v, f, u, fu, fm, bi, bw, a, cr = catmull_clark_step(v, f, u, fu, fm, bi, bw, a, cr)

@@ -655,9 +655,9 @@
       "roughness": 0.5,
       "metallic": 0.0,
       "base_color": [
-        0.38,
-        0.26,
-        0.18,
+        0.23,
+        0.1,
+        0.09,
         1.0
       ],
       "textures": {}
@@ -676,6 +676,18 @@
         "albedo": "textures/valkyrie_silver_albedo.png",
         "normal": "textures/valkyrie_silver_normal.png"
       }
+    },
+    "valkyrie_brass": {
+      "shader_type": 4,
+      "roughness": 0.22,
+      "metallic": 0.85,
+      "base_color": [
+        0.78,
+        0.58,
+        0.24,
+        1.0
+      ],
+      "textures": {}
     },
     "ice_gem": {
       "shader_type": 4,

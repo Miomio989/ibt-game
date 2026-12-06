@@ -654,6 +654,18 @@
         "normal": "textures/lunar_blade_normal.png"
       }
     },
+    "lunar_gold": {
+      "shader_type": 4,
+      "roughness": 0.22,
+      "metallic": 0.85,
+      "base_color": [
+        0.8,
+        0.62,
+        0.28,
+        1.0
+      ],
+      "textures": {}
+    },
     "dark_steel": {
       "shader_type": 4,
       "roughness": 0.18,

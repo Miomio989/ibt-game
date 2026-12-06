@@ -679,7 +679,7 @@ inline void shadeAnimeFragment(
 
         Vec3 R = N * (2.0f * dot(N, V)) - V;
         float envGrad = smoothstep(-0.22f, 0.52f, R.y * 0.65f + R.x * 0.35f);
-        Vec3 envCol = mix3(Vec3(0.20f, 0.14f, 0.26f), Vec3(1.14f, 1.00f, 0.90f), envGrad);
+        Vec3 envCol = mix3(Vec3(0.40f, 0.37f, 0.48f), Vec3(1.10f, 1.00f, 0.92f), envGrad);   // v9: lifted floor reflection (steel read as smoky violet)
         base = mix3(base, base * envCol * 1.18f, 0.44f + 0.32f * mat.metallic);
 
         float sp = std::pow(ndh, std::max(30.0f, (1.0f - rough) * 115.0f));
