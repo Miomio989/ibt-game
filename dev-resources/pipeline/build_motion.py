@@ -53,7 +53,7 @@ if __name__ == "__main__":
     ap.add_argument("--no-secondary", action="store_true")
     ap.add_argument("--no-write", action="store_true")
     a = ap.parse_args()
-    ids = ["baek_yeonhwa", "yoon_seolrin"] if a.char == "all" else [a.char]
+    ids = list(mc.BUILDERS.keys()) if a.char == "all" else [a.char]
     only = set(a.only.split(",")) if a.only else None
     for cid in ids:
         rig, out = build_char(cid, only, not a.no_secondary)

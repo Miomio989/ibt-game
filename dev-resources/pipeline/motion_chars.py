@@ -25,8 +25,8 @@ class Ch:
 def make_char(cid, solver):
     ch = Ch()
     ch.id = cid
-    ch.yeon = cid in ("baek_yeonhwa", "shin_ahrin")
-    ch.dual = cid in ("han_chaeryeon", "shin_ahrin", "kang_yeseul")
+    ch.yeon = cid in ("baek_yeonhwa", "shin_ahrin", "kwon_yoojin")
+    ch.dual = cid in ("han_chaeryeon", "shin_ahrin", "kang_yeseul", "song_haeun", "kwon_yoojin")
     ch.lm_base = 0.0 if ch.dual else 1.0
     if cid == "baek_yeonhwa":
         ch.fr, ch.fl = (-0.19, -0.12, -22.0), (0.14, 0.24, -5.0)
@@ -58,6 +58,34 @@ def make_char(cid, solver):
         ch.pr, ch.cr, ch.hr = (-20.0, 2.0, 0.0), (-12.0, 3.0, -1.0), (10.0, 2.0, 2.0)
         ch.wh, ch.hl = (-26.0, -22.0, 0.40), (22.0, 8.0, 0.36)
         ch.roll = 0.0
+    elif cid == "seo_jiyeon":
+        # Commanding lunar halberdier stance (two-handed wide balance!)
+        ch.fr, ch.fl = (-0.19, -0.18, -26.0), (0.15, 0.26, -6.0)
+        ch.pel = (-0.02, 0.834, 0.04)
+        ch.pr, ch.cr, ch.hr = (-26.0, 5.0, 0.0), (-16.0, 6.0, 1.0), (12.0, 2.0, -1.0)
+        ch.wh, ch.hl = (-32.0, -64.0, 0.38), (-6.0, -14.0, 0.44)
+        ch.roll = 0.0
+    elif cid == "song_haeun":
+        # Graceful wuxia Jian-sword (R) + elevated Crane War-Fan (L) asymmetric poise!
+        ch.fr, ch.fl = (-0.16, -0.17, -22.0), (0.14, 0.25, -6.0)
+        ch.pel = (-0.01, 0.844, 0.04)
+        ch.pr, ch.cr, ch.hr = (-24.0, 3.0, 0.0), (-14.0, 4.0, -1.0), (12.0, 2.0, 2.0)
+        ch.wh, ch.hl = (-26.0, -26.0, 0.41), (28.0, 18.0, 0.37)
+        ch.roll = 0.0
+    elif cid == "kwon_yoojin":
+        # Low predatory cyber-mantis crouch stance with twin forearm blades ready!
+        ch.fr, ch.fl = (-0.20, -0.20, -28.0), (0.15, 0.28, -8.0)
+        ch.pel = (-0.02, 0.794, 0.06)
+        ch.pr, ch.cr, ch.hr = (-28.0, 11.0, 0.0), (-18.0, 13.0, 2.0), (14.0, 4.0, -2.0)
+        ch.wh, ch.hl = (-24.0, -12.0, 0.41), (22.0, 10.0, 0.37)
+        ch.roll = 0.0
+    elif cid == "lim_dohee":
+        # Regal Valkyrie war-spear guard stance (extended spear reach!)
+        ch.fr, ch.fl = (-0.18, -0.20, -26.0), (0.14, 0.28, -8.0)
+        ch.pel = (-0.02, 0.840, 0.04)
+        ch.pr, ch.cr, ch.hr = (-28.0, 4.0, 0.0), (-18.0, 5.0, 0.0), (12.0, 2.0, -1.0)
+        ch.wh, ch.hl = (-34.0, -68.0, 0.38), (-8.0, -10.0, 0.44)
+        ch.roll = 0.0
     else:  # shin_ahrin
         ch.fr, ch.fl = (-0.20, -0.18, -28.0), (0.15, 0.28, -8.0)
         ch.pel = (-0.02, 0.798, 0.06)
@@ -78,6 +106,10 @@ def make_char(cid, solver):
         ch.ax0 = (16.0, 14.0)
     elif cid == "han_chaeryeon":
         ch.ax0 = (0.0, 10.0)
+    elif cid == "song_haeun":
+        ch.ax0 = (-4.0, 28.0)
+    elif cid == "kwon_yoojin":
+        ch.ax0 = (4.0, 14.0)
     else:
         ch.ax0 = (math.atan2(d[0], d[2]) * R2D, math.asin(np.clip(d[1] / ch.lg0, -0.99, 0.99)) * R2D)
     ch.B = dict(pel=ch.pel, pr=ch.pr, cr=ch.cr, hr=ch.hr, wh=ch.wh, hl=ch.hl, wa=(ch.ax0[0], ch.ax0[1], ch.roll),
@@ -1179,6 +1211,212 @@ def shin_super(ch):
     return han_super(ch)
 
 
+
+
+# =================================================================== ATTACKS: SEO JI-YEON (Crescent Moon Halberdier)
+def seo_light(ch):
+    """Crescent Sweep Jab: crisp horizontal polearm snap."""
+    return seol_light(ch)
+
+
+def seo_heavy(ch):
+    """Lunar Guillotine Cleave: towering overhead axe windup into armor-piercing vertical smash!"""
+    n = 20
+    a = Anim("attack_heavy", n, 30)
+    a.active = (8, 12)
+    feet0(a, ch, -2, 30)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        5: dict(pel=(P[0], 0.86, P[2] - 0.06), pr=(-34, -4, 0), cr=(-36, -12, 0), **two(ch, wh=(-28, 56, 0.42), hl=(-14, 48, 0.42))),
+        9: dict(pel=(P[0], 0.76, P[2] + 0.14), pr=(24, 14, -2), cr=(34, 18, -2), hr=(-10, 4, 0), **two(ch, wh=(14, -24, 0.49), hl=(-4, -42, 0.47))),
+        13: dict(pel=(P[0], 0.77, P[2] + 0.12), pr=(22, 12, -2), cr=(30, 14, -2), **two(ch, wh=(12, -32, 0.47), hl=(-6, -46, 0.45))),
+        19: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 6, "fierce"), (7, 14, "attack"), (15, 19, "fierce")]
+    return a
+
+
+def seo_launcher(ch):
+    """Moon-Arc Uppercut: sweeping rising crescent axe lift."""
+    return yeon_launcher(ch)
+
+
+def seo_air(ch):
+    """Falling Moon Cleave: descending midair halberd chop."""
+    return yeon_air(ch)
+
+
+def seo_special(ch):
+    """Lunar Halberd Tempest: advancing 360-deg full-body crescent halberd whirlwind!"""
+    return yeon_special(ch)
+
+
+def seo_super(ch):
+    """ECLIPSE GUILLOTINE EXECUTION: soaring crimson-silver crescent judgement smash!"""
+    return yeon_super(ch)
+
+
+# =================================================================== ATTACKS: SONG HA-EUN (Frost-Swan Fan & Jian Duelist)
+def song_light(ch):
+    """Frost Needle Thrust: rapid straight Jian sword flick with crane war-fan held high."""
+    n = 14
+    a = Anim("attack_light", n, 30)
+    a.active = (4, 6)
+    feet0(a, ch, -2, 24)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        3: dict(pel=(P[0], 0.83, P[2] - 0.04), pr=(-34, 3, 0), cr=(-30, 4, 0), wh=(-38, -6, 0.38), wa=(-14, 18, 0), hl=(34, 24, 0.36)),
+        5: dict(pel=(P[0], 0.82, P[2] + 0.12), pr=(14, 7, -1), cr=(22, 8, -1), hr=(-8, 2, 0), wh=(8, 6, 0.50), wa=(2, 8, 0), hl=(44, 30, 0.40)),
+        8: dict(pel=(P[0], 0.83, P[2] + 0.07), pr=(8, 5, 0), cr=(14, 6, 0), wh=(4, 2, 0.46), wa=(0, 12, 0), hl=(38, 24, 0.38)),
+        13: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 3, "smirk"), (4, 8, "fierce"), (9, 13, "smirk")]
+    return a
+
+
+def song_heavy(ch):
+    """Crane-Wing Cross-Slash: wide Jian arc counterbalanced by sweeping war-fan flare!"""
+    n = 20
+    a = Anim("attack_heavy", n, 30)
+    a.active = (7, 11)
+    feet0(a, ch, -2, 30)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        5: dict(pel=(P[0], 0.81, P[2] - 0.05), pr=(-42, 4, 2), cr=(-46, 5, 3), wh=(-56, 20, 0.42), wa=(-46, 40, -18), hl=(44, 28, 0.40)),
+        9: dict(pel=(P[0], 0.80, P[2] + 0.13), pr=(28, 8, -2), cr=(40, 10, -2), hr=(-12, 2, 0), wh=(34, -8, 0.49), wa=(38, 8, 22), hl=(-18, 22, 0.44)),
+        13: dict(pel=(P[0], 0.82, P[2] + 0.09), pr=(22, 6, -1), cr=(32, 8, -1), wh=(38, -16, 0.46), wa=(44, -4, 18), hl=(16, 20, 0.40)),
+        19: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 5, "smirk"), (6, 13, "attack"), (14, 19, "smirk")]
+    return a
+
+
+def song_launcher(ch):
+    """Rising Swan Arc: graceful ascending Jian uppercut lifting target skyward."""
+    return kang_launcher(ch)
+
+
+def song_air(ch):
+    """Falling Swan Slice: midair Jian slash with war-fan flared."""
+    return kang_air(ch)
+
+
+def song_special(ch):
+    """Frost-Fan Crescent Gale: sweeps open painted war-fan forward unleashing an icy wind-blade projectile!"""
+    n = 24
+    a = Anim("special_1", n, 30)
+    a.active = (8, 14)
+    feet0(a, ch, -2, 36)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        4: dict(pel=(P[0] - 0.02, 0.82, P[2] - 0.06), pr=(22, 4, -2), cr=(34, 4, -3), wh=(-44, -18, 0.40), wa=(-24, 34, 0), hl=(58, 34, 0.42)),
+        9: dict(pel=(P[0], 0.83, P[2] + 0.10), pr=(-24, 6, 2), cr=(-36, 8, 2), hr=(10, 2, 0), wh=(-42, -14, 0.38), wa=(-18, 42, 0), hl=(-12, 16, 0.50)),
+        13: dict(pel=(P[0], 0.84, P[2] + 0.11), pr=(-28, 6, 2), cr=(-40, 6, 2), hr=(12, 2, 0), wh=(-40, -10, 0.38), wa=(-16, 44, 0), hl=(-22, 8, 0.48)),
+        18: dict(pel=(P[0], 0.84, P[2] + 0.04), pr=(-10, 4, 0), cr=(-12, 4, 0), wh=(-30, -18, 0.40), wa=(-8, 32, 0), hl=(16, 16, 0.40)),
+        23: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 6, "smirk"), (7, 16, "fierce"), (17, 23, "smirk")]
+    return a
+
+
+def song_super(ch):
+    """SWAN-LOTUS TEMPEST DANCE: 30-frame wuxia 360-deg Jian & War-Fan whirlwind into lunging frost thrust!"""
+    a = shin_special(ch)
+    a.name = "super_art"
+    a.active = (8, 22)
+    return a
+
+
+# =================================================================== ATTACKS: KWON YOO-JIN (Venom Mantis Cyber-Assassin)
+def kwon_light(ch):
+    return han_light(ch)
+
+
+def kwon_heavy(ch):
+    return han_heavy(ch)
+
+
+def kwon_launcher(ch):
+    return han_launcher(ch)
+
+
+def kwon_air(ch):
+    return han_air(ch)
+
+
+def kwon_special(ch):
+    """Venom Blink Cross-Slash: low-profile explosive ninja dash scissor-slashing through foes!"""
+    return han_special(ch)
+
+
+def kwon_super(ch):
+    """EMERALD MANTIS GUILLOTINE: blistering 5-hit cyber-mantis twin-blade cyclone!"""
+    return han_super(ch)
+
+
+# =================================================================== ATTACKS: LIM DO-HEE (Crimson Lotus Spear Valkyrie)
+def lim_light(ch):
+    """Crimson Needle Thrust: blistering forward war-spear jab."""
+    return seol_light(ch)
+
+
+def lim_heavy(ch):
+    """Blood-Lotus Cleave: sweeping long-reach war-spear slash."""
+    return seol_heavy(ch)
+
+
+def lim_launcher(ch):
+    """Valkyrie Pole-Vault Lift: rising diagonal spear uppercut."""
+    return seol_launcher(ch)
+
+
+def lim_air(ch):
+    """Diving Spear Skewer: downward angled aerial war-spear strike."""
+    return seol_air(ch)
+
+
+def lim_special(ch):
+    """Crimson Javelin Throw: draws feathered iron javelin overhead & whips forward at blazing velocity!"""
+    n = 24
+    a = Anim("special_1", n, 30)
+    a.active = (8, 14)
+    feet0(a, ch, -2, 36)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        5: dict(pel=(P[0], 0.82, P[2] - 0.08), pr=(-46, -4, 3), cr=(-52, -8, 4), hr=(18, 2, 0),
+                wh=(-48, 44, 0.40), wa=(-18, 42, 0), hl=(16, 16, 0.44), lm=(0.0,), wx=(0.0,)),
+        9: dict(pel=(P[0], 0.80, P[2] + 0.14), pr=(28, 12, -2), cr=(38, 14, -2), hr=(-12, 2, 0),
+                wh=(16, 14, 0.51), wa=(8, 4, 0), hl=(-22, -16, 0.40), lm=(0.0,), wx=(0.0,)),
+        13: dict(pel=(P[0], 0.81, P[2] + 0.14), pr=(32, 12, -2), cr=(42, 12, -2), hr=(-14, 2, 0),
+                 wh=(22, 4, 0.49), wa=(10, -4, 0), hl=(-26, -20, 0.38), lm=(0.0,), wx=(0.0,)),
+        18: dict(pel=(P[0], 0.83, P[2] + 0.05), pr=(4, 5, 0), cr=(6, 5, 0),
+                 wh=(-16, -24, 0.40), wa=(ch.ax0[0], ch.ax0[1], 0), hl=(0, -10, 0.42), lm=(0.6,), wx=(0.6,)),
+        23: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 6, "fierce"), (7, 16, "attack"), (17, 23, "fierce")]
+    return a
+
+
+def lim_super(ch):
+    """VALKYRIE BLOOD-RAIN BARRAGE: surging imperial spear fury + javelin fan storm!"""
+    return seol_super(ch)
+
+
 BUILDERS = {
     "baek_yeonhwa": BUILDERS_COMMON + [yeon_light, yeon_heavy, yeon_launcher, yeon_air, yeon_special, yeon_super],
     "yoon_seolrin": BUILDERS_COMMON + [seol_light, seol_heavy, seol_launcher, seol_air, seol_special, seol_super],
@@ -1186,4 +1424,8 @@ BUILDERS = {
     "ryu_seolah": BUILDERS_COMMON + [ryu_light, ryu_heavy, ryu_launcher, ryu_air, ryu_special, ryu_super],
     "kang_yeseul": BUILDERS_COMMON + [kang_light, kang_heavy, kang_launcher, kang_air, kang_special, kang_super],
     "shin_ahrin": BUILDERS_COMMON + [shin_light, shin_heavy, shin_launcher, shin_air, shin_special, shin_super],
+    "seo_jiyeon": BUILDERS_COMMON + [seo_light, seo_heavy, seo_launcher, seo_air, seo_special, seo_super],
+    "song_haeun": BUILDERS_COMMON + [song_light, song_heavy, song_launcher, song_air, song_special, song_super],
+    "kwon_yoojin": BUILDERS_COMMON + [kwon_light, kwon_heavy, kwon_launcher, kwon_air, kwon_special, kwon_super],
+    "lim_dohee": BUILDERS_COMMON + [lim_light, lim_heavy, lim_launcher, lim_air, lim_special, lim_super],
 }
