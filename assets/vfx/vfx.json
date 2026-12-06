@@ -110,5 +110,54 @@
     "w": 256,
     "h": 256,
     "fps": 22
+  },
+  "slash_silver_moon": {
+    "file": "vfx_slash_silver_moon.png",
+    "frames": 8,
+    "w": 256,
+    "h": 256,
+    "fps": 28
+  },
+  "slash_azure_fan": {
+    "file": "vfx_slash_azure_fan.png",
+    "frames": 8,
+    "w": 256,
+    "h": 256,
+    "fps": 30
+  },
+  "slash_venom": {
+    "file": "vfx_slash_venom.png",
+    "frames": 8,
+    "w": 256,
+    "h": 256,
+    "fps": 32
+  },
+  "slash_valkyrie": {
+    "file": "vfx_slash_valkyrie.png",
+    "frames": 8,
+    "w": 256,
+    "h": 256,
+    "fps": 28
+  },
+  "proj_frost_gale": {
+    "file": "vfx_proj_frost_gale.png",
+    "frames": 8,
+    "w": 224,
+    "h": 224,
+    "fps": 24
+  },
+  "proj_javelin": {
+    "file": "vfx_proj_javelin.png",
+    "frames": 8,
+    "w": 256,
+    "h": 160,
+    "fps": 26
+  },
+  "blade_surge": {
+    "file": "vfx_blade_surge.png",
+    "frames": 10,
+    "w": 256,
+    "h": 256,
+    "fps": 26
   }
 }

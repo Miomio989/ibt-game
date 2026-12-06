@@ -322,6 +322,102 @@ def render_just_parry_sheet(out_path, n_frames=8, fw=224, fh=224):
     sheet.save(out_path, optimize=True)
     return sheet
 
+
+def render_frost_gale_sheet(out_path: str) -> Image.Image:
+    """Song Ha-eun's Frost-Fan Crescent Gale projectile: swirling icy-azure wind-blade wave (premultiplied)."""
+    n_frames, fw, fh = 8, 224, 224
+    sheet = Image.new("RGBA", (fw * n_frames, fh), (0, 0, 0, 0))
+    yy, xx = np.mgrid[0:fh, 0:fw].astype(np.float32)
+    dx = (xx - fw * 0.50) / (fw * 0.5)
+    dy = (yy - fh * 0.50) / (fh * 0.5)
+    rr = np.sqrt(dx * dx + dy * dy)
+    ang = np.arctan2(dy, dx)
+    for fi in range(n_frames):
+        u = fi / float(n_frames)
+        # Sweeping forward crescent wind-blade arc pointing +X with spiraling frost trails!
+        arc_r = 0.56 + 0.05 * math.sin(u * 2.0 * math.pi)
+        ang_w = np.exp(-((ang / 0.88) ** 2))
+        blade = np.exp(-(((rr - arc_r) / 0.13) ** 2)) * ang_w
+        inner = np.exp(-(((rr - (arc_r - 0.14)) / 0.10) ** 2)) * np.exp(-((ang / 0.72) ** 2)) * 0.65
+        swirl = np.exp(-(((rr - 0.34) / 0.20) ** 2)) * (0.5 + 0.5 * np.sin(ang * 5.0 - u * 12.566)) * 0.55 * (dx > -0.35)
+        core = np.exp(-(((rr - arc_r) / 0.05) ** 2)) * np.exp(-((ang / 0.65) ** 2))
+        inten = np.clip(blade * 1.15 + inner + swirl, 0.0, 1.0)
+        rgba = np.zeros((fh, fw, 4), dtype=np.uint8)
+        rgba[..., 0] = np.clip(110 + 145 * core, 0, 255).astype(np.uint8)
+        rgba[..., 1] = np.clip(195 + 60 * core, 0, 255).astype(np.uint8)
+        rgba[..., 2] = 255
+        rgba[..., 3] = np.clip(inten * 248.0, 0, 255).astype(np.uint8)
+        sheet.paste(Image.fromarray(rgba, "RGBA"), (fi * fw, 0))
+    _a = np.asarray(sheet, dtype=np.float32)
+    _a[..., :3] *= (_a[..., 3:4] / 255.0)
+    sheet = Image.fromarray(np.clip(_a, 0, 255).astype(np.uint8), "RGBA")
+    sheet.save(out_path, optimize=True)
+    return sheet
+
+
+def render_crimson_javelin_sheet(out_path: str) -> Image.Image:
+    """Lim Do-hee's Crimson Throwing Javelin projectile: razor steel spear bolt trailing blazing crimson ribbon & sparks."""
+    n_frames, fw, fh = 8, 256, 160
+    sheet = Image.new("RGBA", (fw * n_frames, fh), (0, 0, 0, 0))
+    yy, xx = np.mgrid[0:fh, 0:fw].astype(np.float32)
+    cy = fh * 0.50
+    for fi in range(n_frames):
+        u = fi / float(n_frames)
+        # Tapered spearhead pointing right (+X) + blazing plasma-crimson ribbon wake behind
+        wave = 10.0 * np.sin(xx * 0.065 - u * 12.566) * np.clip((fw * 0.72 - xx) / (fw * 0.72), 0.0, 1.0)
+        dy = yy - (cy + wave * 0.35)
+        dy_s = yy - cy
+        # Metallic lance core from x=40..238
+        shaft = np.exp(-((dy_s / 4.2) ** 2)) * np.clip((xx - 36.0) / 28.0, 0.0, 1.0) * np.clip((242.0 - xx) / 14.0, 0.0, 1.0)
+        head = np.exp(-((dy_s / np.maximum(2.0, (244.0 - xx) * 0.34)) ** 2)) * (xx >= 186.0) * (xx <= 244.0)
+        # Blazing crimson ribbon trail + speed cone
+        trail = np.exp(-((dy / 16.0) ** 2)) * np.clip(xx / 180.0, 0.0, 1.0) * np.clip((232.0 - xx) / 36.0, 0.0, 1.0)
+        cone = np.exp(-(((np.abs(dy_s) - np.maximum(0.0, (240.0 - xx) * 0.24)) / 8.5) ** 2)) * (xx > 120.0) * (xx < 238.0) * 0.72
+        core = np.clip(shaft * 1.2 + head * 1.3, 0.0, 1.0)
+        inten = np.clip(core + trail * 0.92 + cone, 0.0, 1.0)
+        rgba = np.zeros((fh, fw, 4), dtype=np.uint8)
+        rgba[..., 0] = 255
+        rgba[..., 1] = np.clip(48 + 204 * core + 72 * cone, 0, 255).astype(np.uint8)
+        rgba[..., 2] = np.clip(54 + 196 * core + 30 * cone, 0, 255).astype(np.uint8)
+        rgba[..., 3] = np.clip(inten * 252.0, 0, 255).astype(np.uint8)
+        sheet.paste(Image.fromarray(rgba, "RGBA"), (fi * fw, 0))
+    _a = np.asarray(sheet, dtype=np.float32)
+    _a[..., :3] *= (_a[..., 3:4] / 255.0)
+    sheet = Image.fromarray(np.clip(_a, 0, 255).astype(np.uint8), "RGBA")
+    sheet.save(out_path, optimize=True)
+    return sheet
+
+
+def render_blade_surge_sheet(out_path: str) -> Image.Image:
+    """Soul-Burst / Blade Surge shockwave: explosive golden-jade celestial mandala ring."""
+    n_frames, fw, fh = 10, 256, 256
+    sheet = Image.new("RGBA", (fw * n_frames, fh), (0, 0, 0, 0))
+    yy, xx = np.mgrid[0:fh, 0:fw].astype(np.float32)
+    dx, dy = xx - fw * 0.5, yy - fh * 0.5
+    rr = np.sqrt(dx * dx + dy * dy)
+    ang = np.arctan2(dy, dx)
+    for fi in range(n_frames):
+        u = fi / float(max(1, n_frames - 1))
+        fade = math.sin(min(1.0, u * 1.12) * math.pi) ** 0.52
+        r1 = 18.0 + 102.0 * (u ** 0.65)
+        r2 = 10.0 + 72.0 * (u ** 0.78)
+        ring1 = np.exp(-(((rr - r1) / (11.0 * (1.2 - 0.5 * u))) ** 2))
+        ring2 = np.exp(-(((rr - r2) / 8.0) ** 2)) * (0.55 + 0.45 * np.cos(ang * 12.0 - u * 4.0))
+        rays = (np.cos(ang * 8.0 + u * 2.0) * 0.5 + 0.5) ** 4 * np.exp(-((rr / (112.0 * (0.3 + 0.8 * u))) ** 2)) * 0.75
+        inten = np.clip((ring1 * 1.2 + ring2 * 0.85 + rays) * fade, 0.0, 1.0)
+        rgba = np.zeros((fh, fw, 4), dtype=np.uint8)
+        rgba[..., 0] = np.clip(240 + 15 * ring1, 0, 255).astype(np.uint8)
+        rgba[..., 1] = np.clip(218 + 37 * ring1, 0, 255).astype(np.uint8)
+        rgba[..., 2] = np.clip(112 + 128 * rays, 0, 255).astype(np.uint8)
+        rgba[..., 3] = np.clip(inten * 252.0, 0, 255).astype(np.uint8)
+        sheet.paste(Image.fromarray(rgba, "RGBA"), (fi * fw, 0))
+    _a = np.asarray(sheet, dtype=np.float32)
+    _a[..., :3] *= (_a[..., 3:4] / 255.0)
+    sheet = Image.fromarray(np.clip(_a, 0, 255).astype(np.uint8), "RGBA")
+    sheet.save(out_path, optimize=True)
+    return sheet
+
+
 def main():
     os.makedirs(VFX_DIR, exist_ok=True)
     os.makedirs(PREVIEW_DIR, exist_ok=True)
@@ -345,6 +441,15 @@ def main():
     render_talisman_projectile_sheet(os.path.join(VFX_DIR, "vfx_lunar_talisman.png"))
     render_just_parry_sheet(os.path.join(VFX_DIR, "vfx_just_parry.png"))
 
+    # v8 Roster + Blade Surge VFX Sheets (premultiplied alpha!)
+    render_calligraphic_slash_sheet(os.path.join(VFX_DIR, "vfx_slash_silver_moon.png"), (42, 72, 168), (156, 206, 255), (246, 252, 255))
+    render_calligraphic_slash_sheet(os.path.join(VFX_DIR, "vfx_slash_azure_fan.png"), (28, 92, 164), (118, 214, 255), (242, 252, 255))
+    render_calligraphic_slash_sheet(os.path.join(VFX_DIR, "vfx_slash_venom.png"), (38, 128, 22), (144, 250, 56), (236, 255, 198))
+    render_calligraphic_slash_sheet(os.path.join(VFX_DIR, "vfx_slash_valkyrie.png"), (146, 16, 24), (255, 68, 52), (255, 232, 186))
+    render_frost_gale_sheet(os.path.join(VFX_DIR, "vfx_proj_frost_gale.png"))
+    render_crimson_javelin_sheet(os.path.join(VFX_DIR, "vfx_proj_javelin.png"))
+    render_blade_surge_sheet(os.path.join(VFX_DIR, "vfx_blade_surge.png"))
+
     vfx_meta = {
         "slash_crimson": {"file": "vfx_slash_crimson.png", "frames": 8, "w": 256, "h": 256, "fps": 28},
         "slash_frost": {"file": "vfx_slash_frost.png", "frames": 8, "w": 256, "h": 256, "fps": 28},
@@ -362,6 +467,13 @@ def main():
         "moon_pierce": {"file": "vfx_moon_pierce.png", "frames": 10, "w": 256, "h": 256, "fps": 26},
         "lunar_talisman": {"file": "vfx_lunar_talisman.png", "frames": 8, "w": 192, "h": 192, "fps": 20},
         "super_aura": {"file": "vfx_super_aura.png", "frames": 10, "w": 256, "h": 256, "fps": 22},
+        "slash_silver_moon": {"file": "vfx_slash_silver_moon.png", "frames": 8, "w": 256, "h": 256, "fps": 28},
+        "slash_azure_fan": {"file": "vfx_slash_azure_fan.png", "frames": 8, "w": 256, "h": 256, "fps": 30},
+        "slash_venom": {"file": "vfx_slash_venom.png", "frames": 8, "w": 256, "h": 256, "fps": 32},
+        "slash_valkyrie": {"file": "vfx_slash_valkyrie.png", "frames": 8, "w": 256, "h": 256, "fps": 28},
+        "proj_frost_gale": {"file": "vfx_proj_frost_gale.png", "frames": 8, "w": 224, "h": 224, "fps": 24},
+        "proj_javelin": {"file": "vfx_proj_javelin.png", "frames": 8, "w": 256, "h": 160, "fps": 26},
+        "blade_surge": {"file": "vfx_blade_surge.png", "frames": 10, "w": 256, "h": 256, "fps": 26},
     }
     with open(os.path.join(VFX_DIR, "vfx.json"), "w") as f:
         json.dump(vfx_meta, f, indent=2)

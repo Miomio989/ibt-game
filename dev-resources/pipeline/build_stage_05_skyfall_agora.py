@@ -12,7 +12,7 @@ from stage_kit import *          # noqa: E402,F401
 from stage_props import *        # noqa: E402,F401
 
 st = Stage("skyfall_agora", "Skyfall Agora", 5)
-st.default_lights = lights((0.4, 0.7, 0.6), (1.05, 0.98, 0.88), (0.6, 0.3, -0.8), (1.0, 0.9, 0.7), (0.45, 0.55, 0.8), (0.55, 0.55, 0.6))
+st.default_lights = lights((0.4, 0.7, 0.6), (1.04, 0.86, 0.68), (0.6, 0.3, -0.8), (1.0, 0.72, 0.42), (0.28, 0.34, 0.62), (0.42, 0.36, 0.48))
 FZ = -34.0
 zf = floor_y_to_z(670)
 mats, emis = {}, {}
@@ -30,19 +30,20 @@ st.save_textures(mats)
 
 
 def sky_base(w):
-    # Pure Makoto Shinkai deep sapphire-cerulean sky + organic billowing cumulonimbus + golden solar eclipse
-    a = vgrad(w, 768, [(0.0, (18, 56, 152)), (0.28, (46, 116, 206)), (0.56, (116, 178, 234)),
-                       (0.78, (182, 214, 244)), (1.0, (216, 228, 246))])
+    # v8 Dramatic SMT / Heretic Eclipse-Twilight Sanctuary Sky: deep astral indigo zenith -> burnished amber-violet horizon!
+    a = vgrad(w, 768, [(0.0, (10, 18, 56)), (0.28, (24, 46, 114)), (0.56, (68, 86, 152)),
+                       (0.78, (156, 118, 146)), (1.0, (218, 158, 118))])
     sx, ex = w * 0.62, w * 0.84
-    a = add_glow(a, sx, 148, w * 0.30, 260, (255, 232, 172), 0.52, 1.6)
-    # Sculpted Makoto Shinkai cumulonimbus towers with deep periwinkle-indigo cloud shadows (never blown-out white!)
+    a = add_glow(a, sx, 148, w * 0.34, 280, (255, 196, 116), 0.58, 1.5)
+    a = add_glow(a, ex, 188, w * 0.28, 240, (255, 142, 72), 0.45, 1.6)
+    # Dramatic twilight cumulonimbus lit with warm gilded eclipse rims & deep violet-indigo shadows!
     c1_rgb, c1_a = shinkai_clouds(w, 768, 14, y_base=505, height=340, sun_x=sx,
-                                  lit=(252, 248, 240), mid=(186, 206, 236), shd=(92, 124, 182),
-                                  spread=1.05, rim_boost=0.52, thr=0.48)
+                                  lit=(252, 218, 174), mid=(146, 134, 176), shd=(42, 46, 86),
+                                  spread=1.05, rim_boost=0.64, thr=0.48)
     a = a * (1.0 - 0.88 * c1_a[..., None]) + c1_rgb * (0.88 * c1_a[..., None])
     c2_rgb, c2_a = shinkai_clouds(w, 768, 29, y_base=595, height=185, sun_x=sx,
-                                  lit=(248, 244, 238), mid=(196, 212, 238), shd=(112, 142, 194),
-                                  spread=1.2, rim_boost=0.42, thr=0.46)
+                                  lit=(248, 206, 162), mid=(132, 126, 168), shd=(52, 54, 96),
+                                  spread=1.2, rim_boost=0.52, thr=0.46)
     a = a * (1.0 - 0.82 * c2_a[..., None]) + c2_rgb * (0.82 * c2_a[..., None])
     # Radiant sun + dramatic velvety black solar eclipse orb with warm amber-gold corona
     yy, xx = np.mgrid[0:768, 0:w].astype(np.float32)
@@ -138,8 +139,8 @@ def floor_vec(V, c):
         V.line([(c["w"] / 2 + (x - c["w"] / 2) * 0.35, y0 + 6), (x, 764)], (230, 196, 112, 75), 1.6)
 
 
-floor_layer(st, fl, mats, FZ, (172, 182, 206), (216, 214, 212), vec=floor_vec, refl_meshes=row, refl_kw=dict(strength=(0.24, 0.08), ripple=1.2),
-            post=lambda im: tone(im, (0.92, 0.93, 0.98), 1.06, 1.06, 0.22, (28, 46, 94)))
+floor_layer(st, fl, mats, FZ, (108, 106, 138), (156, 144, 152), vec=floor_vec, refl_meshes=row, refl_kw=dict(strength=(0.24, 0.08), ripple=1.2),
+            post=lambda im: tone(im, (0.94, 0.88, 0.96), 1.12, 1.08, 0.26, (22, 24, 58)))
 st.layer("mid", 0.34, mid, mats, seed=5, post=lambda im: tone(ground_haze(im, (220, 232, 248), 0.22, 470, 560), (1, 1, 1), 1.05, 1.04, 0.1),
          accent=lambda im: rim_accent(im, (255, 238, 196), 190, 3, 16, 40, -30, 0.3, 11))
 st.layer("row", 0.68, row, mats, seed=6, post=lambda im: tone(im, (1, 1, 1), 1.06, 1.05, 0.08),

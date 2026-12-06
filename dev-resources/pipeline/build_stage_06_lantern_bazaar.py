@@ -31,7 +31,7 @@ FLAGS = [(190, 50, 50, 235), (230, 190, 70, 235), (60, 110, 170, 235), (230, 230
 
 def sky_base(w):
     # Makoto Shinkai crystal indigo night sky + misty chasm glow + luminous shattered moon
-    a = vgrad(w, 768, [(0.0, (9, 16, 32)), (0.36, (28, 48, 76)), (0.68, (76, 108, 130)), (1.0, (54, 78, 96))])
+    a = vgrad(w, 768, [(0.0, (6, 10, 26)), (0.34, (18, 30, 62)), (0.66, (44, 62, 92)), (1.0, (30, 38, 56))])
     mx, my, mr = w * 0.5, 172, 104
     # Crisp subtle night starfield in upper sky
     rng = np.random.default_rng(66)
@@ -41,7 +41,8 @@ def sky_base(w):
         br = rng.uniform(130, 235)
         a[max(0, sy - 1):sy + 2, max(0, sx - 1):sx + 2] += np.array((br * 0.85, br * 0.92, br), np.float32) * 0.35
         a[sy, sx] = np.clip(a[sy, sx] + np.array((br * 0.9, br * 0.95, br), np.float32), 0, 255)
-    a = add_glow(a, mx, my, 360, 340, (148, 198, 232), 0.65, 1.55)
+    a = add_glow(a, mx, my, 420, 380, (124, 194, 246), 0.78, 1.48)
+    a = add_glow(a, w * 0.5, 650, w * 0.55, 220, (255, 134, 48), 0.34, 1.8)
     # Sculpted moonlit night clouds framing the lower chasm smoothly
     crgb, ca = shinkai_clouds(w, 768, 18, y_base=465, height=235, sun_x=mx,
                               lit=(165, 198, 224), mid=(82, 112, 140), shd=(26, 40, 62),
@@ -148,7 +149,7 @@ def floor_vec(V, c):
 
 
 floor_layer(st, fl, mats, FZ, (70, 82, 94), (44, 36, 30), vec=floor_vec, refl_meshes=None, emissive=emis,
-            post=lambda im: tone(im, (1.0, 0.98, 0.98), 1.05, 1.06, 0.3, (6, 8, 14)),
+            post=lambda im: tone(im, (1.06, 0.96, 0.90), 1.12, 1.10, 0.34, (14, 10, 18)),
             lights_=lights((-0.3, 0.5, 0.8), (0.62, 0.62, 0.8), (0.3, 0.3, -0.9), (0.5, 0.65, 0.95), (0.16, 0.2, 0.3), (0.78, 0.42, 0.16)))
 st.layer("mid", 0.34, mid, mats, emissive=emis, seed=5, emi_gain=1.2,
          post=lambda im: tone(ground_haze(im, (100, 124, 140), 0.25, 470, 560), (0.98, 1.0, 1.03), 1.05, 1.05, 0.15),
