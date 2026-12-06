@@ -8,7 +8,7 @@ from typing import Dict, Optional, Tuple
 import pygame
 
 from .constants import (
-    GRAVITY, GROUND_Y, LEFT_BOUND, RIGHT_BOUND, MAX_TENSION, ROSTER, MoveData,
+    GRAVITY, GROUND_Y, LEFT_BOUND, RIGHT_BOUND, MAX_TENSION, ROSTER, MoveData, K,
 )
 
 
@@ -128,8 +128,8 @@ class Fighter:
         return int(self.anim_time * fps) >= len(frames)
 
     def get_hurtbox(self) -> pygame.Rect:
-        h = 148 if self.state == "crouch" else (70 if self.state == "knockdown" else 224)
-        w = 78
+        h = int((148 if self.state == "crouch" else (70 if self.state == "knockdown" else 224)) * K)
+        w = int(78 * K)
         return pygame.Rect(int(self.x - w * 0.5), int(self.y - h), w, h)
 
     def get_active_hitbox(self) -> Optional[pygame.Rect]:
@@ -173,7 +173,7 @@ class Fighter:
             self.super_freeze_triggered = True
             self.assets.audio.play_sfx("super_flash")
             stage_vfx.super_dim = 1.15
-            stage_vfx.spawn_vfx("super_aura", self.x, self.y - 130, self.facing, scale=1.35)
+            stage_vfx.spawn_vfx("super_aura", self.x, self.y - 130 * K, self.facing, scale=1.35)
         return True
 
     def compute_ai_inputs(self, opponent: "Fighter", dt: float) -> Dict[str, bool]:
@@ -190,11 +190,11 @@ class Fighter:
         if self.ai_timer <= 0.0:
             self.ai_timer = self.ai_rng.uniform(0.14, 0.34)
             roll = self.ai_rng.random()
-            if opponent.is_attacking and dist < 240:
+            if opponent.is_attacking and dist < 240*K:
                 self.ai_plan = "block" if roll < 0.56 else ("backstep" if roll < 0.78 else "counter")
-            elif dist > 290:
+            elif dist > 290*K:
                 self.ai_plan = "dash_in" if roll < 0.45 else ("approach" if roll < 0.85 else "jump_in")
-            elif dist > 160:
+            elif dist > 160*K:
                 self.ai_plan = "poke" if roll < 0.55 else ("approach" if roll < 0.80 else "special")
             else:
                 self.ai_plan = "pressure" if roll < 0.60 else ("launcher" if roll < 0.80 else "block")
@@ -214,7 +214,7 @@ class Fighter:
                 inp["launcher"] = True
                 return inp
 
-        if not self.is_grounded and dist < 190 and self.vy > -180 and self.ai_rng.random() < 0.14:
+        if not self.is_grounded and dist < 190*K and self.vy > -180 and self.ai_rng.random() < 0.14:
             inp["light"] = True
             return inp
 
@@ -237,7 +237,7 @@ class Fighter:
         elif self.ai_plan == "approach":
             inp[to_opp] = True
         elif self.ai_plan == "poke":
-            if dist < 225:
+            if dist < 225*K:
                 if self.tension >= 50.0 and opponent.hp < 420 and self.ai_rng.random() < 0.25:
                     inp["super"] = True
                 elif self.ai_rng.random() < 0.55:
@@ -247,13 +247,13 @@ class Fighter:
             else:
                 inp[to_opp] = True
         elif self.ai_plan == "special":
-            if dist < 245:
+            if dist < 245*K:
                 inp["special"] = True
                 self.ai_plan = "block"
             else:
                 inp[to_opp] = True
         elif self.ai_plan == "launcher":
-            if dist < 185:
+            if dist < 185*K:
                 inp["launcher"] = True
                 self.ai_plan = "jump_in"
             else:
@@ -261,12 +261,12 @@ class Fighter:
         elif self.ai_plan == "counter":
             if self.tension >= 50.0 and self.ai_rng.random() < 0.40:
                 inp["super"] = True
-            elif dist < 190:
+            elif dist < 190*K:
                 inp["light"] = True
             else:
                 inp[away_opp] = True
         elif self.ai_plan == "pressure":
-            if dist < 175:
+            if dist < 175*K:
                 r = self.ai_rng.random()
                 if r < 0.45:
                     inp["light"] = True
@@ -351,7 +351,7 @@ class Fighter:
         if self.state in ("walk_fwd", "walk_back") and self.is_grounded:
             rdx_list = self.char_assets.root_dx_map.get(self.dir_key(), {}).get(self.state)
             if rdx_list and cur_frame != self.prev_frame_idx:
-                self.x += rdx_list[cur_frame] * 1.45
+                self.x += rdx_list[cur_frame]
             else:
                 # Smooth micro-step matching baked velocity
                 step_sign = self.facing if self.state == "walk_fwd" else -self.facing
@@ -401,7 +401,7 @@ class Fighter:
                 if self.pressed("up") and "jump" in self.active_move.cancel_into and self.is_grounded:
                     # Jump-cancel out of launcher for DMC3 air rave!!
                     self.vy = self.cfg["jump_vy"]
-                    self.vx = self.facing * 220.0
+                    self.vx = self.facing * 220.0 * K
                     self.set_state("jump")
                     return
             if self.is_anim_finished():
@@ -442,8 +442,8 @@ class Fighter:
         if self.pressed("dash"):
             if back_held:
                 self.set_state("backstep", force=True)
-                self.vx = -self.facing * 540.0
-                self.vy = -300.0
+                self.vx = -self.facing * 540.0 * K
+                self.vy = -300.0 * K
                 self.invuln_timer = 0.16
                 self.assets.audio.play_sfx("dash_whoosh")
                 return
@@ -456,7 +456,7 @@ class Fighter:
         # 6. Jump
         if self.pressed("up"):
             self.vy = self.cfg["jump_vy"]
-            self.vx = (self.facing * 265.0) if fwd_held else ((-self.facing * 225.0) if back_held else 0.0)
+            self.vx = (self.facing * 265.0 * K) if fwd_held else ((-self.facing * 225.0 * K) if back_held else 0.0)
             self.set_state("jump", force=True)
             return
 
@@ -482,7 +482,7 @@ class Fighter:
         can_guard = self.is_grounded and not self.is_attacking and self.state not in ("hitstun", "knockdown", "dash_fwd")
 
         hx = 0.5 * (self.x + attacker.x) + (self.x - attacker.x) * 0.25
-        hy = self.y - 135
+        hy = self.y - 135 * K
 
         if holding_back and can_guard:
             # GUARDED! Spawn golden-indigo Taoist/Buddhist Mandala Shield!
@@ -520,8 +520,8 @@ class Fighter:
         if self.hp <= 0 or move.knockdown:
             self.set_state("knockdown", force=True)
             if self.hp <= 0:
-                self.vy = min(self.vy, -420.0)
-                self.vx = attacker.facing * 390.0
+                self.vy = min(self.vy, -420.0 * K)
+                self.vx = attacker.facing * 390.0 * K
                 self.assets.audio.play_sfx("ko_gong")
                 stage_vfx.trigger_shake(14.0, 0.35)
         else:
@@ -536,16 +536,13 @@ class Fighter:
 
     def draw(self, screen: pygame.Surface, cam_x: int, cam_y: int):
         frames = self.char_assets.frames[self.dir_key()][self.state]
-        idx = self.get_current_frame_index()
-        surf = frames[idx]
-        # True 3D asymmetric sprite blitted directly (NEVER horizontally flipped!)
-        dx = int(self.x - self.char_assets.anchor_x) - cam_x
-        dy = int(self.y - self.char_assets.anchor_y) + cam_y
-        screen.blit(surf, (dx, dy))
-
-        # Clean alpha-masked impact tint (preserves transparency, zero bounding-box square!)
+        fr = frames[self.get_current_frame_index()]
+        # True 3D asymmetric sprite (NEVER flipped); tight-cropped frame placed by its feet-anchor offsets
+        dx = int(self.x) - cam_x + fr.ox
+        dy = int(self.y) + cam_y + fr.oy
+        screen.blit(fr.surf, (dx, dy))
         if self.hit_flash_timer > 0.0:
-            flash = surf.copy()
+            flash = fr.surf.copy()
             flash.fill((255, 120, 120, 255), special_flags=pygame.BLEND_RGBA_MULT)
             flash.set_alpha(150)
             screen.blit(flash, (dx, dy))

@@ -9,7 +9,7 @@ from typing import Dict, Optional
 import pygame
 
 from .constants import (
-    SCREEN_W, SCREEN_H, FPS, TITLE, ROSTER_ORDER, ROUND_TIME_SEC, ROUNDS_TO_WIN,
+    SCREEN_W, SCREEN_H, FPS, TITLE, ROSTER_ORDER, ROUND_TIME_SEC, ROUNDS_TO_WIN, K, STAGE_W,
 )
 from .assets_loader import AssetBundle
 from .stage_vfx import StageAndVFX
@@ -77,8 +77,8 @@ class ImmortalBladesEngine:
         c1 = ROSTER_ORDER[self.p1_select_idx]
         c2 = ROSTER_ORDER[self.p2_select_idx]
         p1_cpu = (self.mode == "cvc")
-        self.p1 = Fighter(0, c1, self.assets, start_x=560.0, facing=1, is_cpu=p1_cpu)
-        self.p2 = Fighter(1, c2, self.assets, start_x=1040.0, facing=-1, is_cpu=True)
+        self.p1 = Fighter(0, c1, self.assets, start_x=STAGE_W * 0.5 - 330.0, facing=1, is_cpu=p1_cpu)
+        self.p2 = Fighter(1, c2, self.assets, start_x=STAGE_W * 0.5 + 330.0, facing=-1, is_cpu=True)
         self.round_num = 1
         self.match_winner = None
         self.match_menu_idx = 0
@@ -87,8 +87,8 @@ class ImmortalBladesEngine:
         self.versus_timer = 0.0
 
     def _start_round(self):
-        self.p1.reset_for_round(start_x=560.0, facing=1)
-        self.p2.reset_for_round(start_x=1040.0, facing=-1)
+        self.p1.reset_for_round(start_x=STAGE_W * 0.5 - 330.0, facing=1)
+        self.p2.reset_for_round(start_x=STAGE_W * 0.5 + 330.0, facing=-1)
         self.stage_vfx.reset_vfx()
         self.round_timer = float(ROUND_TIME_SEC)
         self.phase = "intro"
@@ -176,9 +176,9 @@ class ImmortalBladesEngine:
 
     def _resolve_pushbox_and_combat(self):
         # 1. Body pushbox separation so fighters never overlap awkwardly
-        min_sep = 86.0
+        min_sep = 86.0 * K
         dx = self.p2.x - self.p1.x
-        if abs(dx) < min_sep and abs(self.p1.y - self.p2.y) < 130.0:
+        if abs(dx) < min_sep and abs(self.p1.y - self.p2.y) < 130.0 * K:
             push = (min_sep - abs(dx)) * 0.5
             if dx >= 0:
                 self.p1.x -= push
@@ -207,7 +207,7 @@ class ImmortalBladesEngine:
         self.elapsed += dt
 
         if self.app_state in ("title", "select"):
-            self.stage_vfx.update(dt, 620.0, 980.0)
+            self.stage_vfx.update(dt, STAGE_W * 0.5 - 180.0, STAGE_W * 0.5 + 180.0)
             return
 
         if self.app_state == "versus":
@@ -278,6 +278,7 @@ class ImmortalBladesEngine:
         self.stage_vfx.update(sim_dt, self.p1.x, self.p2.x)
 
     def render(self):
+        self.assets.audio.ensure_track("fight" if self.app_state in ("fight",) else "menu")
         if self.app_state == "title":
             self.ui.draw_title_screen(self.screen, self.stage_vfx, self.menu_idx, self.show_controls, self.elapsed)
         elif self.app_state == "select":
@@ -365,13 +366,13 @@ class ImmortalBladesEngine:
             self.step_simulation(1.0 / 60.0)
             # Capture a clean dramatic mid-distance clash where BOTH fighters and combat VFX read clearly!
             sep = abs(self.p1.x - self.p2.x)
-            if best_frame is None and tick > 55 and 155 <= sep <= 270 and len(self.stage_vfx.vfx_list) >= 1 and (self.p1.is_attacking or self.p2.is_attacking):
+            if best_frame is None and tick > 55 and 155 * K <= sep <= 270 * K and len(self.stage_vfx.vfx_list) >= 1 and (self.p1.is_attacking or self.p2.is_attacking):
                 self.render()
                 best_frame = self.screen.copy()
                 break
         if best_frame is None:
             # Force a signature clash showcase pose if AI played overly defensive
-            self.p1.x, self.p2.x = 690.0, 895.0
+            self.p1.x, self.p2.x = STAGE_W * 0.5 - 150.0, STAGE_W * 0.5 + 150.0
             self.p1.facing, self.p2.facing = 1, -1
             self.p1._start_attack("special_1", self.stage_vfx)
             self.p2._start_attack("attack_heavy", self.stage_vfx)

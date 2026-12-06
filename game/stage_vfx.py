@@ -3,9 +3,10 @@ Immortal Blades Tournament — Animated Stage Renderer & Oriental-Gothic MMO VFX
 """
 from dataclasses import dataclass
 from typing import List, Tuple
+import math
 import pygame
 
-from .constants import SCREEN_W, SCREEN_H, STAGE_W, GROUND_Y
+from .constants import SCREEN_W, SCREEN_H, STAGE_W, GROUND_Y, K
 
 
 @dataclass
@@ -30,27 +31,26 @@ class StageAndVFX:
         self.shake_mag = 0.0
         self.super_dim = 0.0  # Darkens stage dramatically during Overdrive Super flash!
         self.vfx_list: List[ActiveVFX] = []
-
-        # Pre-scale godrays & brazier surfaces for low-end GPU efficiency
-        self._godray_scaled = []
-        g_info = self.assets.stage_meta["animated_layers"]["godrays"]
-        g_sc = float(g_info.get("scale", 2.3))
-        for fr in self.assets.stage_anims["godrays"]:
-            self._godray_scaled.append(
-                pygame.transform.smoothscale(fr, (int(fr.get_width() * g_sc), int(fr.get_height() * g_sc)))
-            )
-
-        self._brazier_cache = {}
-        for bz in self.assets.stage_meta["braziers"]:
+        meta = assets.stage_meta
+        self._rng_range = STAGE_W - SCREEN_W
+        # Pre-scale animated sheets once (god-rays are stored half-res)
+        self._godrays = []
+        gl = [L for L in assets.stage_layers if L.get("id") == "godrays"][0]
+        self._godray_cfg = gl
+        for fr in assets.stage_anims["godrays"]:
+            sc = gl.get("scale", 2.4)
+            self._godrays.append(pygame.transform.smoothscale(fr, (int(fr.get_width() * sc), int(fr.get_height() * sc))))
+        self._flame_cache = {}
+        for bz in meta["braziers"]:
             sc = round(float(bz["scale"]), 2)
-            if sc not in self._brazier_cache:
-                self._brazier_cache[sc] = [
-                    pygame.transform.smoothscale(fr, (int(fr.get_width() * sc), int(fr.get_height() * sc)))
-                    for fr in self.assets.stage_anims["braziers"]
-                ]
-
-        # Keep embers at native crisp resolution (tiled cleanly) so petals & sparks stay razor-sharp!
-        self._embers_tiles = self.assets.stage_anims["embers"]
+            if sc not in self._flame_cache:
+                self._flame_cache[sc] = [pygame.transform.smoothscale(fr, (int(fr.get_width() * sc), int(fr.get_height() * sc)))
+                                         for fr in assets.stage_anims["flames"]]
+        # drifting embers / lotus petals: simple deterministic particle field (cheap on low-end GPUs)
+        import random
+        r = random.Random(7)
+        self._embers = [(r.uniform(0, SCREEN_W), r.uniform(0, SCREEN_H), r.uniform(8, 26), r.uniform(0, 6.28), r.uniform(1.2, 3.2),
+                         r.choice(((255, 168, 70), (255, 110, 70), (230, 60, 80)))) for _ in range(46)]
 
     def reset_vfx(self):
         self.vfx_list.clear()
@@ -65,7 +65,7 @@ class StageAndVFX:
         if kind not in self.assets.vfx_frames:
             return
         self.vfx_list.append(ActiveVFX(
-            kind=kind, x=x, y=y, facing=facing, scale=scale,
+            kind=kind, x=x, y=y, facing=facing, scale=scale * K,
             fps=self.assets.vfx_fps[kind], additive=additive,
         ))
 
@@ -97,42 +97,45 @@ class StageAndVFX:
         return int(self.cam_x) + sx, sy
 
     def draw_background(self, screen: pygame.Surface):
+        """Layered parallax: every layer scrolls at its own speed (sky slowest -> floor 1:1 with fighters)."""
         cx, cy = self.get_camera_offset()
-        screen.blit(self.assets.stage_bg, (-cx, cy))
-
-        # 1. Animated Rose-Window Volumetric God-Rays (clean soft alpha blend!)
-        g_info = self.assets.stage_meta["animated_layers"]["godrays"]
-        g_idx = int(self.time * g_info["fps"]) % len(self._godray_scaled)
-        g_surf = self._godray_scaled[g_idx]
-        g_surf.set_alpha(115)
-        gx = int(g_info["x"] - g_surf.get_width() * 0.5) - cx
-        gy = int(g_info["y"] - 48) + cy
-        screen.blit(g_surf, (gx, gy))
-
-        # 2. Animated Sacred Temple Brazier Flames (clean alpha blend over cathedral braziers!)
-        b_fps = self.assets.stage_meta["animated_layers"]["braziers"]["fps"]
-        for bi, bz in enumerate(self.assets.stage_meta["braziers"]):
-            sc = round(float(bz["scale"]), 2)
-            flist = self._brazier_cache[sc]
-            f_idx = (int(self.time * b_fps) + bi * 2) % len(flist)
-            fs = flist[f_idx]
-            bx = int(bz["x"] - fs.get_width() * 0.5) - cx
-            by = int(bz["y"] - fs.get_height() * 0.85) + cy
-            screen.blit(fs, (bx, by))
-
-        # 3. Overdrive Super Darkened Dramatic Cathedral Veil
+        raw_cam = self.cam_x
+        for L in self.assets.stage_layers:
+            par = L["parallax"]
+            if L.get("surf") is not None:
+                screen.blit(L["surf"], (int(-raw_cam * par) - (cx - int(raw_cam)) * 0, int(L.get("y", 0)) + cy))
+            elif L.get("id") == "godrays":
+                g = self._godrays[int(self.time * self.assets.stage_meta["animated"]["godrays"]["fps"]) % len(self._godrays)]
+                g.set_alpha(int(255 * L.get("alpha", 0.55)))
+                x0 = int((self._rng_range / 2 - raw_cam) * par + (SCREEN_W - g.get_width()) / 2)
+                screen.blit(g, (x0, int(L.get("y", 0)) + cy), special_flags=pygame.BLEND_RGB_ADD if False else 0)
+            if L.get("id") == "row":
+                self._draw_flames(screen, raw_cam, cy)
+            if L.get("id") == "mid":
+                pass
         if self.super_dim > 0.01:
             veil = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
             veil.fill((8, 4, 14, int(175 * min(1.0, self.super_dim))))
             screen.blit(veil, (0, 0))
 
+    def _draw_flames(self, screen, raw_cam, cy):
+        fps = self.assets.stage_meta["animated"]["flames"]["fps"]
+        for bi, bz in enumerate(self.assets.stage_meta["braziers"]):
+            sc = round(float(bz["scale"]), 2)
+            fl = self._flame_cache[sc]
+            fs = fl[(int(self.time * fps) + bi * 3) % len(fl)]
+            w_layer = SCREEN_W + self._rng_range * bz["layer_parallax"] + 2
+            x = int(bz["x"] * w_layer - raw_cam * bz["layer_parallax"]) - fs.get_width() // 2
+            if -fs.get_width() < x < SCREEN_W:
+                screen.blit(fs, (x, int(bz["y"]) - fs.get_height() + 6 + cy))
+
     def draw_fighter_shadows(self, screen: pygame.Surface, fighters):
         cx, cy = self.get_camera_offset()
         for f in fighters:
             height_above = max(0.0, GROUND_Y - f.y)
-            sc = max(0.35, 1.0 - height_above / 420.0)
-            rw = int(126 * sc)
-            rh = int(24 * sc)
+            sc = max(0.35, 1.0 - height_above / (420.0 * K))
+            rw = int(126 * K * sc)
+            rh = int(24 * K * sc)
             sh = pygame.Surface((rw, rh), pygame.SRCALPHA)
             pygame.draw.ellipse(sh, (8, 5, 12, int(145 * sc)), (0, 0, rw, rh))
             screen.blit(sh, (int(f.x - rw * 0.5) - cx, int(GROUND_Y - rh * 0.45) + cy))
@@ -156,14 +159,14 @@ class StageAndVFX:
             # Standard RGBA alpha composite preserves true calligraphic silhouette with zero bounding-box artifacts!
             screen.blit(surf, (dx, dy))
 
-        # Subtle drifting incense embers & crimson lotus petals (sparse atmospheric pass)
-        e_fps = self.assets.stage_meta["animated_layers"]["embers"]["fps"]
-        e_idx = int(self.time * e_fps) % len(self._embers_tiles)
-        tile = self._embers_tiles[e_idx]
-        tile.set_alpha(135)
-        for tx, ty in ((90, 220), (640, 170), (1180, 250)):
-            screen.blit(tile, (tx - cx, ty + cy))
+        # drifting incense embers & crimson lotus petals
+        t = self.time
+        for (ex, ey, spd, ph, sz, col) in self._embers:
+            x = (ex + math.sin(t * 0.7 + ph) * 28 - self.cam_x * 0.9) % (SCREEN_W + 40) - 20
+            y = (ey - t * spd) % SCREEN_H
+            a = int(90 + 80 * math.sin(t * 2.4 + ph))
+            pygame.draw.circle(screen, col, (int(x), int(y) + cy), max(1, int(sz * 0.7)))
 
-        # Subtle foreground Gothic parallax frame pillars
-        fg_cx = int(cx * 1.12)
-        screen.blit(self.assets.stage_fg, (-fg_cx, cy))
+        # Foreground parallax frame: moves FASTER than the fighters, passing in front of them
+        fgm = self.assets.stage_meta["foreground"]
+        screen.blit(self.assets.stage_fg, (int(-self.cam_x * fgm["parallax"]), cy))

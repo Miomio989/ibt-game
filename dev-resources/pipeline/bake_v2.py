@@ -248,7 +248,7 @@ def tpose(char):
     pose["forearm_l"] = (0.0, 0.0, -16.0)
     pose["hand_r"] = (0.0, 0.0, 8.0)
     pose["hand_l"] = (0.0, 0.0, -8.0)
-    pose["weapon_root"] = (0.0, 0.0, -62.0)
+    pose["weapon_root"] = (0.0, 0.0, -104.0)
     return pose
 
 

@@ -21,13 +21,13 @@ def main():
     parser.add_argument(
         "--capture-preview",
         action="store_true",
-        help="Run headless CPU vs CPU combat verification and save 1366x768 screenshots into ./visual-preview/",
+        help="Run headless CPU vs CPU combat verification and save 1366x768 screenshots into the OS temp folder (ibt_captures)",
     )
     args = parser.parse_args()
 
     if args.capture_preview:
         eng = ImmortalBladesEngine(headless=True)
-        eng.capture_headless_previews(os.path.join(ROOT_DIR, "visual-preview"))
+        eng.capture_headless_previews(os.path.join(__import__("tempfile").gettempdir(), "ibt_captures"))
     else:
         eng = ImmortalBladesEngine(headless=False)
         eng.run()

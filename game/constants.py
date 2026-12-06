@@ -10,13 +10,14 @@ SCREEN_H = 768
 FPS = 60
 TITLE = "IMMORTAL BLADES TOURNAMENT — v0.00.0.1"
 
-STAGE_W = 1600
+K = 1.42            # world scale: SSF4-size sprites (standing height ~400 px at 1366x768)
+STAGE_W = 2300
 STAGE_H = 768
 GROUND_Y = 670
-LEFT_BOUND = 135
-RIGHT_BOUND = STAGE_W - 135
+LEFT_BOUND = 190
+RIGHT_BOUND = STAGE_W - 190
 
-GRAVITY = 2150.0
+GRAVITY = 2150.0 * K
 MAX_HP = 1000
 MAX_TENSION = 100.0
 ROUND_TIME_SEC = 99
@@ -172,5 +173,16 @@ ROSTER: Dict[str, dict] = {
         },
     },
 }
+
+import dataclasses as _dc
+
+for _c in ROSTER.values():  # scale all tuned pixel values to the SSF4-size sprite world
+    for _k in ("walk_speed", "dash_speed", "jump_vy"):
+        _c[_k] = _c[_k] * K
+    for _st, _m in list(_c["moves"].items()):
+        _ox, _oy, _w, _h = _m.hitbox
+        _c["moves"][_st] = _dc.replace(
+            _m, pushback=_m.pushback * K, launch_vy=_m.launch_vy * K, lunge_vx=_m.lunge_vx * K,
+            hitbox=(int(_ox * K), int(_oy * K), int(_w * K), int(_h * K)))
 
 ROSTER_ORDER = ["baek_yeonhwa", "yoon_seolrin"]

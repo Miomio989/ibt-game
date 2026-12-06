@@ -44,6 +44,13 @@ def save_wav_16bit_stereo(path: str, stereo: np.ndarray, sr: int = SR):
         wf.writeframes(pcm.tobytes())
 
 
+def save_flac_16bit_stereo(path: str, stereo: np.ndarray, sr: int = SR):
+    """Lossless 16-bit FLAC (keeps the 300 MB repo budget); pygame.mixer streams it natively."""
+    import soundfile as sf
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    sf.write(path, np.clip(stereo, -0.999, 0.999).astype(np.float32), sr, subtype="PCM_16", format="FLAC")
+
+
 def butter_filter(sig: np.ndarray, cutoff_hz: float, btype: str = "low", order: int = 2) -> np.ndarray:
     nyq = SR * 0.5
     wc = np.clip(cutoff_hz / nyq, 0.0005, 0.985)
@@ -398,6 +405,60 @@ def build_sidechain_envelope(kick_steps: list) -> np.ndarray:
     return env
 
 
+
+def master_chain(master: np.ndarray, target_rms_db: float = -13.5) -> np.ndarray:
+    """Mastering v2: DC-block, mud cut, mid/side widening above 200 Hz, air shelf, glue compression,
+    look-ahead peak limiter (no tanh-flattening), loudness target, click-free loop seam."""
+    from scipy.ndimage import maximum_filter1d
+    master = butter_filter(master, 28.0, "high", 2)
+    # gentle low-mid mud cut (~250-420 Hz, -1.8 dB) and air lift (>7 kHz, +1.2 dB)
+    mud = np.stack([butter_filter(master[:, c], 250.0, "high", 2) for c in range(2)], axis=1)
+    mud = np.stack([butter_filter(mud[:, c], 420.0, "low", 2) for c in range(2)], axis=1)
+    master = master - 0.19 * mud
+    air = np.stack([butter_filter(master[:, c], 7000.0, "high", 2) for c in range(2)], axis=1)
+    master = master + 0.15 * air
+    # mid/side: widen sides above 200 Hz, keep sub/kick mono
+    m = 0.5 * (master[:, 0] + master[:, 1])
+    sd = 0.5 * (master[:, 0] - master[:, 1])
+    sd_hp = butter_filter(sd, 200.0, "high", 2)
+    sd = sd_hp * 1.22 + (sd - sd_hp) * 0.25
+    master = np.stack([m + sd, m - sd], axis=1)
+    # glue compression
+    win = int(0.035 * SR)
+    rms = np.sqrt(np.convolve(np.mean(master ** 2, axis=1), np.ones(win) / win, mode="same") + 1e-10)
+    thresh, ratio = 0.24, 2.4
+    master *= np.where(rms > thresh, (thresh + (rms - thresh) / ratio) / (rms + 1e-10), 1.0)[:, None]
+    # loudness target then look-ahead limiter (ceiling -0.8 dBFS)
+    cur = float(np.sqrt(np.mean(master ** 2)))
+    master *= (10 ** (target_rms_db / 20.0)) / (cur + 1e-9)
+    ceil = 0.912
+    for _ in range(2):
+        pk = maximum_filter1d(np.max(np.abs(master), axis=1), size=int(0.004 * SR))
+        g = np.minimum(1.0, ceil / (pk + 1e-9))
+        k = int(0.003 * SR) | 1
+        g = np.convolve(np.pad(g, (k // 2, k // 2), mode="wrap"), np.hanning(k) / np.hanning(k).sum(), mode="valid")
+        master = master * np.minimum(1.0, g)[:, None]
+    master = np.clip(master, -ceil, ceil)
+    xf = 256
+    fade = np.linspace(0.0, 1.0, xf)[:, None]
+    master[:xf] = master[-xf:] * (1.0 - fade) + master[:xf] * fade
+    return master
+
+
+def add_transition_fx(fx_bus: np.ndarray, bars, bar_sec: float, crash: np.ndarray):
+    """Reverse-crash swells + pitch-dropping sub impacts landing on the downbeat of structural bars."""
+    for bar in bars:
+        pos = int(round(bar * bar_sec * SR))
+        rev = crash[::-1] * np.linspace(0.0, 1.0, len(crash))[:, None] ** 1.6
+        mix_add(fx_bus, pos - len(rev), rev * 0.55)
+        n = int(0.95 * SR)
+        t = np.arange(n) / SR
+        f = 38.0 + 52.0 * np.exp(-t * 7.0)
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        imp = np.sin(ph) * np.exp(-t * 3.2) * np.clip(t * 400, 0, 1) * 0.55
+        mix_add(fx_bus, pos, np.stack([imp, imp], axis=1))
+
+
 def compose_main_soundtrack():
     print("[OST] Composing 'Sanctum of Immortal Blades (Crimson Pulse)' — 138 BPM, 80 bars, 44.1kHz Stereo...")
     rng = np.random.default_rng(138)
@@ -692,6 +753,8 @@ def compose_main_soundtrack():
         start_pos = int(round((target_bar - 2) * BAR_SEC * SR))
         mix_add(fx_bus, start_pos, np.stack([rl * env_r, rr * env_r], axis=1) * 0.16)
 
+    add_transition_fx(fx_bus, (8, 24, 40, 56, 72), BAR_SEC, crash_hit)
+
     # 5. STUDIO MIXING: SIDECHAIN, STEREO SENDS (DELAY + CATHEDRAL REVERB), EQ & BUS COMPRESSION!
     print("[OST] Applying tempo-synced stereo ping-pong delay, circular cathedral reverb, sidechain & mastering...")
     sc_env = build_sidechain_envelope(kick_steps_all)[:, None]
@@ -717,32 +780,10 @@ def compose_main_soundtrack():
         + reverb_ret * 0.58
     )
 
-    # Sub-sonic rumble clean-up (< 28 Hz DC block)
-    master = butter_filter(master, 28.0, "high", 2)
+    master = master_chain(master)
 
-    # Gentle Master Bus Glue Compression (RMS-follower)
-    win = int(0.035 * SR)
-    mono_sq = np.mean(master ** 2, axis=1)
-    kernel = np.ones(win) / win
-    rms = np.sqrt(np.convolve(mono_sq, kernel, mode="same") + 1e-10)
-    thresh = 0.26
-    ratio = 2.6
-    gain_red = np.where(rms > thresh, (thresh + (rms - thresh) / ratio) / (rms + 1e-10), 1.0)
-    master *= gain_red[:, None]
-
-    # Warm analog console tape soft saturation + true peak normalization to -0.8 dBFS (0.912)
-    master = np.tanh(master * 1.18) / math.tanh(1.18)
-    peak = float(np.max(np.abs(master))) + 1e-9
-    master = master * (0.912 / peak)
-
-    # Tiny 128-sample equal-power seamless crossfade at loop seam so wrap is 100% click-free!
-    xf = 128
-    fade = np.linspace(0.0, 1.0, xf)[:, None]
-    seam = master[-xf:] * (1.0 - fade) + master[:xf] * fade
-    master[:xf] = seam
-
-    out_wav = os.path.join(AUDIO_DIR, "ost_crimson_sanctum.wav")
-    save_wav_16bit_stereo(out_wav, master, SR)
+    out_wav = os.path.join(AUDIO_DIR, "ost_crimson_sanctum.flac")
+    save_flac_16bit_stereo(out_wav, master, SR)
     rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(master ** 2))) + 1e-9)
     print(f"[OST] Saved {out_wav} ({TOTAL_SAMPLES / SR:.2f}s, 44.1kHz 16-bit stereo, RMS {rms_db:.1f} dBFS, Peak {20*math.log10(float(np.max(np.abs(master)))):.2f} dBFS)")
 

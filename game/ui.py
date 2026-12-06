@@ -179,10 +179,7 @@ class GameUI:
 
             # Live animated idle sprite facing center (P1 faces RIGHT, P2 faces LEFT — true asymmetric sheets!)
             dkey = "right" if slot == 0 else "left"
-            idle_frames = ca.frames[dkey]["idle"]
-            fr = idle_frames[int(t * 12) % len(idle_frames)]
-            fr_sc = pygame.transform.smoothscale(fr, (310, 270))
-            screen.blit(fr_sc, (panel.x + 225, panel.y + 40))
+            ca.blit_frame(screen, dkey, "idle", int(t * 12), panel.x + 385, panel.y + 318, 0.72)
 
             # Character Dossier (English-only per specification)
             draw_text_outlined(screen, self.f_name, f"{cfg['name'].upper()}", COL_GOLD_BRIGHT, (panel.x + 20, panel.y + 322), thickness=2)
