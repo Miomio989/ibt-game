@@ -1,0 +1,58 @@
+{
+  "slash_crimson": {
+    "file": "vfx_slash_crimson.png",
+    "frames": 8,
+    "w": 256,
+    "h": 256,
+    "fps": 28
+  },
+  "slash_frost": {
+    "file": "vfx_slash_frost.png",
+    "frames": 8,
+    "w": 256,
+    "h": 256,
+    "fps": 28
+  },
+  "hitspark_crimson": {
+    "file": "vfx_hitspark_crimson.png",
+    "frames": 8,
+    "w": 192,
+    "h": 192,
+    "fps": 30
+  },
+  "hitspark_frost": {
+    "file": "vfx_hitspark_frost.png",
+    "frames": 8,
+    "w": 192,
+    "h": 192,
+    "fps": 30
+  },
+  "guard_mandala": {
+    "file": "vfx_guard_mandala.png",
+    "frames": 8,
+    "w": 192,
+    "h": 192,
+    "fps": 24
+  },
+  "bell_shockwave": {
+    "file": "vfx_bell_shockwave.png",
+    "frames": 10,
+    "w": 256,
+    "h": 256,
+    "fps": 24
+  },
+  "moon_pierce": {
+    "file": "vfx_moon_pierce.png",
+    "frames": 10,
+    "w": 256,
+    "h": 256,
+    "fps": 26
+  },
+  "super_aura": {
+    "file": "vfx_super_aura.png",
+    "frames": 10,
+    "w": 256,
+    "h": 256,
+    "fps": 22
+  }
+}
