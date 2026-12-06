@@ -22,9 +22,9 @@
    "parallax": 0.2,
    "blend": "add",
    "x": 0,
-   "y": 20,
-   "scale": 2.4,
-   "alpha": 0.55
+   "y": 24,
+   "scale": 2.35,
+   "alpha": 0.72
   },
   {
    "id": "floor",
@@ -69,31 +69,31 @@
  "braziers": [
   {
    "layer_parallax": 0.68,
-   "x": 0.115,
-   "scale": 0.9,
-   "y": 548
+   "x": 0.3044,
+   "scale": 0.92,
+   "y": 508
   },
   {
    "layer_parallax": 0.68,
-   "x": 0.885,
-   "scale": 0.9,
-   "y": 548
+   "x": 0.6956,
+   "scale": 0.92,
+   "y": 508
   },
   {
    "layer_parallax": 0.34,
-   "x": 0.3,
-   "scale": 0.55,
-   "y": 560
+   "x": 0.351,
+   "scale": 0.56,
+   "y": 504
   },
   {
    "layer_parallax": 0.34,
-   "x": 0.7,
-   "scale": 0.55,
-   "y": 560
+   "x": 0.649,
+   "scale": 0.56,
+   "y": 504
   }
  ],
  "rose_window_center": [
   740,
-  206
+  166
  ]
 }
