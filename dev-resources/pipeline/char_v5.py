@@ -791,7 +791,22 @@ def make_face_normal_map(size: int = 512) -> Image.Image:
         h += 0.08 * np.exp(-(((u - cu) / 0.058) ** 2 + ((v - cv) / 0.045) ** 2))
         bu, bv = _u_y_px(s * 0.038, 1.536, 0.094)
         h += 0.06 * np.exp(-(((u - bu) / 0.052) ** 2 + ((v - bv) / 0.016) ** 2))
-    return e3d.height_to_normal_map(h, strength=1.5)
+
+    # v8: real orbital volume. A recessed eye socket with a raised upper-lid ridge and a
+    # chin ball makes the key light wrap the eye instead of sliding over a flat mask,
+    # which is what separates a sculpted anime head from a painted doll face.
+    for s in (-1.0, 1.0):
+        eu, ev = _u_y_px(s * 0.0455, 1.5145, 0.089)
+        h -= 0.20 * np.exp(-(((u - eu) / 0.052) ** 2 + ((v - ev) / 0.028) ** 2))
+        lu, lv = _u_y_px(s * 0.0455, 1.5300, 0.091)
+        h += 0.12 * np.exp(-(((u - lu) / 0.056) ** 2 + ((v - lv) / 0.0095) ** 2))
+        # lower-lid cushion
+        llu, llv = _u_y_px(s * 0.0455, 1.5010, 0.090)
+        h += 0.07 * np.exp(-(((u - llu) / 0.050) ** 2 + ((v - llv) / 0.0080) ** 2))
+    # chin ball + jaw edge
+    cu2, cv2 = _u_y_px(0.0, 1.4430, 0.096)
+    h += 0.14 * np.exp(-(((u - cu2) / 0.042) ** 2 + ((v - cv2) / 0.020) ** 2))
+    return e3d.height_to_normal_map(h, strength=2.2)
 
 
 def build_pixiv_head_v5(skel: e3d.Skeleton, mat_face: str, mat_skin: str, mat_earring: Optional[str] = None, elf_ears: bool = False, earring_style: str = 'drop') -> List[e3d.MeshPart]:

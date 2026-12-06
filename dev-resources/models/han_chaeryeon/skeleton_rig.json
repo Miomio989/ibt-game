@@ -592,7 +592,8 @@
       ],
       "textures": {
         "albedo": "textures/hair_jade_albedo.png",
-        "normal": "textures/hair_jade_normal.png"
+        "normal": "textures/hair_jade_normal.png",
+        "spec": "textures/hair_jade_roughspec.png"
       }
     },
     "white_blouse": {

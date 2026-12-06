@@ -56,7 +56,7 @@ d 1.0000
 
 newmtl hair_jade
 Kd 1.0000 1.0000 1.0000
-Ks 0.7600 1.0000 0.8600
+Ks 0.8000 1.0000 0.9000
 d 1.0000
 map_Kd textures/hair_jade_albedo.png
 map_Bump textures/hair_jade_normal.png
