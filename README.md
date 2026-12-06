@@ -1,3 +1,8 @@
+v0.00.0.6:
+- Soundtrack session (music only): +4 new full-length tracks, all techno-first - "Neon Meridian" (progressive techno, 124 BPM, A minor -> B minor), "Hellgate Protocol" (hard techno / industrial, 148 BPM, F# Phrygian -> G minor), "Neon Pursuit" (breakbeat / big-beat, 132 BPM, D minor -> F minor), "Aurora Gate" (techno-trance, 138 BPM, B minor -> D major Canon break -> C# minor); 8 tracks in total (2:10-2:50 each, seamless loops).
+- Remaster / postproduction of the 4 existing tracks: re-rendered from their composers with the traditional-instrument models replaced by synth voices at the same notes (the identity is techno, not "asian exotic"), and mastered with the new Mastering v4 (loop-safe auto match-EQ, multiband dynamics, exciter, mono-bass M/S imaging, 4x-oversampled true-peak limiter, BS.1770 loudness targeting, TPDF dither). Fixed inter-sample overs (+0.55 / +0.42 / +0.23 dBTP -> all tracks now -1.15 dBTP) and matched loudness across the OST (-10.8 .. -12.0 LUFS).
+- Game: fight music is a no-repeat shuffle bag over 7 tracks, menus alternate between Obsidian Moonrise and Neon Meridian; AudioManager.now_playing() exposes the track title. Dev tools: ost_master4.py, ost_kit5.py, compose_ost5-8.py, remaster_ost.py, extended ost_analyze.py (LUFS, true-peak, tonal deviation).
+
 v0.00.0.5:
 - The very basic implementation. It doesn't follow the quality standards of the project yet, so the improvements are required to raise the project to the professional game development standards, as per the design direction and the constraints.
 
