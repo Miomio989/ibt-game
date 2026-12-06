@@ -16,6 +16,7 @@ REFLECTIVE_STAGES = {
     "drowned_banyan_shrine": (0.28, (125, 175, 155)),
     "lotus_rose_sanctum": (0.20, (215, 172, 138)),
     "jade_chain_throne": (0.22, (130, 210, 165)),
+    "skyfall_agora": (0.24, (192, 174, 216)),
 }
 
 

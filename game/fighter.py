@@ -44,6 +44,11 @@ class Fighter:
         self.invuln_timer = 0.0
         self.hit_flash_timer = 0.0
         self.armor_flash_timer = 0.0
+        self.venom_timer = 0.0
+        self.venom_tick_acc = 0.0
+        self.blink_used_for_move = False
+        self.afterimages = []  # list of (surf, x, y, ox, oy, alpha, tint)
+        self._afterimage_acc = 0.0
         self.guard_hold_time = 9.0  # time since started holding back (for Just Guard!)
 
         # Active move tracking
@@ -83,6 +88,11 @@ class Fighter:
         self.invuln_timer = 0.0
         self.hit_flash_timer = 0.0
         self.armor_flash_timer = 0.0
+        self.venom_timer = 0.0
+        self.venom_tick_acc = 0.0
+        self.blink_used_for_move = False
+        self.afterimages = []  # list of (surf, x, y, ox, oy, alpha, tint)
+        self._afterimage_acc = 0.0
         self.guard_hold_time = 9.0
         self.active_move = None
         self.move_hits_done = 0
@@ -120,6 +130,7 @@ class Fighter:
         self.vfx_spawned_for_move = False
         self.projectiles_spawned = 0
         self.super_freeze_triggered = False
+        self.blink_used_for_move = False
         self.active_move = self.cfg["moves"].get(new_state, None)
         self.armor_left = self.active_move.armor_hits if self.active_move else 0
 
@@ -188,7 +199,9 @@ class Fighter:
 
     def compute_ai_inputs(self, opponent: "Fighter", dt: float) -> Dict[str, bool]:
         """Archetype-aware fighting AI: zoners throw talismans, bruisers trade with armor, assassins/rushdown blitz!"""
-        inp = {k: False for k in ("left", "right", "up", "down", "dash", "light", "heavy", "launcher", "special", "super")}
+        inp = {k: False for k in ("left", "right", "up", "down", "dash", "light", "heavy", "launcher", "special", "super", "burst")}
+        if self.state == "hitstun" and self.tension >= 50.0 and self.hp < 520 and self.ai_rng.random() < 0.025:
+            inp["burst"] = True
         dist = abs(opponent.x - self.x)
         to_opp = "right" if opponent.x > self.x else "left"
         away_opp = "left" if opponent.x > self.x else "right"
@@ -359,6 +372,68 @@ class Fighter:
         # Passive Tension regen while advancing
         if self.state in ("walk_fwd", "dash_fwd"):
             self.tension = min(MAX_TENSION, self.tension + 5.5 * dt)
+
+        # Venom Mark non-lethal emerald DoT tick (Kwon Yoo-jin signature mechanic!)
+        if self.venom_timer > 0.0 and self.hp > 1:
+            self.venom_timer = max(0.0, self.venom_timer - dt)
+            self.venom_tick_acc += dt
+            if self.venom_tick_acc >= 0.35:
+                self.venom_tick_acc -= 0.35
+                self.hp = max(1, self.hp - 5)
+
+        # Fade & record arcade Afterimage Ghost Trails during dashes, supers, and blink cross-ups!
+        if self.afterimages:
+            self.afterimages = [(s, ax, ay, ox, oy, al - 460.0 * dt, tn) for (s, ax, ay, ox, oy, al, tn) in self.afterimages if al - 460.0 * dt > 12.0]
+        record_ghost = (
+            self.state in ("dash_fwd", "backstep", "super_art")
+            or (self.is_attacking and self.active_move is not None and self.active_move.blink_dash)
+        )
+        if record_ghost:
+            self._afterimage_acc += dt
+            if self._afterimage_acc >= 0.038:
+                self._afterimage_acc = 0.0
+                _fr_l = self.char_assets.frames[self.dir_key()][self.state]
+                _fr = _fr_l[cur_frame % len(_fr_l)]
+                self.afterimages.append((_fr.surf, self.x, self.y, _fr.ox, _fr.oy, 155.0, self.cfg["theme_color"]))
+                if len(self.afterimages) > 6:
+                    self.afterimages.pop(0)
+
+        # BLADE SURGE / SOUL BURST (press B/O or Light+Heavy with Tension >= 50% — breaks hitstun/guard OR cancels recovery!)
+        burst_req = self.pressed("burst") or (self.pressed("light") and self.pressed("heavy"))
+        if can_act and burst_req and self.tension >= 50.0 and self.hp > 0 and self.state not in ("knockdown", "victory", "super_art"):
+            self.tension = max(0.0, self.tension - 50.0)
+            self.invuln_timer = 0.28
+            self.stun_timer = 0.0
+            self.set_state("idle", force=True)
+            self.assets.audio.play_sfx("bell_toll", 0.95)
+            stage_vfx.spawn_vfx("blade_surge", self.x, self.y - 120 * K, self.facing, scale=1.45)
+            stage_vfx.trigger_flash((255, 232, 148), 0.36)
+            stage_vfx.trigger_shake(10.0, 0.22)
+            stage_vfx.push_callout(self.slot, "BLADE SURGE!", COL_GOLD_BRIGHT)
+            if abs(opponent.x - self.x) < 280 * K and opponent.invuln_timer <= 0.0:
+                push_dir = 1 if opponent.x >= self.x else -1
+                opponent.vx = push_dir * 620.0 * K
+                opponent.vy = -340.0 * K
+                opponent.set_state("hitstun", force=True)
+                opponent.stun_timer = 0.52
+
+        # Cross-Up Blink Phase (Kwon Yoo-jin's Venom Blink Cross-Slash phases cleanly behind close opponent!)
+        if self.is_attacking and self.active_move and self.active_move.blink_dash and not self.blink_used_for_move:
+            s0, _ = self.active_move.startup_frames
+            if cur_frame >= max(2, s0 - 1):
+                self.blink_used_for_move = True
+                dist_x = abs(opponent.x - self.x)
+                if dist_x < 290 * K:
+                    _fr_l = self.char_assets.frames[self.dir_key()][self.state]
+                    _fr = _fr_l[cur_frame % len(_fr_l)]
+                    start_x = self.x
+                    target_x = max(float(LEFT_BOUND), min(float(RIGHT_BOUND), opponent.x + self.facing * (118 * K)))
+                    for gi in range(3):
+                        gx = start_x + (target_x - start_x) * (gi / 3.0)
+                        self.afterimages.append((_fr.surf, gx, self.y, _fr.ox, _fr.oy, 175.0 - gi * 25.0, self.cfg["theme_color"]))
+                    self.x = target_x
+                    self.facing = -1 if opponent.x < self.x else 1
+                    stage_vfx.push_callout(self.slot, "CROSS-UP BLINK!", self.cfg["theme_color"])
 
         # Spawn weapon slash VFX & real moving Projectiles when active frames ignite!
         if self.is_attacking and self.active_move:
@@ -580,17 +655,22 @@ class Fighter:
             stage_vfx.trigger_shake(4.0, 0.08)
             return False, move.hitstop * 0.65
 
-        # 2. SUPER ARMOR CHECK (e.g., Ryu Seol-ah's Cathedral Censer slams shrug off 1 non-super hit!)
+        # 2. SUPER ARMOR vs ARMOR PIERCE CHECK (Seo Ji-yeon's Crescent Halberd shatters Super Armor!)
         if self.is_attacking and self.armor_left > 0 and not move.is_super:
-            self.armor_left -= 1
-            arm_dmg = max(1, int((move.damage / max(1, move.multi_hit)) * 0.45))
-            self.hp = max(1, self.hp - arm_dmg)
-            self.armor_flash_timer = 0.18
-            self.assets.audio.play_sfx("guard_clang")
-            stage_vfx.spawn_vfx(move.vfx_hit, hx, hy, attacker.facing, scale=0.95)
-            stage_vfx.trigger_shake(5.0, 0.09)
-            stage_vfx.push_callout(self.slot, "SUPER ARMOR!", COL_GOLD_BRIGHT)
-            return False, move.hitstop * 0.80
+            if move.pierce_armor:
+                self.armor_left = 0
+                stage_vfx.push_callout(attacker.slot, "ARMOR BREAK!", (140, 212, 255))
+                stage_vfx.trigger_flash((160, 218, 255), 0.30)
+            else:
+                self.armor_left -= 1
+                arm_dmg = max(1, int((move.damage / max(1, move.multi_hit)) * 0.45))
+                self.hp = max(1, self.hp - arm_dmg)
+                self.armor_flash_timer = 0.18
+                self.assets.audio.play_sfx("guard_clang")
+                stage_vfx.spawn_vfx(move.vfx_hit, hx, hy, attacker.facing, scale=0.95)
+                stage_vfx.trigger_shake(5.0, 0.09)
+                stage_vfx.push_callout(self.slot, "SUPER ARMOR!", COL_GOLD_BRIGHT)
+                return False, move.hitstop * 0.80
 
         # 3. COUNTER-HIT CHECK (struck during startup/active/recovery of an attack!)
         is_counter = self.is_attacking
@@ -629,15 +709,26 @@ class Fighter:
                 stage_vfx.trigger_shake(8.5, 0.16)
         else:
             self.set_state("hitstun", force=True)
-            self.stun_timer = move.hitstun * (1.18 if is_counter else 1.0)
+            hs_decay = max(0.58, 1.0 - max(0, attacker.combo_count - 4) * 0.07)
+            self.stun_timer = move.hitstun * (1.18 if is_counter else 1.0) * hs_decay
             self.assets.audio.play_sfx(move.sfx_hit)
             stage_vfx.trigger_shake(6.5 if is_counter else 5.0, 0.11)
 
+        if move.venom_sec > 0.0 and self.hp > 0:
+            self.venom_timer = max(self.venom_timer, move.venom_sec)
+            stage_vfx.push_callout(attacker.slot, "VENOM MARK!", (132, 248, 62))
         sp_scale = 1.32 if (move.is_super or is_counter) else (1.15 if move.damage >= 100 else 0.92)
         stage_vfx.spawn_vfx(move.vfx_hit, hx, hy, attacker.facing, scale=sp_scale)
         return True, move.hitstop + (0.045 if is_counter else 0.0)
 
     def draw(self, screen: pygame.Surface, cam_x: int, cam_y: int):
+        # 1. Arcade Afterimage Ghost Trails behind dashes, supers & blink cross-ups!
+        for (gs, gx, gy, gox, goy, gal, gcol) in self.afterimages:
+            g_copy = gs.copy()
+            g_copy.fill((gcol[0] // 2, gcol[1] // 2, gcol[2] // 2, 255), special_flags=pygame.BLEND_RGBA_MULT)
+            g_copy.set_alpha(max(0, min(180, int(gal))))
+            screen.blit(g_copy, (int(gx - cam_x + gox), int(gy + cam_y + goy)))
+
         f_idx = self.get_current_frame_index()
         frames = self.char_assets.frames[self.dir_key()][self.state]
         fr = frames[f_idx % len(frames)]
@@ -651,4 +742,7 @@ class Fighter:
         elif self.is_attacking and self.armor_left > 0:
             surf = surf.copy()
             surf.fill((22, 16, 4, 0), special_flags=pygame.BLEND_RGBA_ADD)
+        elif self.venom_timer > 0.0:
+            surf = surf.copy()
+            surf.fill((14, 42, 10, 0), special_flags=pygame.BLEND_RGBA_ADD)
         screen.blit(surf, (int(self.x - cam_x + fr.ox), int(self.y + cam_y + fr.oy)))

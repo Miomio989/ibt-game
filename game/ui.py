@@ -1,6 +1,6 @@
 """
-Immortal Blades Tournament — Oriental-Gothic AAA Fighting HUD, 6-Fighter Character Select,
-Stage Select, Versus Splash, Guard Gauge, Stylish Rank & Super Cut-In UI (v0.00.0.7).
+Immortal Blades Tournament — Oriental-Gothic AAA Fighting HUD, 10-Fighter Character Select,
+Stage Select, Versus Splash, Guard Gauge, Stylish Rank & Super Cut-In UI (v0.00.0.8).
 Designed for 1366x768 landscape aspect ratio.
 """
 import math
@@ -111,7 +111,7 @@ class GameUI:
         draw_text_outlined(screen, self.f_title, "IMMORTAL BLADES", COL_GOLD_BRIGHT, (SCREEN_W // 2, 118), center=True, thickness=3)
         draw_text_outlined(screen, self.f_sub, "T O U R N A M E N T", COL_CRIMSON, (SCREEN_W // 2, 168), center=True, thickness=2)
         pygame.draw.line(screen, COL_GOLD, (SCREEN_W // 2 - 220, 194), (SCREEN_W // 2 + 220, 194), 2)
-        draw_text_outlined(screen, self.f_small, f"BUILD v0.00.0.7  |  {len(ROSTER_ORDER)} PLAYABLE HEROINES  |  8 PARALLAX STAGES", COL_SILVER, (SCREEN_W // 2, 214), center=True, thickness=1)
+        draw_text_outlined(screen, self.f_small, f"BUILD v0.00.0.8  |  {len(ROSTER_ORDER)} PLAYABLE HEROINES  |  8 PARALLAX STAGES", COL_SILVER, (SCREEN_W // 2, 214), center=True, thickness=1)
 
         items = ["PLAYER VS CPU", "CPU VS CPU  (AI SPECTATE)", "CONTROLS & MECHANICS", "EXIT"]
         box = pygame.Surface((420, 265), pygame.SRCALPHA)
@@ -205,7 +205,7 @@ class GameUI:
         draw_text_outlined(screen, self.f_small, sub, COL_SILVER, (SCREEN_W // 2, y0 + 92), center=True, thickness=1)
         draw_text_outlined(screen, self.f_small, "LEFT / RIGHT: Choose Stage   |   ENTER / Z / J: Fight   |   ESC: Back", COL_GOLD, (SCREEN_W // 2, SCREEN_H - 24), center=True, thickness=1)
 
-    # ---------- 3. 6-FIGHTER CHARACTER SELECT SCREEN ----------
+    # ---------- 3. 10-FIGHTER CHARACTER SELECT SCREEN ----------
 
     def draw_char_select(self, screen: pygame.Surface, stage_vfx, mode: str, p1_idx: int, p2_idx: int, p1_locked: bool, t: float):
         stage_vfx.draw_background(screen)
@@ -243,7 +243,10 @@ class GameUI:
             # Character Dossier + Stat Bars
             draw_text_outlined(screen, self.f_name, cfg["name"].upper(), COL_GOLD_BRIGHT, (panel.x + 18, panel.y + 280), thickness=2)
             draw_text_outlined(screen, self.f_small, f"{cfg['title'].upper()}  |  {cfg['archetype']}", cfg["theme_color"], (panel.x + 18, panel.y + 312), thickness=1)
-            draw_text_outlined(screen, self.f_small, f"WEAPON: {cfg['weapon']}", COL_IVORY, (panel.x + 18, panel.y + 334), thickness=1)
+            w_txt = f"WEAPON: {cfg['weapon']}"
+            if cfg.get("trait"):
+                w_txt += f"  [{cfg['trait']}]"
+            draw_text_outlined(screen, self.f_small, w_txt, COL_IVORY, (panel.x + 18, panel.y + 334), thickness=1)
 
             # Compact 4-stat gauges (Power / Speed / Reach / Tech)
             stats = cfg.get("stats", {"power": 8, "speed": 8, "reach": 8, "tech": 8})
@@ -274,9 +277,9 @@ class GameUI:
 
         draw_text_outlined(screen, self.f_sub, "V S", COL_CRIMSON, (SCREEN_W // 2, 290), center=True, thickness=3)
 
-        # 6-Fighter Bottom Roster Strip with P1 / P2 Cursors!
+        # 10-Fighter Arcade Bottom Roster Strip (fits cleanly centered at 1366x768 with P1 / P2 Cursors!)
         n = len(ROSTER_ORDER)
-        tw, th, gap = 84, 84, 18
+        tw, th, gap = (84, 84, 16) if n <= 10 else (72, 72, 10)
         total_w = n * tw + (n - 1) * gap
         x0 = (SCREEN_W - total_w) // 2
         y0 = 594
@@ -424,7 +427,7 @@ class GameUI:
                 pygame.draw.rect(screen, tcol, (tx + (ten_w - tw_f), ty, tw_f, ten_h))
             pygame.draw.line(screen, COL_GOLD_BRIGHT, (tx + ten_w // 2, ty - 2), (tx + ten_w // 2, ty + ten_h + 2), 2)
             pygame.draw.rect(screen, COL_GOLD_BRIGHT if ready else COL_GOLD_DIM, (tx - 2, ty - 2, ten_w + 4, ten_h + 4), 2)
-            tlbl = f"TENSION {int(f.tension)}%  {'[OVERDRIVE READY!]' if ready else ''}"
+            tlbl = f"TENSION {int(f.tension)}%  {'[OVERDRIVE / SURGE READY!]' if ready else ''}" + ("  [VENOM]" if getattr(f, "venom_timer", 0.0) > 0.0 else "")
             draw_text_outlined(screen, self.f_small, tlbl, COL_GOLD_BRIGHT if ready else COL_SILVER, (tx if is_left else tx + ten_w, ty - 18), right=(not is_left), thickness=1)
 
             # Dynamic Stylish Combo Counter + DMC3-style Rank Badge!

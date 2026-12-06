@@ -1,6 +1,6 @@
 """
-Immortal Blades Tournament — Main 60 FPS PyGame Fighting Engine (v0.00.0.7).
-Supports 6 playable heroines, 8 parallax stages with wet-floor reflections, Player vs CPU & CPU vs CPU,
+Immortal Blades Tournament — Main 60 FPS PyGame Fighting Engine (v0.00.0.8).
+Supports 10 playable heroines, 8 parallax stages with wet-floor reflections, Player vs CPU & CPU vs CPU,
 Just Guard (Perfect Parry), Counter-Hits, Super Armor, Guard Crush, Projectile Clashes & Super Cut-Ins.
 """
 import os
@@ -31,6 +31,7 @@ def read_human_p1_inputs() -> Dict[str, bool]:
         "launcher": bool(keys[pygame.K_l] or keys[pygame.K_c]),
         "special": bool(keys[pygame.K_u] or keys[pygame.K_v]),
         "super": bool(keys[pygame.K_i] or keys[pygame.K_SPACE]),
+        "burst": bool(keys[pygame.K_b] or keys[pygame.K_o]),
     }
 
 
