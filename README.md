@@ -5,11 +5,12 @@ v0.00.0.8:
   - Hair v8 (`char_v5.make_sai_hair_texture`): brighter painted mid-body, 20 broad hand-painted clumps instead of 46 thin stripes, a dedicated angel-ring highlight band, stronger longitudinal lock relief in the normal map, and a correctly wired specular mask; Han Chae-ryeon's emerald rebalanced to the concept's jewel-green.
   - Face v8: eye layout widened ~35% (inner/outer canthus 0.0075/0.0845), iris enlarged, 1.3x heavier calligraphic upper lash, thicker brows set closer to the eye, stronger nose shadow plus a nose-bridge highlight, fuller lips; new orbital volume sculpted into the face normal map (recessed eye socket, raised upper-lid ridge, lower-lid cushion, chin ball) with normal strength raised 0.22 -> 0.46; cheekbone, cheek-hollow, jawline and temple planes painted into the ILM shadow-bias channel so the cel terminator wraps the face.
   - Head silhouette narrowed ~6% (max half-width 0.103 -> 0.097 m) for a tighter anime egg-heart read.
-  - Hands: palm widened ~15%, fingers shortened and blunted with a natural curl, thumb enlarged - no more needle fingers.
+  - Hands: fingers rebuilt with SubD-compensated thickness, natural splay and rounded fingertips, larger palm and thumb (merged with the v10 base hand pass) - no more needle fingers.
   - Han Chae-ryeon: claw gauntlets redesigned into three broad recurved talon blades plus two shorter ones, each with an armored root housing and a dorsal knuckle guard.
   - Garments: pencil skirt rebuilt with a real rolled hem (11 mm double-layer thickness, lining seated above the hem lip so it can never poke out as a fringe) and calmer hem folds; ivory lace/corset albedo and shadow tints rebalanced so the bridal dress keeps its fold modelling instead of clipping to white.
   - Shin Ah-rin: crescent bell sickles rescaled to 26.4 cm and re-seated on the hilt tang so they read as gripped weapons.
-  - Re-baked all 6 fighters end-to-end: full 17-animation Left & Right sprite sheets, PaintTool SAI portraits and textured in-game T-pose previews (`./visual-preview/`).
+  - Integrated on top of the v9/v10 base work (pale-fabric tone mapping, tapered silhouette ink, graphic chrome, soft satin sheen, sprite-density texture prefilter) so both quality streams ship together.
+  - Re-baked all 10 fighters end-to-end with the merged renderer: full 17-animation Left & Right sprite sheets, PaintTool SAI portraits and textured in-game T-pose previews (`./visual-preview/`).
 
 v0.00.0.7:
 - Roster Expansion (+4 new playable Korean female fighters -> 6 fighters total) & Characters v7 base upgrades:
