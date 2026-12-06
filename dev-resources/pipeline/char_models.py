@@ -1330,3 +1330,22 @@ def build_kang_yeseul() -> e3d.RiggedCharacter3D:
 
 def build_shin_ahrin() -> e3d.RiggedCharacter3D:
     return _v7r.build_shin_ahrin()
+
+
+import char_v8_roster as _v8r
+
+
+def build_seo_jiyeon() -> e3d.RiggedCharacter3D:
+    return _v8r.build_seo_jiyeon()
+
+
+def build_song_haeun() -> e3d.RiggedCharacter3D:
+    return _v8r.build_song_haeun()
+
+
+def build_kwon_yoojin() -> e3d.RiggedCharacter3D:
+    return _v8r.build_kwon_yoojin()
+
+
+def build_lim_dohee() -> e3d.RiggedCharacter3D:
+    return _v8r.build_lim_dohee()

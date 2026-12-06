@@ -29,6 +29,10 @@ _STYLE = {
     "ryu":  dict(hip_s=1.08, waist_c=0.90),
     "kang": dict(hip_s=1.07, waist_c=0.92),
     "shin": dict(hip_s=1.10, waist_c=0.89),
+    "seo":  dict(hip_s=1.08, waist_c=0.88),
+    "song": dict(hip_s=1.06, waist_c=0.89),
+    "kwon": dict(hip_s=1.07, waist_c=0.88),
+    "lim":  dict(hip_s=1.09, waist_c=0.89),
 }
 
 
