@@ -1,0 +1,186 @@
+{
+ "id": "skyfall_agora",
+ "name": "Skyfall Agora",
+ "order": 5,
+ "stage_width": 2300,
+ "ground_y": 670,
+ "horizon_y": 468,
+ "layers": [
+  {
+   "id": "sky",
+   "file": "layer_sky.jpg",
+   "parallax": 0.04,
+   "y": 0,
+   "opaque": true
+  },
+  {
+   "id": "far",
+   "file": "layer_far.png",
+   "parallax": 0.12,
+   "y": 0
+  },
+  {
+   "id": "shafts",
+   "anim": "shafts",
+   "parallax": 0.2,
+   "blend": "add",
+   "x": 0,
+   "y": 0,
+   "premult": true,
+   "scale": 4.044,
+   "alpha": 0.5
+  },
+  {
+   "id": "floor",
+   "file": "layer_floor.jpg",
+   "parallax": 1.0,
+   "y": 487,
+   "opaque": true
+  },
+  {
+   "id": "mid",
+   "file": "layer_mid.png",
+   "parallax": 0.34,
+   "y": 0
+  },
+  {
+   "id": "row",
+   "file": "layer_row.png",
+   "parallax": 0.68,
+   "y": 0
+  },
+  {
+   "id": "clouds",
+   "anim": "clouds",
+   "parallax": 0.5,
+   "blend": "alpha",
+   "x": 0,
+   "y": 0,
+   "premult": true,
+   "scale": 4.773,
+   "alpha": 0.6
+  }
+ ],
+ "animated": {
+  "flames": {
+   "file": "anim_flames.png",
+   "frames": 8,
+   "cols": 8,
+   "rows": 1,
+   "fps": 12
+  },
+  "shafts": {
+   "file": "anim_shafts.png",
+   "frames": 6,
+   "cols": 3,
+   "rows": 2,
+   "fps": 3
+  },
+  "clouds": {
+   "file": "anim_clouds.png",
+   "frames": 6,
+   "cols": 3,
+   "rows": 2,
+   "fps": 3
+  }
+ },
+ "emitters": [
+  {
+   "anim": "flames",
+   "layer_parallax": 0.12,
+   "x": 0.4856,
+   "y": 149,
+   "scale": 0.5,
+   "after": "far"
+  },
+  {
+   "anim": "flames",
+   "layer_parallax": 0.12,
+   "x": 0.5144,
+   "y": 149,
+   "scale": 0.5,
+   "after": "far"
+  },
+  {
+   "anim": "flames",
+   "layer_parallax": 0.12,
+   "x": 0.5479,
+   "y": 149,
+   "scale": 0.5,
+   "after": "far"
+  },
+  {
+   "anim": "flames",
+   "layer_parallax": 0.12,
+   "x": 0.5766,
+   "y": 149,
+   "scale": 0.5,
+   "after": "far"
+  }
+ ],
+ "particles": [
+  {
+   "kind": "mote",
+   "count": 44,
+   "colors": [
+    [
+     255,
+     250,
+     230
+    ],
+    [
+     255,
+     236,
+     190
+    ]
+   ],
+   "speed": [
+    6,
+    18
+   ],
+   "size": [
+    1,
+    2.4
+   ],
+   "sway": 26
+  },
+  {
+   "kind": "ash",
+   "count": 18,
+   "colors": [
+    [
+     70,
+     60,
+     66
+    ]
+   ],
+   "speed": [
+    10,
+    24
+   ],
+   "size": [
+    1,
+    2.2
+   ],
+   "sway": 20
+  }
+ ],
+ "foreground": {
+  "id": "fg",
+  "file": "layer_fg.png",
+  "parallax": 1.38,
+  "y": 0
+ },
+ "label": "SKYFALL AGORA",
+ "accent": [
+  255,
+  236,
+  170
+ ],
+ "shadow": [
+  20,
+  30,
+  60
+ ],
+ "music_hint": "jade_serpent"
+}

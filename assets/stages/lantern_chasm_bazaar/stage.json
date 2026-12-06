@@ -1,0 +1,128 @@
+{
+ "id": "lantern_chasm_bazaar",
+ "name": "Lantern Bazaar of the Broken Moon",
+ "order": 6,
+ "stage_width": 2300,
+ "ground_y": 670,
+ "horizon_y": 468,
+ "layers": [
+  {
+   "id": "sky",
+   "file": "layer_sky.jpg",
+   "parallax": 0.04,
+   "y": 0,
+   "opaque": true
+  },
+  {
+   "id": "far",
+   "file": "layer_far.png",
+   "parallax": 0.12,
+   "y": 0
+  },
+  {
+   "id": "floor",
+   "file": "layer_floor.jpg",
+   "parallax": 1.0,
+   "y": 498,
+   "opaque": true
+  },
+  {
+   "id": "mid",
+   "file": "layer_mid.png",
+   "parallax": 0.34,
+   "y": 0
+  },
+  {
+   "id": "row",
+   "file": "layer_row.png",
+   "parallax": 0.68,
+   "y": 0
+  },
+  {
+   "id": "fog",
+   "anim": "fog",
+   "parallax": 0.25,
+   "blend": "alpha",
+   "x": 0,
+   "y": 0,
+   "premult": true,
+   "scale": 4.165,
+   "alpha": 0.55
+  }
+ ],
+ "animated": {
+  "fog": {
+   "file": "anim_fog.png",
+   "frames": 6,
+   "cols": 3,
+   "rows": 2,
+   "fps": 3
+  }
+ },
+ "emitters": [],
+ "particles": [
+  {
+   "kind": "mote",
+   "count": 50,
+   "colors": [
+    [
+     255,
+     196,
+     120
+    ],
+    [
+     255,
+     160,
+     90
+    ]
+   ],
+   "speed": [
+    8,
+    24
+   ],
+   "size": [
+    1,
+    2.6
+   ],
+   "sway": 26
+  },
+  {
+   "kind": "firefly",
+   "count": 18,
+   "colors": [
+    [
+     255,
+     190,
+     110
+    ]
+   ],
+   "speed": [
+    6,
+    14
+   ],
+   "size": [
+    1.6,
+    3.2
+   ],
+   "sway": 30
+  }
+ ],
+ "foreground": {
+  "id": "fg",
+  "file": "layer_fg.png",
+  "parallax": 1.38,
+  "y": 0
+ },
+ "label": "LANTERN BAZAAR OF THE BROKEN MOON",
+ "accent": [
+  255,
+  176,
+  100
+ ],
+ "shadow": [
+  6,
+  10,
+  18
+ ],
+ "music_hint": "black_lotus"
+}

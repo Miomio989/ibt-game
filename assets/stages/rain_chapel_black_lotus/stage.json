@@ -1,0 +1,307 @@
+{
+ "id": "rain_chapel_black_lotus",
+ "name": "Rain Chapel of the Black Lotus",
+ "order": 7,
+ "stage_width": 2300,
+ "ground_y": 670,
+ "horizon_y": 468,
+ "layers": [
+  {
+   "id": "sky",
+   "file": "layer_sky.jpg",
+   "parallax": 0.04,
+   "y": 0,
+   "opaque": true
+  },
+  {
+   "id": "far",
+   "file": "layer_far.png",
+   "parallax": 0.12,
+   "y": 0
+  },
+  {
+   "id": "floor",
+   "file": "layer_floor.jpg",
+   "parallax": 1.0,
+   "y": 481,
+   "opaque": true
+  },
+  {
+   "id": "mid",
+   "file": "layer_mid.png",
+   "parallax": 0.34,
+   "y": 0
+  },
+  {
+   "id": "row",
+   "file": "layer_row.png",
+   "parallax": 0.68,
+   "y": 0
+  },
+  {
+   "id": "mist",
+   "anim": "mist",
+   "parallax": 0.3,
+   "blend": "alpha",
+   "x": 0,
+   "y": 0,
+   "premult": true,
+   "scale": 4.287,
+   "alpha": 0.5
+  }
+ ],
+ "animated": {
+  "candle": {
+   "file": "anim_candle.png",
+   "frames": 8,
+   "cols": 8,
+   "rows": 1,
+   "fps": 10
+  },
+  "mist": {
+   "file": "anim_mist.png",
+   "frames": 6,
+   "cols": 3,
+   "rows": 2,
+   "fps": 3
+  }
+ },
+ "emitters": [
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.2538,
+   "y": 451,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.2375,
+   "y": 448,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.2278,
+   "y": 444,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.211,
+   "y": 452,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.2017,
+   "y": 448,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.1847,
+   "y": 444,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.68,
+   "x": 0.147,
+   "y": 548,
+   "scale": 1.1,
+   "after": "row"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.68,
+   "x": 0.1478,
+   "y": 532,
+   "scale": 1.1,
+   "after": "row"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.68,
+   "x": 0.1482,
+   "y": 536,
+   "scale": 1.1,
+   "after": "row"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.68,
+   "x": 0.0943,
+   "y": 537,
+   "scale": 1.1,
+   "after": "row"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.68,
+   "x": 0.0973,
+   "y": 542,
+   "scale": 1.1,
+   "after": "row"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.7462,
+   "y": 451,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.7625,
+   "y": 448,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.7722,
+   "y": 444,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.789,
+   "y": 452,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.7983,
+   "y": 448,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.34,
+   "x": 0.8153,
+   "y": 444,
+   "scale": 0.8,
+   "after": "mid"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.68,
+   "x": 0.853,
+   "y": 548,
+   "scale": 1.1,
+   "after": "row"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.68,
+   "x": 0.8522,
+   "y": 532,
+   "scale": 1.1,
+   "after": "row"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.68,
+   "x": 0.8518,
+   "y": 536,
+   "scale": 1.1,
+   "after": "row"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.68,
+   "x": 0.9057,
+   "y": 537,
+   "scale": 1.1,
+   "after": "row"
+  },
+  {
+   "anim": "candle",
+   "layer_parallax": 0.68,
+   "x": 0.9027,
+   "y": 542,
+   "scale": 1.1,
+   "after": "row"
+  }
+ ],
+ "particles": [
+  {
+   "kind": "rain",
+   "count": 190,
+   "colors": [
+    [
+     170,
+     190,
+     235
+    ]
+   ],
+   "speed": [
+    560,
+    760
+   ],
+   "size": [
+    1.0,
+    1.6
+   ],
+   "sway": 0
+  },
+  {
+   "kind": "mote",
+   "count": 24,
+   "colors": [
+    [
+     255,
+     200,
+     130
+    ]
+   ],
+   "speed": [
+    6,
+    14
+   ],
+   "size": [
+    1,
+    2
+   ],
+   "sway": 16
+  }
+ ],
+ "foreground": {
+  "id": "fg",
+  "file": "layer_fg.png",
+  "parallax": 1.38,
+  "y": 0
+ },
+ "label": "RAIN CHAPEL OF THE BLACK LOTUS",
+ "accent": [
+  190,
+  160,
+  250
+ ],
+ "shadow": [
+  4,
+  4,
+  10
+ ],
+ "music_hint": "obsidian_moonrise"
+}

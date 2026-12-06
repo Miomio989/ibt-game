@@ -1,0 +1,221 @@
+{
+ "id": "jade_chain_throne",
+ "name": "Throne Hall of Jade Chains",
+ "order": 8,
+ "stage_width": 2300,
+ "ground_y": 670,
+ "horizon_y": 468,
+ "layers": [
+  {
+   "id": "sky",
+   "file": "layer_sky.jpg",
+   "parallax": 0.04,
+   "y": 0,
+   "opaque": true
+  },
+  {
+   "id": "far",
+   "file": "layer_far.png",
+   "parallax": 0.12,
+   "y": 0
+  },
+  {
+   "id": "floor",
+   "file": "layer_floor.jpg",
+   "parallax": 1.0,
+   "y": 487,
+   "opaque": true
+  },
+  {
+   "id": "mid",
+   "file": "layer_mid.png",
+   "parallax": 0.34,
+   "y": 0
+  },
+  {
+   "id": "row",
+   "file": "layer_row.png",
+   "parallax": 0.68,
+   "y": 0
+  },
+  {
+   "id": "mist",
+   "anim": "mist",
+   "parallax": 0.3,
+   "blend": "alpha",
+   "x": 0,
+   "y": 0,
+   "premult": true,
+   "scale": 4.287,
+   "alpha": 0.5
+  }
+ ],
+ "animated": {
+  "flame_green": {
+   "file": "anim_flame_green.png",
+   "frames": 8,
+   "cols": 8,
+   "rows": 1,
+   "fps": 12
+  },
+  "mist": {
+   "file": "anim_mist.png",
+   "frames": 6,
+   "cols": 3,
+   "rows": 2,
+   "fps": 3
+  }
+ },
+ "emitters": [
+  {
+   "anim": "flame_green",
+   "layer_parallax": 0.12,
+   "x": 0.3302,
+   "y": 89,
+   "scale": 0.55,
+   "after": "far"
+  },
+  {
+   "anim": "flame_green",
+   "layer_parallax": 0.12,
+   "x": 0.2303,
+   "y": 89,
+   "scale": 0.55,
+   "after": "far"
+  },
+  {
+   "anim": "flame_green",
+   "layer_parallax": 0.12,
+   "x": 0.1405,
+   "y": 89,
+   "scale": 0.55,
+   "after": "far"
+  },
+  {
+   "anim": "flame_green",
+   "layer_parallax": 0.12,
+   "x": 0.6698,
+   "y": 89,
+   "scale": 0.55,
+   "after": "far"
+  },
+  {
+   "anim": "flame_green",
+   "layer_parallax": 0.12,
+   "x": 0.7697,
+   "y": 89,
+   "scale": 0.55,
+   "after": "far"
+  },
+  {
+   "anim": "flame_green",
+   "layer_parallax": 0.12,
+   "x": 0.8595,
+   "y": 89,
+   "scale": 0.55,
+   "after": "far"
+  },
+  {
+   "anim": "flame_green",
+   "layer_parallax": 0.34,
+   "x": 0.3737,
+   "y": 452,
+   "scale": 0.75,
+   "after": "mid"
+  },
+  {
+   "anim": "flame_green",
+   "layer_parallax": 0.34,
+   "x": 0.6263,
+   "y": 452,
+   "scale": 0.75,
+   "after": "mid"
+  },
+  {
+   "anim": "flame_green",
+   "layer_parallax": 0.68,
+   "x": 0.3326,
+   "y": 494,
+   "scale": 1.0,
+   "after": "row"
+  },
+  {
+   "anim": "flame_green",
+   "layer_parallax": 0.68,
+   "x": 0.6674,
+   "y": 494,
+   "scale": 1.0,
+   "after": "row"
+  }
+ ],
+ "particles": [
+  {
+   "kind": "ember",
+   "count": 44,
+   "colors": [
+    [
+     120,
+     255,
+     160
+    ],
+    [
+     80,
+     230,
+     130
+    ],
+    [
+     200,
+     255,
+     200
+    ]
+   ],
+   "speed": [
+    18,
+    52
+   ],
+   "size": [
+    1.0,
+    3.0
+   ],
+   "sway": 22
+  },
+  {
+   "kind": "ash",
+   "count": 24,
+   "colors": [
+    [
+     60,
+     90,
+     74
+    ]
+   ],
+   "speed": [
+    8,
+    20
+   ],
+   "size": [
+    1,
+    2
+   ],
+   "sway": 14
+  }
+ ],
+ "foreground": {
+  "id": "fg",
+  "file": "layer_fg.png",
+  "parallax": 1.38,
+  "y": 0
+ },
+ "label": "THRONE HALL OF JADE CHAINS",
+ "accent": [
+  110,
+  240,
+  160
+ ],
+ "shadow": [
+  2,
+  6,
+  4
+ ],
+ "music_hint": "crimson_sanctum"
+}

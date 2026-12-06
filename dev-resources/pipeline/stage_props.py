@@ -427,6 +427,7 @@ def p_lancet_window_frame(cx, y_base, z, hw, spring, peak, mat="chapel_stone", d
 
 def p_rubble(n, area, seed, mat="rubble", size=(0.15, 0.55), y=0.0):
     r = np.random.default_rng(seed)
+    area = (min(area[0], area[1]), max(area[0], area[1]), min(area[2], area[3]), max(area[2], area[3]))
     out = []
     for k in range(n):
         s = r.uniform(*size)
