@@ -18,7 +18,7 @@ This repository contains a videogame development project.
 **Size constraints:** not more than 3 GB stored in the repository.
 **Launching from:** ibt.py, as the main file (assuming the OS has Python installed)
 **Extra resources in the repository:** 1) The base 3D models, textured and rigged (not a part of the game but as development resources) with any other related data that is not a part of game resources, 2) The concepts (references and key artworks, serving as a reference of visual designs only)
-**Current Implementation:** Minimal, with just two modes: Player vs CPU, CPU vs CPU. The implementation can be described as a demo version of a larger project, or a free distributed version of shareware videogame.
+**Current Implementation:** Minimal, with just two modes: Player vs CPU, CPU vs CPU; up to 17 characters, up to 8 stages in total. The implementation can be described as a demo version of a larger project, or a free distributed version of shareware videogame.
 
 
 # Developer's memo:
