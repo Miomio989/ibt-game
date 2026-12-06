@@ -137,6 +137,14 @@ class MaterialSpec:
     outline_color: Tuple[float, float, float] = (0.10, 0.06, 0.09)
     mat_group: int = 0
 
+    def __post_init__(self):
+        # Production texture finishing pass (painterly detail merge, vibrance grade, rebuilt normal maps).
+        try:
+            import texture_refine as _tr
+        except ImportError:
+            return
+        _tr.refine_material(self)
+
 
 @dataclass
 class MeshPart:
