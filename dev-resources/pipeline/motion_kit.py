@@ -334,6 +334,13 @@ def weapon_tip(frames_i, char_id, rig):
         "song_haeun": np.array([0.0, 0.94, 0.0]),
         "kwon_yoojin": np.array([0.0, -0.26, 0.12]),
         "lim_dohee": np.array([0.0, 1.44, 0.0]),
+        "jo_ayoung": np.array([0.0, 0.78, 0.0]),
+        "moon_garam": np.array([0.0, 1.42, 0.0]),
+        "jang_soyeon": np.array([0.0, 1.08, 0.0]),
+        "yoo_eunchae": np.array([0.0, 0.72, 0.0]),
+        "heo_jihye": np.array([0.0, 0.96, 0.0]),
+        "cha_hyejin": np.array([0.0, 1.04, 0.0]),
+        "oh_seryeong": np.array([0.0, 1.38, 0.0]),
     }
     loc = tips.get(char_id, np.array([0.0, 0.60, 0.0]))
     return Pw[wi] + Rw[wi] @ loc

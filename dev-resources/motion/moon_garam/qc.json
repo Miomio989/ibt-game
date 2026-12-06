@@ -1,0 +1,360 @@
+{
+ "idle": {
+  "frames": 24,
+  "fps": 12,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 38.6,
+   "max_elbow": 66.2,
+   "max_wrist_r": 88.6,
+   "max_wrist_l": 84.0,
+   "max_grip_slack": 16.6,
+   "max_spine_twist": 10.6,
+   "max_body_ang_speed_dps": 5.0,
+   "loop_seam_deg": 0.8
+  },
+  "warnings": []
+ },
+ "walk_fwd": {
+  "frames": 16,
+  "fps": 16,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 41.6,
+   "max_knee_flex": 68.4,
+   "max_elbow": 63.4,
+   "max_wrist_r": 87.0,
+   "max_wrist_l": 84.8,
+   "max_grip_slack": 15.0,
+   "max_spine_twist": 16.9,
+   "max_body_ang_speed_dps": 450.0,
+   "loop_seam_deg": 16.2
+  },
+  "warnings": []
+ },
+ "walk_back": {
+  "frames": 16,
+  "fps": 16,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 34.7,
+   "max_knee_flex": 67.6,
+   "max_elbow": 63.4,
+   "max_wrist_r": 87.0,
+   "max_wrist_l": 84.8,
+   "max_grip_slack": 15.0,
+   "max_spine_twist": 16.9,
+   "max_body_ang_speed_dps": 340.0,
+   "loop_seam_deg": 17.5
+  },
+  "warnings": []
+ },
+ "dash_fwd": {
+  "frames": 12,
+  "fps": 26,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 104.3,
+   "max_elbow": 71.7,
+   "max_wrist_r": 90.7,
+   "max_wrist_l": 92.6,
+   "max_grip_slack": 18.7,
+   "max_spine_twist": 15.1,
+   "max_body_ang_speed_dps": 956.0
+  },
+  "warnings": []
+ },
+ "backstep": {
+  "frames": 8,
+  "fps": 28,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 69.5,
+   "max_elbow": 63.3,
+   "max_wrist_r": 88.8,
+   "max_wrist_l": 85.5,
+   "max_grip_slack": 16.8,
+   "max_spine_twist": 11.7,
+   "max_body_ang_speed_dps": 644.0
+  },
+  "warnings": []
+ },
+ "jump": {
+  "frames": 16,
+  "fps": 27,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 90.5,
+   "max_elbow": 76.7,
+   "max_wrist_r": 93.6,
+   "max_wrist_l": 93.7,
+   "max_grip_slack": 21.6,
+   "max_spine_twist": 12.0,
+   "max_body_ang_speed_dps": 363.0
+  },
+  "warnings": []
+ },
+ "crouch": {
+  "frames": 10,
+  "fps": 20,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 106.9,
+   "max_elbow": 64.4,
+   "max_wrist_r": 86.6,
+   "max_wrist_l": 97.4,
+   "max_grip_slack": 14.6,
+   "max_spine_twist": 16.0,
+   "max_body_ang_speed_dps": 979.0,
+   "loop_seam_deg": 67.0
+  },
+  "warnings": []
+ },
+ "guard": {
+  "frames": 10,
+  "fps": 20,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 58.2,
+   "max_elbow": 69.3,
+   "max_wrist_r": 89.4,
+   "max_wrist_l": 96.2,
+   "max_grip_slack": 17.4,
+   "max_spine_twist": 14.0,
+   "max_body_ang_speed_dps": 423.0,
+   "loop_seam_deg": 44.0
+  },
+  "warnings": []
+ },
+ "hitstun": {
+  "frames": 8,
+  "fps": 20,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 57.7,
+   "max_elbow": 81.2,
+   "max_wrist_r": 98.2,
+   "max_wrist_l": 83.7,
+   "max_grip_slack": 26.2,
+   "max_spine_twist": 14.0,
+   "max_body_ang_speed_dps": 753.0
+  },
+  "warnings": []
+ },
+ "knockdown": {
+  "frames": 24,
+  "fps": 24,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 133.0,
+   "max_elbow": 84.3,
+   "max_wrist_r": 98.0,
+   "max_wrist_l": 20.0,
+   "max_grip_slack": 26.0,
+   "max_spine_twist": 29.0,
+   "max_body_ang_speed_dps": 1115.0
+  },
+  "warnings": []
+ },
+ "victory": {
+  "frames": 28,
+  "fps": 14,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 36.9,
+   "max_elbow": 93.3,
+   "max_wrist_r": 100.2,
+   "max_wrist_l": 74.0,
+   "max_grip_slack": 28.2,
+   "max_spine_twist": 17.9,
+   "max_body_ang_speed_dps": 79.0
+  },
+  "warnings": []
+ },
+ "attack_light": {
+  "frames": 14,
+  "fps": 30,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.01,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 60.6,
+   "max_knee_flex": 71.9,
+   "max_elbow": 101.5,
+   "max_wrist_r": 86.6,
+   "max_wrist_l": 83.7,
+   "max_grip_slack": 14.6,
+   "max_spine_twist": 22.0,
+   "max_body_ang_speed_dps": 1200.0,
+   "active_tip_forward_m": 1.64,
+   "active_tip_height_m": [
+    0.79,
+    0.96
+   ]
+  },
+  "warnings": []
+ },
+ "attack_heavy": {
+  "frames": 20,
+  "fps": 30,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 4.7,
+   "max_knee_flex": 60.6,
+   "max_elbow": 69.5,
+   "max_wrist_r": 90.8,
+   "max_wrist_l": 83.8,
+   "max_grip_slack": 18.8,
+   "max_spine_twist": 10.0,
+   "max_body_ang_speed_dps": 787.0,
+   "active_tip_forward_m": -0.38,
+   "active_tip_height_m": [
+    0.29,
+    0.41
+   ]
+  },
+  "warnings": []
+ },
+ "attack_launcher": {
+  "frames": 20,
+  "fps": 30,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 15.0,
+   "max_knee_flex": 112.7,
+   "max_elbow": 95.8,
+   "max_wrist_r": 86.6,
+   "max_wrist_l": 83.7,
+   "max_grip_slack": 14.6,
+   "max_spine_twist": 18.0,
+   "max_body_ang_speed_dps": 972.0,
+   "active_tip_forward_m": 1.78,
+   "active_tip_height_m": [
+    0.42,
+    3.18
+   ]
+  },
+  "warnings": []
+ },
+ "attack_air": {
+  "frames": 14,
+  "fps": 30,
+  "metrics": {
+   "min_sole_y_mm": 27.2,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 108.7,
+   "max_elbow": 92.1,
+   "max_wrist_r": 81.5,
+   "max_wrist_l": 81.4,
+   "max_grip_slack": 9.5,
+   "max_spine_twist": 12.0,
+   "max_body_ang_speed_dps": 2222.0,
+   "active_tip_forward_m": 2.05,
+   "active_tip_height_m": [
+    -0.64,
+    0.98
+   ]
+  },
+  "warnings": []
+ },
+ "special_1": {
+  "frames": 26,
+  "fps": 30,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 69.7,
+   "max_elbow": 74.5,
+   "max_wrist_r": 91.6,
+   "max_wrist_l": 101.1,
+   "max_grip_slack": 19.6,
+   "max_spine_twist": 10.0,
+   "max_body_ang_speed_dps": 786.0,
+   "active_tip_forward_m": 0.27,
+   "active_tip_height_m": [
+    1.14,
+    1.53
+   ]
+  },
+  "warnings": []
+ },
+ "super_art": {
+  "frames": 32,
+  "fps": 30,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.02,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 111.3,
+   "max_elbow": 95.8,
+   "max_wrist_r": 86.6,
+   "max_wrist_l": 84.7,
+   "max_grip_slack": 14.6,
+   "max_spine_twist": 19.6,
+   "max_body_ang_speed_dps": 5314.0,
+   "active_tip_forward_m": 1.61,
+   "active_tip_height_m": [
+    -0.79,
+    3.53
+   ]
+  },
+  "warnings": []
+ }
+}

@@ -1349,3 +1349,22 @@ def build_kwon_yoojin() -> e3d.RiggedCharacter3D:
 
 def build_lim_dohee() -> e3d.RiggedCharacter3D:
     return _v8r.build_lim_dohee()
+
+
+import char_v9_roster as _v9r
+
+
+def build_jo_ayoung() -> e3d.RiggedCharacter3D:
+    return _v9r.build_jo_ayoung()
+
+
+def build_moon_garam() -> e3d.RiggedCharacter3D:
+    return _v9r.build_moon_garam()
+
+
+def build_jang_soyeon() -> e3d.RiggedCharacter3D:
+    return _v9r.build_jang_soyeon()
+
+
+def build_yoo_eunchae() -> e3d.RiggedCharacter3D:
+    return _v9r.build_yoo_eunchae()

@@ -33,13 +33,20 @@ _STYLE = {
     "song": dict(hip_s=1.06, waist_c=0.89),
     "kwon": dict(hip_s=1.07, waist_c=0.88),
     "lim":  dict(hip_s=1.09, waist_c=0.89),
+    "jo":   dict(hip_s=1.06, waist_c=0.87),
+    "moon": dict(hip_s=1.07, waist_c=0.90),
+    "jang": dict(hip_s=1.09, waist_c=0.86),
+    "yoo":  dict(hip_s=1.06, waist_c=0.89),
+    "heo":  dict(hip_s=1.08, waist_c=0.87),
+    "cha":  dict(hip_s=1.09, waist_c=0.85),
+    "oh":   dict(hip_s=1.05, waist_c=0.90),
 }
 
 
 def _profile(style: str):
     c = _STYLE[style]
     hs, wc = c["hip_s"], c["waist_c"]
-    rx = np.array([0.156 * hs, 0.168 * hs, 0.162 * hs, 0.132, 0.098 * wc, 0.112, 0.128, 0.138, 0.144, 0.148, 0.138, 0.054, 0.0325, 0.0315], np.float32)
+    rx = np.array([0.151 * hs, 0.162 * hs, 0.156 * hs, 0.129, 0.098 * wc, 0.113, 0.130, 0.140, 0.146, 0.150, 0.140, 0.054, 0.0325, 0.0315], np.float32)
     rzf = np.array([0.098 * hs, 0.105 * hs, 0.103 * hs, 0.090, 0.074 * wc, 0.082, 0.092, 0.100, 0.095, 0.083, 0.064, 0.040, 0.0330, 0.0320], np.float32)
     rzb = np.array([0.112 * hs, 0.130 * hs, 0.120 * hs, 0.096, 0.072 * wc, 0.080, 0.088, 0.094, 0.093, 0.086, 0.068, 0.042, 0.0338, 0.0330], np.float32)
     zc = np.array([-0.012, -0.014, -0.008, 0.004, 0.013, 0.009, 0.004, 0.002, 0.0, -0.003, -0.006, -0.009, -0.013, -0.018], np.float32)

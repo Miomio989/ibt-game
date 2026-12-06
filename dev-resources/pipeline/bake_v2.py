@@ -33,6 +33,10 @@ RIM_COLORS = {
     "song_haeun": (0.72, 0.90, 1.00),
     "kwon_yoojin": (0.64, 1.00, 0.44),
     "lim_dohee": (1.00, 0.62, 0.50),
+    "jo_ayoung": (0.76, 0.96, 1.00),
+    "moon_garam": (1.00, 0.68, 0.40),
+    "jang_soyeon": (1.00, 0.84, 0.46),
+    "yoo_eunchae": (1.00, 0.94, 0.78),
 }
 
 TPOSE_FRAMING = {
@@ -46,6 +50,10 @@ TPOSE_FRAMING = {
     "song_haeun": (2.58, 1.08, -0.02),
     "kwon_yoojin": (2.28, 0.94, 0.00),
     "lim_dohee": (3.08, 1.28, -0.08),
+    "jo_ayoung": (2.56, 1.06, -0.02),
+    "moon_garam": (3.18, 1.34, -0.08),
+    "jang_soyeon": (2.86, 1.18, -0.05),
+    "yoo_eunchae": (2.68, 1.10, 0.04),
 }
 
 import numpy as np
@@ -402,6 +410,75 @@ PORTRAIT_SPECS = {
         hud=dict(
             expr="fierce", yaw=20.0, cam=(0.05, 1.540, 0.72), tgt=(0.0, 1.506, 0.0), fov=24.0,
             pose={"chest": (2.0, 5.0, -1.5), "head": (4.5, -12.0, 2.5), "hair_b1": (6.0, -6.0, 4.0)},
+        ),
+    ),
+    "jo_ayoung": dict(
+        theme=(42, 164, 188), accent=(255, 224, 112),
+        cut=dict(
+            expr="smirk", yaw=22.0, cam=(0.08, 1.43, 1.40), tgt=(-0.01, 1.34, 0.0), fov=28.0,
+            pose={
+                "pelvis": (0.0, -8.0, 0.0), "spine_lower": (2.0, 4.0, 1.5), "chest": (3.0, 6.0, -2.0),
+                "neck": (-1.0, -3.0, 1.0), "head": (4.0, -14.0, 3.0),
+                "shoulder_r": (0.0, 0.0, 4.0), "upper_arm_r": (-22.0, -12.0, -10.0), "forearm_r": (-52.0, 14.0, 10.0),
+                "weapon_root": (12.0, 12.0, -18.0),
+                "shoulder_l": (0.0, 0.0, -4.0), "upper_arm_l": (-18.0, 16.0, 12.0), "forearm_l": (-56.0, -12.0, -8.0),
+                "hair_b1": (7.0, -6.0, 4.0),
+            },
+        ),
+        hud=dict(
+            expr="smirk", yaw=20.0, cam=(0.05, 1.545, 0.74), tgt=(0.0, 1.512, 0.0), fov=25.0,
+            pose={"chest": (2.0, 5.0, -1.5), "head": (4.0, -12.0, 2.5)},
+        ),
+    ),
+    "moon_garam": dict(
+        theme=(196, 62, 26), accent=(255, 188, 72),
+        cut=dict(
+            expr="smirk", yaw=22.0, cam=(0.08, 1.43, 1.40), tgt=(-0.01, 1.34, 0.0), fov=28.0,
+            pose={
+                "pelvis": (0.0, -8.0, 0.0), "spine_lower": (2.0, 5.0, 1.0), "chest": (3.0, 7.0, -2.0),
+                "neck": (-1.0, -3.0, 1.0), "head": (4.0, -14.0, 2.5),
+                "shoulder_r": (0.0, 0.0, 4.0), "upper_arm_r": (14.0, -8.0, -6.0), "forearm_r": (-36.0, 12.0, 8.0),
+                "weapon_root": (-8.0, 14.0, -18.0),
+                "shoulder_l": (0.0, 0.0, -4.0), "upper_arm_l": (-32.0, 18.0, 16.0), "forearm_l": (-68.0, -14.0, -10.0),
+            },
+        ),
+        hud=dict(
+            expr="smirk", yaw=20.0, cam=(0.05, 1.545, 0.74), tgt=(0.0, 1.512, 0.0), fov=25.0,
+            pose={"chest": (2.0, 5.0, -1.5), "head": (4.0, -12.0, 2.5)},
+        ),
+    ),
+    "jang_soyeon": dict(
+        theme=(196, 108, 22), accent=(255, 222, 92),
+        cut=dict(
+            expr="fierce", yaw=24.0, cam=(0.08, 1.43, 1.40), tgt=(-0.01, 1.34, 0.0), fov=28.0,
+            pose={
+                "pelvis": (0.0, -10.0, 0.0), "spine_lower": (3.0, 6.0, 1.5), "chest": (4.0, 8.0, -2.0),
+                "neck": (-1.0, -3.0, 1.0), "head": (4.5, -16.0, 2.5),
+                "shoulder_r": (0.0, 0.0, 4.0), "upper_arm_r": (-16.0, -12.0, -8.0), "forearm_r": (-52.0, 14.0, 10.0),
+                "weapon_root": (12.0, 14.0, -22.0),
+                "shoulder_l": (0.0, 0.0, -4.0), "upper_arm_l": (-28.0, 18.0, 12.0), "forearm_l": (-74.0, -16.0, -10.0),
+                "hair_b1": (8.0, -6.0, 5.0),
+            },
+        ),
+        hud=dict(
+            expr="fierce", yaw=20.0, cam=(0.05, 1.540, 0.72), tgt=(0.0, 1.506, 0.0), fov=24.0,
+            pose={"chest": (2.0, 5.0, -1.5), "head": (4.5, -12.0, 2.5)},
+        ),
+    ),
+    "yoo_eunchae": dict(
+        theme=(152, 138, 114), accent=(255, 232, 166),
+        cut=dict(
+            expr="neutral", yaw=-22.0, cam=(-0.08, 1.43, 1.42), tgt=(-0.01, 1.34, 0.0), fov=28.0,
+            pose={
+                "pelvis": (0.0, 8.0, 0.0), "spine_lower": (1.0, -4.0, -1.0), "chest": (2.0, -6.0, 1.5),
+                "neck": (-1.0, 3.0, -1.0), "head": (4.0, 14.0, -2.0),
+                "shoulder_r": (0.0, 0.0, 4.0), "upper_arm_r": (-30.0, -20.0, -10.0), "forearm_r": (-76.0, 16.0, 12.0),
+                "shoulder_l": (0.0, 0.0, -4.0), "upper_arm_l": (-46.0, 12.0, 24.0), "forearm_l": (-18.0, -8.0, -6.0),
+            },
+        ),
+        hud=dict(
+            expr="neutral", yaw=-18.0, cam=(-0.05, 1.540, 0.72), tgt=(0.0, 1.506, 0.0), fov=24.0,
+            pose={"chest": (1.5, -4.0, 1.0), "head": (4.0, 11.0, -1.5)},
         ),
     ),
 }

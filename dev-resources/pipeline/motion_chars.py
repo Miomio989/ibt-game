@@ -25,8 +25,8 @@ class Ch:
 def make_char(cid, solver):
     ch = Ch()
     ch.id = cid
-    ch.yeon = cid in ("baek_yeonhwa", "shin_ahrin", "kwon_yoojin")
-    ch.dual = cid in ("han_chaeryeon", "shin_ahrin", "kang_yeseul", "song_haeun", "kwon_yoojin")
+    ch.yeon = cid in ("baek_yeonhwa", "shin_ahrin", "kwon_yoojin", "jang_soyeon", "heo_jihye", "cha_hyejin")
+    ch.dual = cid in ("han_chaeryeon", "shin_ahrin", "kang_yeseul", "song_haeun", "kwon_yoojin", "jo_ayoung", "jang_soyeon", "yoo_eunchae", "heo_jihye", "cha_hyejin")
     ch.lm_base = 0.0 if ch.dual else 1.0
     if cid == "baek_yeonhwa":
         ch.fr, ch.fl = (-0.19, -0.12, -22.0), (0.14, 0.24, -5.0)
@@ -86,6 +86,34 @@ def make_char(cid, solver):
         ch.pr, ch.cr, ch.hr = (-28.0, 4.0, 0.0), (-18.0, 5.0, 0.0), (12.0, 2.0, -1.0)
         ch.wh, ch.hl = (-34.0, -68.0, 0.38), (-8.0, -10.0, 0.44)
         ch.roll = 0.0
+    elif cid == "jo_ayoung":
+        # Buoyant playful Prism Moth Star-Mage hover-poise (wand held gracefully forward, left hand expressive!)
+        ch.fr, ch.fl = (-0.15, -0.14, -18.0), (0.14, 0.22, -4.0)
+        ch.pel = (-0.01, 0.858, 0.04)
+        ch.pr, ch.cr, ch.hr = (-18.0, 2.0, 0.0), (-12.0, 3.0, -2.0), (10.0, 3.0, 3.0)
+        ch.wh, ch.hl = (-24.0, -14.0, 0.40), (26.0, 18.0, 0.36)
+        ch.roll = 0.0
+    elif cid == "moon_garam":
+        # Energetic planted Obsidian Flame Greatsword two-handed warrior stance!
+        ch.fr, ch.fl = (-0.21, -0.18, -26.0), (0.16, 0.26, -6.0)
+        ch.pel = (-0.02, 0.822, 0.05)
+        ch.pr, ch.cr, ch.hr = (-28.0, 7.0, 0.0), (-18.0, 8.0, 1.0), (12.0, 3.0, -2.0)
+        ch.wh, ch.hl = (-34.0, -60.0, 0.38), (-6.0, -16.0, 0.44)
+        ch.roll = 0.0
+    elif cid == "jang_soyeon":
+        # Low predatory Kalaripayattu / Solar Temple Dancer crouch-poise with curved Talwar swept low!
+        ch.fr, ch.fl = (-0.22, -0.22, -30.0), (0.16, 0.28, -8.0)
+        ch.pel = (-0.02, 0.788, 0.06)
+        ch.pr, ch.cr, ch.hr = (-30.0, 12.0, 0.0), (-20.0, 14.0, 2.0), (14.0, 4.0, -2.0)
+        ch.wh, ch.hl = (-36.0, -22.0, 0.42), (24.0, 12.0, 0.38)
+        ch.roll = 10.0
+    elif cid == "yoo_eunchae":
+        # Poised Recurve Archer stance: left bow arm extended forward aiming, right hand near cheek drawing arrow!
+        ch.fr, ch.fl = (-0.18, -0.18, -24.0), (0.14, 0.26, -6.0)
+        ch.pel = (-0.01, 0.846, 0.04)
+        ch.pr, ch.cr, ch.hr = (-32.0, 2.0, 0.0), (-22.0, 3.0, -1.0), (16.0, 2.0, 1.0)
+        ch.wh, ch.hl = (-26.0, 18.0, 0.34), (10.0, 14.0, 0.48)
+        ch.roll = 0.0
     else:  # shin_ahrin
         ch.fr, ch.fl = (-0.20, -0.18, -28.0), (0.15, 0.28, -8.0)
         ch.pel = (-0.02, 0.798, 0.06)
@@ -110,6 +138,12 @@ def make_char(cid, solver):
         ch.ax0 = (-4.0, 28.0)
     elif cid == "kwon_yoojin":
         ch.ax0 = (4.0, 14.0)
+    elif cid == "jo_ayoung":
+        ch.ax0 = (-6.0, 48.0)
+    elif cid == "jang_soyeon":
+        ch.ax0 = (14.0, 22.0)
+    elif cid == "yoo_eunchae":
+        ch.ax0 = (4.0, 2.0)
     else:
         ch.ax0 = (math.atan2(d[0], d[2]) * R2D, math.asin(np.clip(d[1] / ch.lg0, -0.99, 0.99)) * R2D)
     ch.B = dict(pel=ch.pel, pr=ch.pr, cr=ch.cr, hr=ch.hr, wh=ch.wh, hl=ch.hl, wa=(ch.ax0[0], ch.ax0[1], ch.roll),
@@ -1417,6 +1451,229 @@ def lim_super(ch):
     return seol_super(ch)
 
 
+
+# =================================================================== ATTACKS: JO A-YOUNG (Prism Moth Star-Mage)
+def jo_light(ch):
+    """Starlight Wand Flick: buoyant playful arc of prism dust."""
+    return song_light(ch)
+
+
+def jo_heavy(ch):
+    """Moth-Wing Star Sweep: graceful spinning wand flourish scattering starlight."""
+    return song_heavy(ch)
+
+
+def jo_launcher(ch):
+    """Rising Star-Bloom: whimsical upward star-scepter lift."""
+    return kang_launcher(ch)
+
+
+def jo_air(ch):
+    """Flutter Star-Drop: airy midair diagonal wand slash."""
+    return kang_air(ch)
+
+
+def jo_special(ch):
+    """Prism Starlight Cast: twirls Golden Star Scepter overhead and thrusts forward firing homing Star Orbs!"""
+    n = 24
+    a = Anim("special_1", n, 30)
+    a.active = (8, 15)
+    feet0(a, ch, -2, 36)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        5: dict(pel=(P[0], 0.87, P[2] - 0.06), pr=(-34, 2, 2), cr=(-36, 3, 3), hr=(10, 2, -2),
+                wh=(-40, 38, 0.42), wa=(-14, 62, 0), hl=(36, 26, 0.38)),
+        10: dict(pel=(P[0], 0.86, P[2] + 0.12), pr=(24, 6, -2), cr=(32, 8, -2), hr=(-10, 2, 2),
+                 wh=(12, 18, 0.50), wa=(4, 14, 0), hl=(-18, 22, 0.40)),
+        15: dict(pel=(P[0], 0.87, P[2] + 0.10), pr=(18, 4, -1), cr=(24, 6, -1),
+                 wh=(16, 24, 0.48), wa=(8, 20, 0), hl=(-12, 18, 0.38)),
+        23: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 6, "smirk"), (7, 16, "attack"), (17, 23, "smirk")]
+    return a
+
+
+def jo_super(ch):
+    """ASTRAL PRISM SUPERNOVA: radiant high-sky scepter invocation unleashing a barrage of prism stars!"""
+    return kang_super(ch)
+
+
+# =================================================================== ATTACKS: MOON GA-RAM (Obsidian Flame Greatsword Knight)
+def moon_light(ch):
+    """Ember Cross-Cut: forceful forward diagonal greatsword slash."""
+    return yeon_light(ch)
+
+
+def moon_heavy(ch):
+    """Infernal Overhead Flamberge Cleave: towering two-handed molten greatsword slam!"""
+    return seo_heavy(ch)
+
+
+def moon_launcher(ch):
+    """Volcanic Rising Fang: earth-ripping ascending flame greatsword uppercut!"""
+    return yeon_launcher(ch)
+
+
+def moon_air(ch):
+    """Meteor Flame Drop: heavy downward aerial greatsword chop."""
+    return yeon_air(ch)
+
+
+def moon_special(ch):
+    """Magma Ground-Wave: drives molten Flamberge into the earth sending a roaring Flame Wave across the floor!"""
+    n = 26
+    a = Anim("special_1", n, 30)
+    a.active = (10, 17)
+    feet0(a, ch, -2, 38)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        6: dict(pel=(P[0], 0.84, P[2] - 0.08), pr=(-40, -6, 2), cr=(-44, -10, 3), hr=(14, 2, 0),
+                **two(ch, wh=(-28, 48, 0.42), wa=(-6, 56, 0))),
+        11: dict(pel=(P[0], 0.72, P[2] + 0.14), pr=(30, 18, -2), cr=(38, 22, -2), hr=(-12, 4, 0),
+                 **two(ch, wh=(18, -28, 0.49), wa=(6, -34, 0))),
+        16: dict(pel=(P[0], 0.73, P[2] + 0.13), pr=(28, 16, -2), cr=(34, 20, -2),
+                 **two(ch, wh=(20, -32, 0.48), wa=(8, -38, 0))),
+        21: dict(pel=(P[0], 0.80, P[2] + 0.05), pr=(6, 8, 0), cr=(8, 8, 0),
+                 **two(ch, wh=(-12, -24, 0.42), wa=(-10, -20, 0))),
+        25: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 6, "smirk"), (7, 17, "attack"), (18, 25, "smirk")]
+    return a
+
+
+def moon_super(ch):
+    """CATACLYSM FLAMBERGE ECLIPSE: armored twin-cleave inferno rampage!"""
+    return yeon_super(ch)
+
+
+# =================================================================== ATTACKS: JANG SO-YEON (Solar Talwar Temple Dancer)
+def jang_light(ch):
+    """Sun-Flick Cut: blazing low-stance scimitar riposte."""
+    return song_light(ch)
+
+
+def jang_heavy(ch):
+    """Solar Scimitar Arc: wide acrobatic crouched talwar sweep!"""
+    return song_heavy(ch)
+
+
+def jang_launcher(ch):
+    """Rising Sunburst Upper: vaulting upward curved talwar cut."""
+    return shin_launcher(ch)
+
+
+def jang_air(ch):
+    """Golden Crescent Dive: spinning aerial talwar slash."""
+    return shin_air(ch)
+
+
+def jang_special(ch):
+    """Mirage Sun-Dancer Cyclone: blinding low-profile spinning scimitar rush through foes!"""
+    return shin_special(ch)
+
+
+def jang_super(ch):
+    """SURYA CHAKRA TEMPEST: dazzling multi-slash solar sword-dance inferno!"""
+    return shin_super(ch)
+
+
+# =================================================================== ATTACKS: YOO EUN-CHAE (Ivory Winged-Heel Recurve Archer)
+def yoo_light(ch):
+    """Wing-Step Bow Snap: swift close-quarters bow-limb whip & arrow jab."""
+    return song_light(ch)
+
+
+def yoo_heavy(ch):
+    """Seraphim Point-Blank Shot: steps back, draws recurve bow to full tension & fires a piercing golden shaft!"""
+    n = 20
+    a = Anim("attack_heavy", n, 30)
+    a.active = (8, 13)
+    feet0(a, ch, -2, 30)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        5: dict(pel=(P[0], 0.83, P[2] - 0.08), pr=(-44, 2, 1), cr=(-40, 2, 1), hr=(22, 2, 0),
+                wh=(-52, 22, 0.30), wa=(4, 4, 0), hl=(8, 18, 0.50)),
+        9: dict(pel=(P[0], 0.84, P[2] - 0.02), pr=(-34, 4, 0), cr=(-28, 4, 0), hr=(18, 2, 0),
+                wh=(-18, 20, 0.44), wa=(2, 2, 0), hl=(12, 22, 0.50)),
+        14: dict(pel=(P[0], 0.84, P[2] - 0.04), pr=(-30, 3, 0), cr=(-24, 3, 0),
+                 wh=(-28, 14, 0.38), wa=(4, 4, 0), hl=(10, 16, 0.48)),
+        19: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 5, "neutral"), (6, 13, "fierce"), (14, 19, "neutral")]
+    return a
+
+
+def yoo_launcher(ch):
+    """Hermes Rising Kick-Shot: graceful ascending bow-arc anti-air strike."""
+    return kang_launcher(ch)
+
+
+def yoo_air(ch):
+    """Skyward Feather Volley: poised aerial angled bow shot."""
+    return kang_air(ch)
+
+
+def yoo_special(ch):
+    """Ivory Piercing Arrow: full Olympic recurve bow draw loosing an armor-piercing golden shaft!"""
+    n = 24
+    a = Anim("special_1", n, 30)
+    a.active = (8, 15)
+    feet0(a, ch, -2, 36)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        6: dict(pel=(P[0], 0.82, P[2] - 0.10), pr=(-50, 2, 2), cr=(-48, 2, 2), hr=(26, 2, 0),
+                wh=(-58, 24, 0.28), wa=(2, 4, 0), hl=(6, 18, 0.52)),
+        10: dict(pel=(P[0], 0.84, P[2] - 0.01), pr=(-36, 4, 0), cr=(-32, 4, 0), hr=(18, 2, 0),
+                 wh=(-12, 22, 0.45), wa=(2, 2, 0), hl=(10, 24, 0.51)),
+        15: dict(pel=(P[0], 0.84, P[2] - 0.03), pr=(-32, 3, 0), cr=(-26, 3, 0),
+                 wh=(-24, 16, 0.40), wa=(4, 4, 0), hl=(10, 18, 0.49)),
+        23: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 6, "neutral"), (7, 16, "fierce"), (17, 23, "neutral")]
+    return a
+
+
+def yoo_super(ch):
+    """SERAPHIM ARROW RAIN: rapid multi-draw celestial archery barrage firing armor-piercing fan volleys!"""
+    n = 30
+    a = Anim("super_art", n, 30)
+    a.active = (7, 24)
+    feet0(a, ch, -2, 44)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        5: dict(pel=(P[0], 0.81, P[2] - 0.08), pr=(-48, 2, 2), cr=(-46, 2, 2), hr=(24, 2, 0),
+                wh=(-56, 26, 0.28), wa=(2, 16, 0), hl=(6, 26, 0.51)),
+        9: dict(pel=(P[0], 0.84, P[2] + 0.02), pr=(-34, 4, 0), cr=(-30, 4, 0), hr=(16, 2, 0),
+                wh=(-14, 26, 0.44), wa=(2, 14, 0), hl=(10, 30, 0.51)),
+        13: dict(pel=(P[0], 0.81, P[2] - 0.08), pr=(-48, 2, 2), cr=(-46, 2, 2), hr=(24, 2, 0),
+                 wh=(-56, 20, 0.28), wa=(2, 2, 0), hl=(6, 18, 0.51)),
+        17: dict(pel=(P[0], 0.84, P[2] + 0.04), pr=(-34, 4, 0), cr=(-30, 4, 0), hr=(16, 2, 0),
+                 wh=(-12, 18, 0.45), wa=(2, 0, 0), hl=(10, 20, 0.51)),
+        21: dict(pel=(P[0], 0.82, P[2] - 0.06), pr=(-48, 2, 2), cr=(-46, 2, 2), hr=(24, 2, 0),
+                 wh=(-56, 24, 0.28), wa=(2, 10, 0), hl=(6, 22, 0.51)),
+        24: dict(pel=(P[0], 0.84, P[2] + 0.05), pr=(-32, 4, 0), cr=(-28, 4, 0), hr=(16, 2, 0),
+                 wh=(-10, 22, 0.46), wa=(2, 8, 0), hl=(10, 24, 0.51)),
+        29: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 5, "fierce"), (6, 25, "attack"), (26, 29, "neutral")]
+    return a
+
+
 BUILDERS = {
     "baek_yeonhwa": BUILDERS_COMMON + [yeon_light, yeon_heavy, yeon_launcher, yeon_air, yeon_special, yeon_super],
     "yoon_seolrin": BUILDERS_COMMON + [seol_light, seol_heavy, seol_launcher, seol_air, seol_special, seol_super],
@@ -1428,4 +1685,8 @@ BUILDERS = {
     "song_haeun": BUILDERS_COMMON + [song_light, song_heavy, song_launcher, song_air, song_special, song_super],
     "kwon_yoojin": BUILDERS_COMMON + [kwon_light, kwon_heavy, kwon_launcher, kwon_air, kwon_special, kwon_super],
     "lim_dohee": BUILDERS_COMMON + [lim_light, lim_heavy, lim_launcher, lim_air, lim_special, lim_super],
+    "jo_ayoung": BUILDERS_COMMON + [jo_light, jo_heavy, jo_launcher, jo_air, jo_special, jo_super],
+    "moon_garam": BUILDERS_COMMON + [moon_light, moon_heavy, moon_launcher, moon_air, moon_special, moon_super],
+    "jang_soyeon": BUILDERS_COMMON + [jang_light, jang_heavy, jang_launcher, jang_air, jang_special, jang_super],
+    "yoo_eunchae": BUILDERS_COMMON + [yoo_light, yoo_heavy, yoo_launcher, yoo_air, yoo_special, yoo_super],
 }

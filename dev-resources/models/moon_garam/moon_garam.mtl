@@ -1,0 +1,102 @@
+# Material Library for Moon Ga-ram
+
+newmtl face
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_albedo.png
+map_Bump textures/face_normal.png
+
+newmtl face_attack
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_attack_albedo.png
+map_Bump textures/face_attack_normal.png
+
+newmtl face_hurt
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_hurt_albedo.png
+map_Bump textures/face_hurt_normal.png
+
+newmtl face_victory
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_victory_albedo.png
+map_Bump textures/face_victory_normal.png
+
+newmtl face_smirk
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_smirk_albedo.png
+map_Bump textures/face_smirk_normal.png
+
+newmtl face_fierce
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_fierce_albedo.png
+map_Bump textures/face_fierce_normal.png
+
+newmtl face_blink
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_blink_albedo.png
+map_Bump textures/face_blink_normal.png
+
+newmtl skin
+Kd 0.8784 0.6588 0.4941
+Ks 1.0000 0.9200 0.8400
+d 1.0000
+
+newmtl hair_snow
+Kd 1.0000 1.0000 1.0000
+Ks 0.9600 0.9800 1.0000
+d 1.0000
+map_Kd textures/hair_snow_albedo.png
+map_Bump textures/hair_snow_normal.png
+
+newmtl obsidian_cuirass
+Kd 1.0000 1.0000 1.0000
+Ks 0.9400 0.9600 1.0000
+d 1.0000
+map_Kd textures/obsidian_cuirass_albedo.png
+map_Bump textures/obsidian_cuirass_normal.png
+
+newmtl obsidian_plate
+Kd 0.1600 0.1700 0.2200
+Ks 0.9600 0.9800 1.0000
+d 1.0000
+map_Bump textures/obsidian_plate_normal.png
+
+newmtl navy_skirt
+Kd 0.1400 0.1500 0.2400
+Ks 0.7600 0.8000 0.9200
+d 1.0000
+
+newmtl ivory_cuff
+Kd 0.9000 0.8900 0.8600
+Ks 0.9600 0.9600 0.9800
+d 1.0000
+
+newmtl silver_trim
+Kd 0.8200 0.8500 0.9200
+Ks 1.0000 1.0000 1.0000
+d 1.0000
+
+newmtl sapphire_gem
+Kd 0.1800 0.4400 0.9600
+Ks 0.9200 0.9800 1.0000
+d 1.0000
+
+newmtl flame_blade
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9000 0.6800
+d 1.0000
+map_Kd textures/flame_blade_albedo.png
+map_Bump textures/flame_blade_normal.png
