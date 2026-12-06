@@ -1,0 +1,68 @@
+{
+  "stage_id": "lotus_rose_sanctum",
+  "name": "Sanctum of the Crimson Lotus Rose",
+  "subtitle": "Gilded Cathedral of the Immortal Blades",
+  "width": 1600,
+  "height": 768,
+  "ground_y": 670,
+  "left_bound": 130,
+  "right_bound": 1470,
+  "braziers": [
+    {
+      "x": 238,
+      "y": 532,
+      "scale": 1.08
+    },
+    {
+      "x": 448,
+      "y": 548,
+      "scale": 0.72
+    },
+    {
+      "x": 626,
+      "y": 556,
+      "scale": 0.44
+    },
+    {
+      "x": 1362,
+      "y": 532,
+      "scale": 1.08
+    },
+    {
+      "x": 1152,
+      "y": 548,
+      "scale": 0.72
+    },
+    {
+      "x": 974,
+      "y": 556,
+      "scale": 0.44
+    }
+  ],
+  "animated_layers": {
+    "godrays": {
+      "file": "anim_godrays.png",
+      "cols": 4,
+      "rows": 2,
+      "frames": 8,
+      "fps": 8,
+      "x": 800,
+      "y": 140,
+      "scale": 2.35
+    },
+    "braziers": {
+      "file": "anim_braziers.png",
+      "cols": 8,
+      "rows": 1,
+      "frames": 8,
+      "fps": 12
+    },
+    "embers": {
+      "file": "anim_embers.png",
+      "cols": 4,
+      "rows": 3,
+      "frames": 12,
+      "fps": 10
+    }
+  }
+}
