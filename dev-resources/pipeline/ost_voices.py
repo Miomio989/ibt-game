@@ -413,7 +413,7 @@ def kkwaenggwari(midi=84, vel=1.0, length=0.9, pan=0.3):
 
 
 # --------------------------------------------------------------------------- bass voices
-def reese(midi, dur, vel=1.0, cutoff=650.0, drive=2.2, detune=0.0065, mov=0.35, sub=0.8, phase_seed=0, accent=0.0):
+def reese(midi, dur, vel=1.0, cutoff=650.0, drive=2.2, detune=0.0065, mov=0.35, sub=0.8, phase_seed=0, accent=0.0, minor=False):
     """Reese bass: slowly beating detuned saws (an octave above the sub) -> moving LPF -> drive."""
     n = max(256, int(dur * SR))
     t = tvec(n)
@@ -434,6 +434,14 @@ def reese(midi, dur, vel=1.0, cutoff=650.0, drive=2.2, detune=0.0065, mov=0.35, 
     R = co.time_varying_lpf(R * 0.34, fc, reso=0.30)
     L = sat(L, drive)
     R = sat(R, drive)
+    if minor:
+        # a saw's 5th/10th/20th harmonics sit on the MAJOR third of the root and fight a minor chord: notch them
+        for k in (10, 20, 40):
+            fk = k * f0
+            if fk < SR * 0.42:
+                nb, na = signal.iirnotch(fk / (SR / 2), 3.5)
+                L = signal.lfilter(nb, na, L)
+                R = signal.lfilter(nb, na, R)
     s_sub = np.sin(TAU * f0 * t) * sub
     sub_env = 1.0 - np.exp(-t * 400.0)
     m = 0.5 * (L + R)
@@ -724,6 +732,21 @@ def impact(vel=1.0, tune=36.0, length=1.4):
 def reverse_swell(x, vel=1.0):
     y = x[::-1]
     return y * (np.linspace(0, 1, len(y)) ** 1.7)[:, None] * vel
+
+
+def tuned_snare(key_pc, seed=5):
+    """Snare whose tonal shell sits on the key's tonic (nearest to ~178 Hz) instead of an arbitrary pitch."""
+    midi = 50 + ((key_pc - 50) % 12)
+    return snare_break(1.0, seed=seed, pitch=mtof(midi) / 178.0)
+
+
+def tuned_toms(tonic):
+    """Four toms outlining the minor/major triad around the tonic (5th below, 3rd below, tonic, 5th below tonic)."""
+    return [tom(mtof(m), 1.0) for m in (tonic - 5, tonic - 9, tonic - 12, tonic - 17)]
+
+
+def tuned_clanks(tonic):
+    return [clank(mtof(tonic + 12 + o), 1.0, pan=p, seed=i) for i, (o, p) in enumerate(((0, -0.4), (7, 0.4), (12, 0.1)))]
 
 
 def master_loop(x, target_rms_db=-13.5, pad_s=1.5):

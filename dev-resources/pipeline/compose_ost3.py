@@ -101,15 +101,14 @@ def compose():
     rng = np.random.default_rng(130)
     B = {k: v.new_bus(N) for k in ("kick", "drums", "bass", "lead", "gaya", "pad", "stab", "perc", "fx")}
     kick = v.kick_break(1.0, tune=53.0)
-    snare = v.snare_break(1.0, seed=5)
-    snare_b = v.snare_break(1.0, seed=6, pitch=1.05)
+    snares = {t: (v.tuned_snare(k, 5), v.tuned_snare(k, 6)) for t, k in ((64, 4), (67, 7), (66, 6))}
     ghosts = [v.snare_break(1.0, ghost=True, seed=40 + i) for i in range(3)]
     clapx = v.clap(1.0)
     hat_c = [co.synth_hihat(0.6, False, 0.2, seed=41), co.synth_hihat(0.6, False, -0.15, seed=43)]
     hat_o = co.synth_hihat(0.8, True, -0.2, seed=42)
     ride = v.ride(1.0)
     crash = co.synth_crash(0.9)
-    toms = [v.tom(f, 1.0) for f in (205.0, 165.0, 130.0, 100.0)]
+    toms_by = {t: v.tuned_toms(t) for t in (64, 67, 66)}
     bell_e, bell_c = co.synth_temple_bell(52, 0.85), co.synth_temple_bell(55, 0.85)
     jlow, jhigh = v.janggu("low"), v.janggu("high")
     kkw = v.kkwaenggwari(88)
@@ -128,6 +127,8 @@ def compose():
         sec = section(bar)
         chord = PROG[bar]
         key_pc, tonic = key_info(bar)
+        snare, snare_b = snares[tonic]
+        toms = toms_by[tonic]
         vc = voicings[bar]
         b8 = bar % 8
         fill = (b8 == 7 and sec != "bridge") or (sec == "bridge" and b8 >= 6)
@@ -248,6 +249,7 @@ def compose():
 
         # --------------------------------------------------------------- bass
         rb = v.bass_midi(chord, 28)
+        minor = v.is_minor(chord)
         if sec in ("A", "B", "climax", "outro"):
             pat = BASS_PATS[bar % 2]
             cutoff = 560 + 380 * math.sin(bar / 3.0) + (520 if sec in ("B", "climax") else 0)
@@ -259,7 +261,7 @@ def compose():
                 vel = 0.82 + 0.12 * (st % 4 == 2) + rng.uniform(-0.05, 0.05)
                 put("bass", P(st), v.reese(rb + iv, ln * STEP * 0.96, vel, cutoff=cutoff,
                                            detune=0.0065 + 0.002 * (sec == "climax"), mov=0.3 + 0.1 * (bar % 4),
-                                           phase_seed=bar, accent=0.6 * (st == 0)))
+                                           phase_seed=bar, accent=0.6 * (st == 0), minor=minor))
         if sec == "intro" and bar >= 4:
             put("bass", P(0, 0, False), v.reese(rb, BAR * 1.0, 0.75, cutoff=240 + 70 * (bar - 4), detune=0.004, mov=0.2, phase_seed=bar), 0.9)
         if sec == "bridge":
