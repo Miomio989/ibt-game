@@ -1,0 +1,146 @@
+{
+ "id": "drowned_banyan_shrine",
+ "name": "Drowned Shrine of the Thousand Roots",
+ "order": 3,
+ "stage_width": 2300,
+ "ground_y": 670,
+ "horizon_y": 468,
+ "layers": [
+  {
+   "id": "sky",
+   "file": "layer_sky.jpg",
+   "parallax": 0.04,
+   "y": 0,
+   "opaque": true
+  },
+  {
+   "id": "far",
+   "file": "layer_far.png",
+   "parallax": 0.12,
+   "y": 0
+  },
+  {
+   "id": "shafts",
+   "anim": "shafts",
+   "parallax": 0.2,
+   "blend": "add",
+   "x": 0,
+   "y": 0,
+   "premult": true,
+   "scale": 4.044,
+   "alpha": 0.55
+  },
+  {
+   "id": "floor",
+   "file": "layer_floor.jpg",
+   "parallax": 1.0,
+   "y": 487,
+   "opaque": true
+  },
+  {
+   "id": "mid",
+   "file": "layer_mid.png",
+   "parallax": 0.34,
+   "y": 0
+  },
+  {
+   "id": "row",
+   "file": "layer_row.png",
+   "parallax": 0.68,
+   "y": 0
+  },
+  {
+   "id": "mist",
+   "anim": "mist",
+   "parallax": 0.5,
+   "blend": "alpha",
+   "x": 0,
+   "y": 0,
+   "premult": true,
+   "scale": 4.773,
+   "alpha": 0.5
+  }
+ ],
+ "animated": {
+  "shafts": {
+   "file": "anim_shafts.png",
+   "frames": 6,
+   "cols": 3,
+   "rows": 2,
+   "fps": 3
+  },
+  "mist": {
+   "file": "anim_mist.png",
+   "frames": 6,
+   "cols": 3,
+   "rows": 2,
+   "fps": 3
+  }
+ },
+ "emitters": [],
+ "particles": [
+  {
+   "kind": "firefly",
+   "count": 70,
+   "colors": [
+    [
+     225,
+     255,
+     140
+    ],
+    [
+     170,
+     255,
+     200
+    ]
+   ],
+   "speed": [
+    6,
+    20
+   ],
+   "size": [
+    1.6,
+    3.6
+   ],
+   "sway": 40
+  },
+  {
+   "kind": "mote",
+   "count": 40,
+   "colors": [
+    [
+     190,
+     240,
+     210
+    ]
+   ],
+   "speed": [
+    4,
+    12
+   ],
+   "size": [
+    1,
+    2.2
+   ],
+   "sway": 18
+  }
+ ],
+ "foreground": {
+  "id": "fg",
+  "file": "layer_fg.png",
+  "parallax": 1.38,
+  "y": 0
+ },
+ "label": "DROWNED SHRINE OF THE THOUSAND ROOTS",
+ "accent": [
+  120,
+  230,
+  190
+ ],
+ "shadow": [
+  3,
+  12,
+  12
+ ],
+ "music_hint": "jade_serpent"
+}

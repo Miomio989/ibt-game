@@ -442,7 +442,51 @@ def floor_y_to_z(y_px=670, w=1366):
     for _ in range(40):
         mid = (lo + hi) / 2
         if sc.proj((0, 0, mid), w)[1] < y_px:
-            hi = mid
-        else:
             lo = mid
+        else:
+            hi = mid
     return (lo + hi) / 2
+
+
+def floor_layer(st, meshes, mats, FZ, top_color, bot_color, post=None, emissive=None, refl_meshes=None, refl_kw=None,
+                vec=None, paint_kw=None, seed=4, emi_gain=1.0, bloom=((5, 0.55), (18, 0.45)), lights_=None):
+    """Opaque floor band (JPG): rows below the far edge of the playable slab, filled with a vertical colour ramp,
+    3D floor mesh on top, optional mirrored-scene reflection, vector + brush + post."""
+    w = layer_width(1.0)
+    y_edge = int(sc.proj((0, 0, FZ), w)[1]) - 2
+
+    def base(w_):
+        t = np.linspace(0, 1, 768 - y_edge)[:, None, None]
+        col = np.array(top_color, np.float32) * (1 - t) + np.array(bot_color, np.float32) * t
+        a = np.zeros((768, w_, 4), np.float32)
+        a[y_edge:, :, :3] = col
+        a[y_edge:, :, 3] = 255
+        return Image.fromarray(a.astype(np.uint8), "RGBA")
+    refl = None
+    if refl_meshes:
+        kw = dict(horizon=y_edge)
+        kw.update(refl_kw or {})
+        refl = (mirrored(refl_meshes), kw)
+    pk = dict(passes=[(14, 40, 1.1), (7, 22, 1.3), (3.5, 12, 0.9)], base_angle=-8.0)
+    pk.update(paint_kw or {})
+    st.layer("floor", 1.0, meshes, mats, base=base, emissive=emissive, post=post, opaque=True, band=(y_edge, 768),
+             seed=seed, emi_gain=emi_gain, bloom=bloom, paint_kw=pk, refl=refl, vec=vec, lights_=lights_)
+    return y_edge
+
+
+def tone(im, gain=(1, 1, 1), sat=1.0, contrast_=1.05, vig=0.3, tint=(0, 0, 0)):
+    return vignette(grade(im, gain=gain, sat=sat, contrast=contrast_), vig, tint=tint)
+
+
+def bunting(V, p0, p1, sag, colors, n=14, flag=26, rope=(30, 24, 22, 230), w=3):
+    """Vector prayer-flag line: catenary rope + triangular pennants (pixel space)."""
+    pts = []
+    for f in np.linspace(0, 1, 40):
+        pts.append((p0[0] * (1 - f) + p1[0] * f, p0[1] * (1 - f) + p1[1] * f + sag * 4 * f * (1 - f)))
+    V.line(pts, rope, w)
+    for i in range(n):
+        f = (i + 0.5) / n
+        x = p0[0] * (1 - f) + p1[0] * f
+        y = p0[1] * (1 - f) + p1[1] * f + sag * 4 * f * (1 - f)
+        c = colors[i % len(colors)]
+        V.poly([(x - flag * 0.35, y), (x + flag * 0.35, y), (x + flag * 0.1, y + flag)], c)

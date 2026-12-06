@@ -197,7 +197,7 @@ st.layer("mid", 0.34, mid, mats, emissive=emis, vec=mid_vec, post=mid_post, seed
          accent=lambda im: rim_accent(im, (214, 110, 48), 200, 3, 16, 40, -30, 0.30, 11))
 
 # ---------------------------------------------------------------- row : black lotuses, crags, fire jets
-zf = floor_y_to_z(670)
+zf = -40.0                      # row-layer depth anchor (kept at the reviewed layout)
 row = []
 for k, (x, z, s) in enumerate([(-11, zf - 6, 2.9), (-4.5, zf - 11, 2.2), (5, zf - 10, 2.4), (12, zf - 6, 3.1), (-17, zf - 12, 2.5), (18, zf - 12, 2.6)]):
     row += place(p_lotus(s, "lotus_petal", "lotus_core"), x, 0.04, z)

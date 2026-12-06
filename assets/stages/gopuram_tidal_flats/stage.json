@@ -1,0 +1,151 @@
+{
+ "id": "gopuram_tidal_flats",
+ "name": "Gopuram of the Tidal Mirror",
+ "order": 4,
+ "stage_width": 2300,
+ "ground_y": 670,
+ "horizon_y": 468,
+ "layers": [
+  {
+   "id": "sky",
+   "file": "layer_sky.jpg",
+   "parallax": 0.04,
+   "y": 0,
+   "opaque": true
+  },
+  {
+   "id": "far",
+   "file": "layer_far.png",
+   "parallax": 0.12,
+   "y": 0
+  },
+  {
+   "id": "sun_glow",
+   "anim": "glow",
+   "parallax": 0.12,
+   "blend": "add",
+   "x": 0,
+   "y": 40,
+   "premult": true,
+   "scale": 3.849,
+   "alpha": 0.6
+  },
+  {
+   "id": "floor",
+   "file": "layer_floor.jpg",
+   "parallax": 1.0,
+   "y": 481,
+   "opaque": true
+  },
+  {
+   "id": "mid",
+   "file": "layer_mid.png",
+   "parallax": 0.34,
+   "y": 0
+  },
+  {
+   "id": "row",
+   "file": "layer_row.png",
+   "parallax": 0.68,
+   "y": 0
+  },
+  {
+   "id": "mist",
+   "anim": "mist",
+   "parallax": 0.5,
+   "blend": "alpha",
+   "x": 0,
+   "y": 0,
+   "premult": true,
+   "scale": 4.773,
+   "alpha": 0.45
+  }
+ ],
+ "animated": {
+  "glow": {
+   "file": "anim_glow.png",
+   "frames": 6,
+   "cols": 3,
+   "rows": 2,
+   "fps": 3
+  },
+  "mist": {
+   "file": "anim_mist.png",
+   "frames": 6,
+   "cols": 3,
+   "rows": 2,
+   "fps": 3
+  }
+ },
+ "emitters": [],
+ "particles": [
+  {
+   "kind": "mote",
+   "count": 46,
+   "colors": [
+    [
+     255,
+     214,
+     150
+    ],
+    [
+     255,
+     190,
+     120
+    ]
+   ],
+   "speed": [
+    6,
+    18
+   ],
+   "size": [
+    1,
+    2.6
+   ],
+   "sway": 26
+  },
+  {
+   "kind": "petal",
+   "count": 14,
+   "colors": [
+    [
+     255,
+     160,
+     90
+    ],
+    [
+     255,
+     120,
+     80
+    ]
+   ],
+   "speed": [
+    14,
+    30
+   ],
+   "size": [
+    2,
+    4
+   ],
+   "sway": 40
+  }
+ ],
+ "foreground": {
+  "id": "fg",
+  "file": "layer_fg.png",
+  "parallax": 1.38,
+  "y": 0
+ },
+ "label": "GOPURAM OF THE TIDAL MIRROR",
+ "accent": [
+  255,
+  176,
+  100
+ ],
+ "shadow": [
+  20,
+  10,
+  26
+ ],
+ "music_hint": "crimson_pulse"
+}
