@@ -22,7 +22,14 @@ import engine3d as e3d
 
 # Torso rings of mesh_subd.build_unified_anime_body (kept in sync; garments hug the real body).
 _TORSO_Y = np.array([0.838, 0.882, 0.930, 0.984, 1.050, 1.110, 1.162, 1.212, 1.258, 1.298, 1.338, 1.368, 1.412, 1.474], np.float32)
-_STYLE = {"baek": dict(hip_s=1.08, waist_c=0.92), "yoon": dict(hip_s=1.05, waist_c=0.96)}
+_STYLE = {
+    "baek": dict(hip_s=1.08, waist_c=0.92),
+    "yoon": dict(hip_s=1.05, waist_c=0.96),
+    "han":  dict(hip_s=1.07, waist_c=0.91),
+    "ryu":  dict(hip_s=1.08, waist_c=0.90),
+    "kang": dict(hip_s=1.07, waist_c=0.92),
+    "shin": dict(hip_s=1.10, waist_c=0.89),
+}
 
 
 def _profile(style: str):
@@ -199,4 +206,174 @@ def build_shard_train(skel, style: str, name_prefix: str, mat_name: str, shards:
         ao = ((0.64 + 0.36 * (1.0 - t) ** 0.6) * (1.0 - 0.12 * (i % 2))).reshape(-1)
         parts.append(e3d.MeshPart(f"{name_prefix}_{i}", v, uv, tr, mat_name, bi, bw, ao=ao.astype(np.float32),
                                   sim_role="cloth_tail", sim_grid_shape=(n_rows, n_cols)))
+    return parts
+
+
+def build_pencil_skirt(
+    skel,
+    style: str,
+    name: str,
+    mat_name: str,
+    y_top: float = 1.032,
+    y_hem: float = 0.652,
+    margin: float = 0.0085,
+    hem_taper: float = -0.008,
+    thickness: float = 0.006,
+    n_rows: int = 20,
+    n_cols: int = 96,
+) -> e3d.MeshPart:
+    """Tailored body-hugging double-layer high-waisted pencil mini-skirt (Han Chae-ryeon, 3.png)."""
+    R, C = n_rows, n_cols + 1
+    t = np.linspace(0.0, 1.0, R, dtype=np.float32)[:, None] * np.ones((1, C), np.float32)
+    u = np.ones((R, 1), np.float32) * np.linspace(0.0, 1.0, C, dtype=np.float32)[None, :]
+    th = (u - 0.5) * 2.0 * math.pi
+    st, ct = np.sin(th), np.cos(th)
+    y = y_top * (1.0 - t) + y_hem * t
+    rx_b, rzf_b, rzb_b, zc = torso_radii(style, np.maximum(y, 0.838))
+    # Below pelvis (y < 0.838), smoothly follow sculpted outer thighs with subtle pencil taper!
+    below = np.clip((0.838 - y) / 0.22, 0.0, 1.0)
+    rx_b = rx_b * (1.0 - 0.075 * below)
+    rzf_b = rzf_b * (1.0 - 0.05 * below)
+    rzb_b = rzb_b * (1.0 - 0.06 * below)
+    rz_b = rzb_b + (rzf_b - rzb_b) * smooth01((ct + 0.35) / 0.7)
+    stand = margin + hem_taper * (t ** 1.8)
+    # Subtle realistic tension fold near lower hip/hem
+    fold = 0.0032 * np.sin(th * 6.0 + 0.4) * (t ** 1.5)
+    rx = rx_b + stand + fold
+    rz = rz_b + stand * 0.94 + fold
+    outer = np.stack([st * rx, y, zc * 0.6 - 0.006 + ct * rz], axis=-1)
+    inner = np.stack([st * (rx - thickness), y + 0.0015, zc * 0.6 - 0.006 + ct * (rz - thickness)], axis=-1)
+    grid = np.concatenate([outer, inner[::-1]], axis=0)
+    uv1 = np.stack([u, t], -1)
+    uvg = np.concatenate([uv1, uv1[::-1]], axis=0)
+    ao_o = 0.86 + 0.14 * (1.0 - 0.5 * t)
+    ao_i = ao_o * 0.68
+    ao = np.concatenate([ao_o, ao_i[::-1]], axis=0).reshape(-1).astype(np.float32)
+    verts, uvs, tris = _grid(grid, uvg)
+    bi, bw = skirt_bone_weights(skel, verts, uvs[:, 1], dir_w=0.40, leg_w=0.30)
+    return e3d.MeshPart(name, verts, uvs, tris, mat_name, bi, bw, ao=ao, sim_role="skirt", sim_grid_shape=(2 * R, C))
+
+
+def build_ruffled_skirt_tier(
+    skel,
+    style: str,
+    name: str,
+    mat_name: str,
+    *,
+    y_top: float,
+    hem_front: float,
+    hem_back: float,
+    flare_front: float,
+    flare_back: float,
+    ruffles: int = 18,
+    ruffle_amp: float = 0.032,
+    scallop_amp: float = 0.016,
+    margin: float = 0.010,
+    thickness: float = 0.0055,
+    n_rows: int = 22,
+    n_cols: int = 144,
+    contact_y: Optional[float] = None,
+    sim_role: str = "skirt",
+) -> e3d.MeshPart:
+    """Double-layer scalloped Victorian Gothic ruffled skirt tier / high-low cathedral train (Ryu Seol-ah, 4.jpg)."""
+    R, C = n_rows, n_cols + 1
+    t = np.linspace(0.0, 1.0, R, dtype=np.float32)[:, None] * np.ones((1, C), np.float32)
+    u = np.ones((R, 1), np.float32) * np.linspace(0.0, 1.0, C, dtype=np.float32)[None, :]
+    th = (u - 0.5) * 2.0 * math.pi
+    st, ct = np.sin(th), np.cos(th)
+    back_w = smooth01((-ct + 0.35) / 1.35)  # 0 in front (+Z), 1 at back (-Z)
+    scallop = scallop_amp * np.abs(np.sin(th * (ruffles * 0.5)))
+    hy = hem_front * (1.0 - back_w) + hem_back * back_w - scallop
+    y = y_top * (1.0 - t) + hy * t
+    rx_b, rzf_b, rzb_b, zc = torso_radii(style, np.maximum(y, 0.838))
+    rz_b = rzb_b + (rzf_b - rzb_b) * smooth01((ct + 0.35) / 0.7)
+    flare = flare_front * (1.0 - back_w) + flare_back * back_w
+    k = np.sin(th * ruffles) * 0.72 + np.sin(th * (ruffles * 2.0) + 0.7) * 0.28
+    amp = 0.002 + ruffle_amp * (t ** 1.35)
+    stand = margin + flare * (t ** 0.88)
+    rx = rx_b + stand + amp * k
+    rz = rz_b + stand * 0.96 + amp * k
+    outer = np.stack([st * rx, y, zc * 0.6 - 0.006 + ct * rz], axis=-1)
+    inner = np.stack([st * (rx - thickness), y + 0.002, zc * 0.6 - 0.006 + ct * (rz - thickness)], axis=-1)
+    grid = np.concatenate([outer, inner[::-1]], axis=0)
+    uv1 = np.stack([u, t], -1)
+    uvg = np.concatenate([uv1, uv1[::-1]], axis=0)
+    valley = (1.0 - (k * 0.5 + 0.5)) * (0.30 + 0.70 * t)
+    ao_o = 1.0 - 0.26 * valley
+    if contact_y is not None:
+        ct_t = smooth01((contact_y - y) / 0.08)
+        ao_o = ao_o * (0.58 + 0.42 * ct_t)
+    ao_i = ao_o * 0.76
+    ao = np.concatenate([ao_o, ao_i[::-1]], axis=0).reshape(-1).astype(np.float32)
+    verts, uvs, tris = _grid(grid, uvg)
+    bi, bw = skirt_bone_weights(skel, verts, uvs[:, 1], dir_w=0.58, leg_w=0.22)
+    return e3d.MeshPart(name, verts, uvs, tris, mat_name, bi, bw, ao=ao, sim_role=sim_role, sim_grid_shape=(2 * R, C))
+
+
+def build_kimono_sleeve(
+    skel,
+    side: float,
+    name: str,
+    mat_outer: str,
+    mat_lining: str,
+    drop_len: float = 0.54,
+    n_u: int = 18,
+    n_v: int = 24,
+) -> List[e3d.MeshPart]:
+    """Flowing Taoist/Buddhist long furisode kimono sleeve hanging smoothly from upper arm + forearm (Kang Ye-seul, 6.jpg)."""
+    sname = "r" if side < 0 else "l"
+    b_sh = skel.name_to_idx[f"shoulder_{sname}"]
+    b_ua = skel.name_to_idx[f"upper_arm_{sname}"]
+    b_fa = skel.name_to_idx[f"forearm_{sname}"]
+
+    p_sh = np.array(skel.bones[b_ua].head, np.float32)
+    p_el = np.array(skel.bones[b_fa].head, np.float32)
+    p_wr = np.array(skel.bones[skel.name_to_idx[f"hand_{sname}"]].head, np.float32)
+
+    parts = []
+    # Arm axis from upper bicep to near wrist; sleeve hangs downward (-Y in bind pose, swept gracefully!)
+    u_arr = np.linspace(0.0, 1.0, n_u, dtype=np.float32)
+    v_arr = np.linspace(0.0, 1.0, n_v, dtype=np.float32)
+
+    for layer_idx, (mat_n, z_off_sign, ao_mul) in enumerate([(mat_outer, 1.0, 0.96), (mat_lining, -1.0, 0.74)]):
+        g = np.zeros((n_u, n_v, 3), np.float32)
+        uvg = np.zeros((n_u, n_v, 2), np.float32)
+        bi = np.zeros((n_u * n_v, 4), np.int32)
+        bw = np.zeros((n_u * n_v, 4), np.float32)
+        ao = np.zeros((n_u * n_v,), np.float32)
+        for iu, uu in enumerate(u_arr):
+            # Point along arm from mid-shoulder to cuff
+            if uu < 0.55:
+                f = uu / 0.55
+                c = p_sh * (1.0 - f) + p_el * f
+            else:
+                f = (uu - 0.55) / 0.45
+                c = p_el * (1.0 - f) + p_wr * f
+            # Sleeve pouch hangs deeper near elbow & forearm, tapering sharply to an elegant kimono point!
+            pouch = drop_len * (0.28 + 0.72 * math.sin(min(1.0, uu * 1.12) * math.pi * 0.78))
+            rad = 0.060 + 0.022 * uu
+            for iv, vv in enumerate(v_arr):
+                ang = (vv - 0.5) * 2.0 * math.pi
+                # Top half hugs arm tube; bottom half drops into sweeping kimono pouch!
+                sa, ca = math.sin(ang), math.cos(ang)
+                drop = max(0.0, -ca) ** 1.15 * pouch
+                flare_x = side * (0.015 + 0.055 * (drop / max(0.01, drop_len)))
+                z_th = 0.005 * z_off_sign
+                ripple = 0.012 * math.sin(uu * 9.0 + vv * 4.0) * (drop / max(0.01, drop_len))
+                px = c[0] + flare_x + side * (0.010 * (1.0 - abs(ca))) + ripple * 0.5
+                py = c[1] + ca * rad - drop
+                pz = c[2] + sa * (rad * (1.05 + 0.35 * (drop / max(0.01, drop_len)))) + z_th
+                g[iu, iv] = [px, py, pz]
+                uvg[iu, iv] = [uu, vv]
+                idx = iu * n_v + iv
+                w_fa = float(np.clip((uu - 0.30) / 0.55, 0.0, 1.0))
+                w_sh = float(np.clip((0.18 - uu) / 0.18, 0.0, 1.0)) * 0.35
+                w_ua = max(0.0, 1.0 - w_fa - w_sh)
+                tot = w_ua + w_fa + w_sh + 1e-6
+                bi[idx, 0], bw[idx, 0] = b_ua, w_ua / tot
+                bi[idx, 1], bw[idx, 1] = b_fa, w_fa / tot
+                bi[idx, 2], bw[idx, 2] = b_sh, w_sh / tot
+                ao[idx] = ao_mul * (0.78 + 0.22 * (0.5 + 0.5 * ca))
+        verts, uvs, tris = _grid(g, uvg, flip=(layer_idx == 1) ^ (side < 0))
+        parts.append(e3d.MeshPart(f"{name}_{layer_idx}", verts, uvs, tris, mat_n, bi, bw, ao=ao))
     return parts

@@ -531,9 +531,25 @@ def paint_sai_pixiv_face(
             db_ilm.polygon([p_b1, p_b2, p_tip], fill=248)
 
             # Subtle warm reddish-brown / wine eyeliner accent hugging upper lash (signature template detail!)
-            liner_col = (min(255, iris_dark[0] + 50), min(255, iris_dark[1] + 24), min(255, iris_dark[2] + 24), 155)
+            liner_col = (min(255, iris_dark[0] + 50), min(255, iris_dark[1] + 24), min(255, iris_dark[2] + 24), 165)
             liner_pts = [P(x, y + th * 0.62, z) for x, y, z, th in zip(xs[14:-8], up_y[14:-8], zs[14:-8], thick_arr[14:-8])]
             d.line(liner_pts, fill=liner_col, width=max(2, int(0.00105 * px_m)))
+
+            # v7 SIGNATURE face-stylization-template.png DOUBLE-EYELID FOLD CREASE (instant 90s/00s anime VN depth!)
+            fold_col = (int(skin[0] * 0.56), int(skin[1] * 0.34), int(skin[2] * 0.36), 192)
+            fold_pts = [P(x, y + th + 0.0036 + 0.0014 * math.sin(math.pi * t), z)
+                        for x, y, z, th, t in zip(xs[10:-10], up_y[10:-10], zs[10:-10], thick_arr[10:-10], ts[10:-10])]
+            d.line(fold_pts, fill=fold_col, width=max(2, int(0.00072 * px_m)))
+            db_ilm.line(fold_pts, fill=195, width=max(2, int(0.00080 * px_m)))
+
+            # Delicate PaintTool SAI anime diagonal cheek blush hatch accents (template signature!)
+            if expression not in ("fierce",):
+                h_col = (blush_rgb[0], max(0, blush_rgb[1] - 24), max(0, blush_rgb[2] - 22), 78)
+                for hi in range(4):
+                    hx0 = s * (xi + 0.008 + hi * 0.0068)
+                    hy0 = yc - 0.0155
+                    d.line([P(hx0 - 0.0018, hy0 - 0.0032, 0.090), P(hx0 + 0.0018, hy0 + 0.0028, 0.090)],
+                           fill=h_col, width=max(1, int(0.00058 * px_m)))
 
             # Airy open inner-lower edge + delicate sepia-tinted outer lower lash rim (NEVER heavy circled sticker!)
             lo_outer = [P(x, y, z) for x, y, z in zip(xs[48:-4], lo_y[48:-4], zs[48:-4])]
@@ -610,8 +626,8 @@ def paint_sai_pixiv_face(
     d = ImageDraw.Draw(ov)
 
     # Tiny crisp calligraphic nose-tip shadow tick (NEVER a heavy dark line!)
-    n_ink_col = (int(skin[0] * 0.56), int(skin[1] * 0.34), int(skin[2] * 0.36), 195)
-    d.line([P(0.0006, 1.4926, 0.104), p_ntip, p_nbot], fill=n_ink_col, width=max(2, int(0.00064 * px_m)))
+    n_ink_col = (int(skin[0] * 0.48), int(skin[1] * 0.27), int(skin[2] * 0.30), 228)
+    d.line([P(0.0008, 1.4940, 0.104), p_ntip, p_nbot], fill=n_ink_col, width=max(2, int(0.00082 * px_m)))
     db_ilm.line([P(0.0006, 1.4926, 0.104), p_ntip, p_nbot], fill=175, width=max(2, int(0.00080 * px_m)))
 
     # 5. REFINED PAINTTOOL SAI LIPS & MOUTH (ZERO shiny plastic sausage blob!)
@@ -752,7 +768,7 @@ def make_face_normal_map(size: int = 512) -> Image.Image:
     return e3d.height_to_normal_map(h, strength=1.5)
 
 
-def build_pixiv_head_v5(skel: e3d.Skeleton, mat_face: str, mat_skin: str, mat_earring: Optional[str] = None) -> List[e3d.MeshPart]:
+def build_pixiv_head_v5(skel: e3d.Skeleton, mat_face: str, mat_skin: str, mat_earring: Optional[str] = None, elf_ears: bool = False, earring_style: str = 'drop') -> List[e3d.MeshPart]:
     b_hd = skel.name_to_idx["head"]
     b_nk = skel.name_to_idx["neck"]
     n_rings, n_seg = 64, 72
@@ -798,9 +814,9 @@ def build_pixiv_head_v5(skel: e3d.Skeleton, mat_face: str, mat_skin: str, mat_ea
             st, ct = math.sin(th), math.cos(th)
             front_m = max(0.0, ct)
 
-            # Soft youthful template cheek fullness (smooth rounded egg-heart cheek curve!)
-            cheek_f = 1.0 + 0.055 * (front_m ** 1.45) * math.exp(-(((y - 1.494) / 0.034) ** 2))
-            jaw_taper = 1.0 - 0.09 * max(0.0, -ct) * math.exp(-(((y - 1.464) / 0.034) ** 2))
+            # Refined template oval-heart cheek & graceful adult anime jawline (trims puffy lower cheeks!)
+            cheek_f = 1.0 + 0.028 * (front_m ** 1.45) * math.exp(-(((y - 1.498) / 0.032) ** 2)) - 0.032 * math.exp(-(((y - 1.462) / 0.022) ** 2))
+            jaw_taper = 1.0 - 0.10 * max(0.0, -ct) * math.exp(-(((y - 1.464) / 0.034) ** 2))
 
             x = st * rx * cheek_f * jaw_taper
             z = zc + ct * rz
@@ -847,25 +863,64 @@ def build_pixiv_head_v5(skel: e3d.Skeleton, mat_face: str, mat_skin: str, mat_ea
     ao = np.where(verts[:, 1] < 1.444, 0.88, 1.0).astype(np.float32)
     parts = [e3d.MeshPart("anime_head", verts, uvs, tris, mat_face, bi, bw, ao=ao, custom_normals=final_cn)]
 
-    # Sculpted Anime Ears matching face-stylization-template.png
+    # Sculpted Anime Ears (human template OR graceful pointed anime elf ears for Kang Ye-seul 6.jpg!)
     for side, sname in ((-1.0, "r"), (1.0, "l")):
-        ev, eu, et = e3d.build_uv_sphere(
-            (side * 0.098, 1.508, -0.015), 0.012, 0.028, 0.019, n_u=20, n_v=16,
-            deform_fn=lambda x, y, z, u, v, s=side: (
-                x + s * (0.0055 * (y / 0.028) - 0.006 * max(0.0, -z / 0.019)
-                         - 0.0042 * math.exp(-(((y + 0.002) / 0.012) ** 2 + ((z - 0.003) / 0.009) ** 2))),
-                y - 0.003 * (z / 0.019),
-                z - 0.004 * abs(y / 0.028),
-            ),
-        )
-        ear_ao = np.full((len(ev),), 0.94, dtype=np.float32)
-        d_bowl = ((ev[:, 1] - 1.506) / 0.013) ** 2 + ((ev[:, 2] + 0.012) / 0.010) ** 2
-        ear_ao -= (0.22 * np.exp(-d_bowl) * (ev[:, 2] > -0.020)).astype(np.float32)
-        ebi, ebw = _single_weights(len(ev), b_hd)
-        parts.append(e3d.MeshPart(f"ear_{sname}", ev, eu, et, mat_skin, ebi, ebw, ao=ear_ao))
+        if elf_ears:
+            rings_e = [
+                (np.array([side * 0.094, 1.508, -0.014], np.float32), 0.010, 0.016, 0.0, 0.0),
+                (np.array([side * 0.122, 1.515, -0.020], np.float32), 0.0085, 0.014, 0.35, 0.0),
+                (np.array([side * 0.154, 1.524, -0.026], np.float32), 0.0055, 0.0095, 0.72, 0.0),
+                (np.array([side * 0.180, 1.533, -0.030], np.float32), 0.0018, 0.0024, 1.0, 0.0),
+            ]
+            # Build lofted tapered horizontal pointed ear
+            n_er, n_ec = 10, 14
+            egp = np.zeros((n_er, n_ec + 1, 3), np.float32)
+            egu = np.zeros((n_er, n_ec + 1, 2), np.float32)
+            for ri_e in range(n_er):
+                te = ri_e / float(n_er - 1)
+                cx_e = side * (0.092 + 0.090 * te)
+                cy_e = 1.508 + 0.026 * (te ** 1.15)
+                cz_e = -0.014 - 0.016 * te
+                ry_e = 0.0175 * (1.0 - 0.90 * (te ** 1.15))
+                rz_e = 0.0105 * (1.0 - 0.88 * (te ** 1.10))
+                for ci_e in range(n_ec + 1):
+                    ang = (ci_e / float(n_ec)) * 2.0 * math.pi
+                    egp[ri_e, ci_e] = [cx_e, cy_e + math.sin(ang) * ry_e, cz_e + math.cos(ang) * rz_e]
+                    egu[ri_e, ci_e] = [ci_e / float(n_ec), te]
+            ev, eu, et = _build_grid_mesh(egp, egu, cap_bottom=True, cap_top=True, flip_winding=(side < 0))
+            ear_ao = (0.94 - 0.10 * np.clip((ev[:, 2] + 0.012) * 30.0, 0.0, 1.0)).astype(np.float32)
+            ebi, ebw = _single_weights(len(ev), b_hd)
+            parts.append(e3d.MeshPart(f"ear_{sname}", ev, eu, et, mat_skin, ebi, ebw, ao=ear_ao))
+        else:
+            ev, eu, et = e3d.build_uv_sphere(
+                (side * 0.098, 1.508, -0.015), 0.012, 0.028, 0.019, n_u=20, n_v=16,
+                deform_fn=lambda x, y, z, u, v, s=side: (
+                    x + s * (0.0055 * (y / 0.028) - 0.006 * max(0.0, -z / 0.019)
+                             - 0.0042 * math.exp(-(((y + 0.002) / 0.012) ** 2 + ((z - 0.003) / 0.009) ** 2))),
+                    y - 0.003 * (z / 0.019),
+                    z - 0.004 * abs(y / 0.028),
+                ),
+            )
+            ear_ao = np.full((len(ev),), 0.94, dtype=np.float32)
+            d_bowl = ((ev[:, 1] - 1.506) / 0.013) ** 2 + ((ev[:, 2] + 0.012) / 0.010) ** 2
+            ear_ao -= (0.22 * np.exp(-d_bowl) * (ev[:, 2] > -0.020)).astype(np.float32)
+            ebi, ebw = _single_weights(len(ev), b_hd)
+            parts.append(e3d.MeshPart(f"ear_{sname}", ev, eu, et, mat_skin, ebi, ebw, ao=ear_ao))
 
         if mat_earring:
-            dv, du, dt = e3d.build_uv_sphere((side * 0.102, 1.474, -0.014), 0.0034, 0.0074, 0.0034, 10, 8)
+            if earring_style == "hoop":
+                # Sleek metallic hoop earring (Han Chae-ryeon, 3.png)
+                pts_h = [(side * 0.104, 1.480 + 0.0085 * math.cos(a), -0.012 + 0.0085 * math.sin(a))
+                         for a in np.linspace(0.0, 2.0 * math.pi, 15)]
+                dv, du, dt = e3d.build_ribbon_strand(pts_h, [0.0022] * len(pts_h), normal_dir=(side, 0.0, 0.2), n_cross=4)
+            elif earring_style == "crescent":
+                # Golden crescent-moon drop earring (Kang Ye-seul, 6.jpg)
+                pts_c = [(side * (0.106 + 0.011 * math.cos(a)), 1.482 + 0.011 * math.sin(a), -0.010)
+                         for a in np.linspace(-0.85 * math.pi, 0.45 * math.pi, 13)]
+                w_c = [0.0012 + 0.0042 * math.sin(t * math.pi) for t in np.linspace(0.0, 1.0, 13)]
+                dv, du, dt = e3d.build_ribbon_strand(pts_c, w_c, normal_dir=(0.0, 0.0, 1.0), n_cross=4)
+            else:
+                dv, du, dt = e3d.build_uv_sphere((side * 0.102, 1.474, -0.014), 0.0034, 0.0074, 0.0034, 10, 8)
             dbi, dbw = _single_weights(len(dv), b_hd)
             parts.append(e3d.MeshPart(f"earring_{sname}", dv, du, dt, mat_earring, dbi, dbw))
 
@@ -1124,16 +1179,16 @@ def build_baek_hair_v5(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
 
     # TIER 2A: Broad Silky Sweeping Gothic Bangs (overlapping diagonally right-to-left like 1.png!)
     bang_specs = [
-        # (xc, xm, xt, yt, zm, w_base, mat)
-        (-0.068, -0.090, -0.088, 1.460, 0.066, 0.025, "hair_black"),
-        (-0.050, -0.072, -0.056, 1.514, 0.088, 0.026, "hair_black"),
-        (-0.032, -0.048, -0.022, 1.524, 0.099, 0.025, "hair_black"),
-        (-0.016, -0.024,  0.004, 1.518, 0.103, 0.024, "hair_black"),   # iconic sweeping black center bang!
-        (-0.002,  0.004,  0.028, 1.528, 0.102, 0.023, "hair_black"),
-        ( 0.014,  0.026,  0.046, 1.530, 0.097, 0.024, "hair_crimson"),
-        ( 0.030,  0.048,  0.066, 1.520, 0.089, 0.025, "hair_crimson"),
-        ( 0.048,  0.072,  0.084, 1.494, 0.076, 0.025, "hair_crimson"),
-        ( 0.064,  0.088,  0.090, 1.454, 0.060, 0.024, "hair_crimson"),
+        # (xc, xm, xt, yt, zm, w_base, mat) — v7 lifted cleanly off eyes so crimson jewel eyes & winged lashes shine!
+        (-0.068, -0.090, -0.088, 1.462, 0.066, 0.025, "hair_black"),
+        (-0.050, -0.072, -0.058, 1.524, 0.088, 0.025, "hair_black"),
+        (-0.032, -0.046, -0.022, 1.533, 0.099, 0.023, "hair_black"),
+        (-0.016, -0.022,  0.004, 1.526, 0.103, 0.022, "hair_black"),   # iconic sweeping black center bang!
+        (-0.002,  0.005,  0.028, 1.535, 0.102, 0.022, "hair_black"),
+        ( 0.014,  0.026,  0.046, 1.536, 0.097, 0.023, "hair_crimson"),
+        ( 0.030,  0.048,  0.066, 1.528, 0.089, 0.024, "hair_crimson"),
+        ( 0.048,  0.072,  0.084, 1.498, 0.076, 0.025, "hair_crimson"),
+        ( 0.064,  0.088,  0.090, 1.456, 0.060, 0.024, "hair_crimson"),
     ]
     for i, (xc, xm, xt, yt, zm, wb, m) in enumerate(bang_specs):
         pts = [
@@ -1258,14 +1313,14 @@ def build_yoon_hair_v5(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
 
     # TIER 2A: 7 Broad Overlapping Silky Curtain Hime-Bangs (forms ONE lush smooth curved fringe like 2.jpg!)
     bang_specs = [
-        # (xc, xm, xt, yt, zm, w_base, tip_w)
-        (-0.062, -0.078, -0.076, 1.522, 0.080, 0.024, 0.010),
-        (-0.042, -0.054, -0.052, 1.532, 0.095, 0.025, 0.013),
-        (-0.022, -0.028, -0.026, 1.534, 0.101, 0.024, 0.012),
-        ( 0.000,  0.000,  0.002, 1.532, 0.103, 0.024, 0.011),
-        ( 0.022,  0.028,  0.028, 1.534, 0.101, 0.024, 0.012),
-        ( 0.042,  0.054,  0.054, 1.532, 0.095, 0.025, 0.013),
-        ( 0.062,  0.078,  0.076, 1.522, 0.080, 0.024, 0.010),
+        # (xc, xm, xt, yt, zm, w_base, tip_w) — v7 lifted cleanly above upper lash arch so golden eyes sparkle like 2.jpg!
+        (-0.062, -0.078, -0.076, 1.529, 0.080, 0.024, 0.009),
+        (-0.042, -0.054, -0.052, 1.539, 0.095, 0.023, 0.011),
+        (-0.022, -0.028, -0.026, 1.541, 0.101, 0.022, 0.010),
+        ( 0.000,  0.000,  0.002, 1.538, 0.103, 0.021, 0.009),
+        ( 0.022,  0.028,  0.028, 1.541, 0.101, 0.022, 0.010),
+        ( 0.042,  0.054,  0.054, 1.539, 0.095, 0.023, 0.011),
+        ( 0.062,  0.078,  0.076, 1.529, 0.080, 0.024, 0.009),
     ]
     for i, (xc, xm, xt, yt, zm, wb, tw) in enumerate(bang_specs):
         pts = [
@@ -1280,7 +1335,7 @@ def build_yoon_hair_v5(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
             head_only=True, sim_role="hair_bang", dome_normal_blend=0.90,
         ))
     # 3 subtle delicate wispy accent tips sitting cleanly over the curtain fringe for organic PaintTool SAI feel!
-    for wi, (xw, yt, zm) in enumerate([(-0.036, 1.524, 0.102), (0.008, 1.522, 0.106), (0.040, 1.525, 0.101)]):
+    for wi, (xw, yt, zm) in enumerate([(-0.036, 1.532, 0.102), (0.008, 1.530, 0.106), (0.040, 1.533, 0.101)]):
         pts = [(xw * 0.4, 1.678, 0.030), (xw * 0.85, 1.610, zm), (xw + 0.004, yt, zm - 0.003)]
         parts.append(_build_sai_hair_ribbon(
             skel, f"yoon_bang_wisp_{wi}", pts, [0.006, 0.009, 0.0012], "hair_jet",
@@ -2073,8 +2128,8 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
 
     b_nk = skel.name_to_idx["neck"]
     chk_v, chk_u, chk_t = e3d.build_lofted_tube([
-        (np.array([0.0, 1.390, -0.013], np.float32), 0.0365, 0.0378, 0.0, 0.0),
-        (np.array([0.0, 1.410, -0.013], np.float32), 0.0358, 0.0372, 1.0, 0.0),
+        (np.array([0.0, 1.389, -0.012], np.float32), 0.0358, 0.0370, 0.0, 0.0),
+        (np.array([0.0, 1.409, -0.012], np.float32), 0.0352, 0.0365, 1.0, 0.0),
     ], n_seg=28)
     cbi, cbw = _single_weights(len(chk_v), b_nk)
     ch.add_part(e3d.MeshPart("choker", chk_v, chk_u, chk_t, "patent_leather", cbi, cbw))
@@ -2330,8 +2385,8 @@ def build_yoon_seolrin_v5() -> e3d.RiggedCharacter3D:
                 ang = math.radians(10.0 + 78.0 * u)
                 sa, ca = math.sin(ang), math.cos(ang)
                 tip_taper = 1.0 - 0.24 * (t ** 1.55) * abs(u - 0.54)
-                rx = (0.200 + 0.150 * (t ** 0.90)) * tip_taper
-                rz = (0.158 + 0.150 * (t ** 0.90)) * tip_taper
+                rx = (0.172 + 0.082 * (t ** 0.92)) * tip_taper
+                rz = (0.138 + 0.095 * (t ** 0.92)) * tip_taper
                 rip = 1.0 + 0.060 * (t ** 1.3) * math.cos(u * 3.4 * math.pi + (0.8 if side > 0 else 0.0))
                 cgp[ri, ci] = [side * ca * rx * rip, y, -0.014 - sa * rz * rip]
                 cgu[ri, ci] = [u, t]

@@ -559,18 +559,25 @@ def build_unified_anime_body(
                 p[None, :], np.array([y], dtype=np.float32),
                 [(0.89, b_pel), (1.04, b_sp), (1.22, b_ch), (1.365, b_nk), (1.440, b_hd)],
             )
-            # Smooth anatomically graded clavicle/shoulder weight around lateral arm socket
+            # v7 anatomical ball-joint clavicle/deltoid/axilla weighting (eliminates T-pose armpit fold & shoulder bulge!)
             if ri in (8, 9, 10) and ci in (3, 4, 5, 11, 12, 13):
                 b_sh = skel.name_to_idx["shoulder_l" if ci <= 6 else "shoulder_r"]
                 b_ua_s = skel.name_to_idx["upper_arm_l" if ci <= 6 else "upper_arm_r"]
-                # Top & lateral deltoid follow shoulder + slight upper_arm; armpit follows chest + shoulder
-                w_sh = 0.48 if ci in (4, 12) else 0.26
-                w_rem = max(0.35, 1.0 - w_sh)
+                if ri == 10:
+                    w_sh, w_ua = (0.52, 0.16) if ci in (4, 12) else (0.34, 0.08)
+                elif ri == 9:
+                    w_sh, w_ua = (0.42, 0.22) if ci in (4, 12) else (0.26, 0.12)
+                else:  # ri == 8 (axilla) follows chest + gentle shoulder/upper_arm stretch so bottom never folds!
+                    w_sh, w_ua = (0.28, 0.18) if ci in (4, 12) else (0.16, 0.08)
+                w_rem = max(0.18, 1.0 - w_sh - w_ua)
                 bw[0] *= w_rem
                 bi[0, 2], bw[0, 2] = b_sh, w_sh
+                bi[0, 3], bw[0, 3] = b_ua_s, w_ua
                 bw[0] /= (np.sum(bw[0]) + 1e-8)
 
-            torso_vid[ri, ci] = add_v(p, max(0.66, min(1.0, ao_val)), bi[0], bw[0])
+            if ri == 8 and ci in (3, 4, 5, 11, 12, 13):
+                ao_val -= 0.14  # natural underarm occlusion shadow
+            torso_vid[ri, ci] = add_v(p, max(0.62, min(1.0, ao_val)), bi[0], bw[0])
 
     torso_mat_fn = cfg.get("torso_mat_fn")
 
@@ -669,10 +676,10 @@ def build_unified_anime_body(
         sock_c = sock_pts.mean(axis=0)
         # Exact ball-and-socket shoulder pivot alignment -> zero valley/kink in T-pose OR overhead swings!
         arm_ctrl = np.array([
-            p_sh + np.array([side * 0.006, -0.003, -0.001], dtype=np.float32),
-            p_sh + np.array([side * 0.022, -0.010, 0.0], dtype=np.float32),
-            p_sh * 0.65 + p_el * 0.35,
-            p_sh * 0.30 + p_el * 0.70,
+            sock_c + np.array([side * 0.024, -0.006, 0.0], dtype=np.float32),
+            p_sh + np.array([side * 0.034, -0.036, 0.0], dtype=np.float32),
+            p_sh * 0.62 + p_el * 0.38,
+            p_sh * 0.28 + p_el * 0.72,
             p_el,
             p_el * 0.52 + p_wr * 0.48,
             p_wr,
@@ -684,11 +691,11 @@ def build_unified_anime_body(
         if "arm_r_stops" in cfg:
             r_stops = np.array(cfg["arm_r_stops"], dtype=np.float32)
         elif is_yoon:
-            # Tailored blazer sleeve with full readable KoF 13 silhouette volume
-            r_stops = np.array([0.054, 0.048, 0.044, 0.040, 0.041, 0.038, 0.034], dtype=np.float32)
+            # Sleek tailored gothic blazer sleeve (2.jpg) — smooth deltoid drape, zero shoulder-pad bulge!
+            r_stops = np.array([0.043, 0.041, 0.039, 0.037, 0.037, 0.034, 0.031], dtype=np.float32)
         else:
-            # Sculpted feminine anime arm/glove (compensating for SubD shrinkage — ZERO stick arms!)
-            r_stops = np.array([0.050, 0.044, 0.039, 0.035, 0.036, 0.031, 0.0245], dtype=np.float32)
+            # Sculpted feminine anime arm/glove (delicate shoulder -> graceful taper!)
+            r_stops = np.array([0.043, 0.040, 0.037, 0.034, 0.035, 0.030, 0.0245], dtype=np.float32)
         r_arm = np.interp(ts_a, np.linspace(0.0, 1.0, len(r_stops)), r_stops)
 
         # EXACT ZERO-TWIST FRAME ALIGNMENT:
@@ -754,14 +761,17 @@ def build_unified_anime_body(
             r_bi, r_bw = _assign_chain_weights_pts(
                 ring_pts_arr,
                 np.full((8,), t_val, dtype=np.float32),
-                [(0.00, b_sh), (0.10, b_ua), (0.58, b_ua), (0.68, b_fa), (0.93, b_fa), (1.00, b_hd_b)],
+                [(0.00, b_sh), (0.16, b_ua), (0.58, b_ua), (0.68, b_fa), (0.93, b_fa), (1.00, b_hd_b)],
             )
-            if t_val < 0.06:
-                w_ch = float((0.06 - t_val) / 0.06) * 0.20
-                r_bw *= (1.0 - w_ch)
-                r_bi[:, 2] = b_ch
-                r_bw[:, 2] = w_ch
-                r_bw /= (np.sum(r_bw, axis=1, keepdims=True) + 1e-8)
+            if t_val < 0.14:
+                # Extra chest blend on lower axilla vertices (j=3,4,5) -> smooth crease-free T-pose!
+                f_ax = float((0.14 - t_val) / 0.14)
+                for j_ax in range(8):
+                    w_ch = f_ax * (0.28 if j_ax in (3, 4, 5) else 0.14)
+                    r_bw[j_ax] *= (1.0 - w_ch)
+                    r_bi[j_ax, 2] = b_ch
+                    r_bw[j_ax, 2] = w_ch
+                    r_bw[j_ax] /= (np.sum(r_bw[j_ax]) + 1e-8)
             ring_vids = []
             for j in range(8):
                 ao_a = 0.94 + 0.05 * (1.0 - abs(math.cos((j / 8.0) * 2.0 * math.pi)))
@@ -839,7 +849,7 @@ def build_unified_anime_body(
         add_quad([last_p[3], last_p[4], last_p[5], last_p[6]], [add_uv(0, 0), add_uv(1, 0), add_uv(1, 1), add_uv(0, 1)], hand_mat)
 
         # Graceful sculpted anime fingers
-        grip = (side < 0)
+        grip = (side < 0) or bool(cfg.get('grip_both', False))
         h_fwd = np.array([0.0, 0.0, 1.0], dtype=np.float32)
         h_lat = h_fwd - h_ax * float(np.dot(h_fwd, h_ax))
         h_lat /= (np.linalg.norm(h_lat) + 1e-8)
@@ -929,10 +939,10 @@ def build_unified_anime_body(
         -0.005, -0.001, 0.004, 0.007, 0.008, 0.010, 0.009, -0.004, -0.018, -0.023, -0.020, -0.018, -0.018,
     ], dtype=np.float32)
     leg_rx = np.array([
-        0.087, 0.084, 0.078, 0.074, 0.069, 0.060, 0.051, 0.049, 0.057, 0.054, 0.042, 0.033, 0.030,
+        0.088, 0.086, 0.080, 0.075, 0.069, 0.059, 0.049, 0.047, 0.058, 0.054, 0.041, 0.031, 0.029,
     ], dtype=np.float32) * leg_scale
     leg_rz = np.array([
-        0.093, 0.089, 0.082, 0.078, 0.073, 0.064, 0.057, 0.053, 0.061, 0.058, 0.046, 0.037, 0.033,
+        0.094, 0.091, 0.084, 0.078, 0.073, 0.063, 0.055, 0.052, 0.062, 0.058, 0.045, 0.035, 0.032,
     ], dtype=np.float32) * leg_scale
 
     for side in (-1.0, 1.0):
@@ -966,7 +976,9 @@ def build_unified_anime_body(
             rx = float(leg_rx[ri])
             rz = float(leg_rz[ri])
 
-            if 0.62 < y < 0.68:
+            tb_cfg = cfg.get("thigh_bulge", True)
+            do_bulge = tb_cfg(side) if callable(tb_cfg) else bool(tb_cfg)
+            if do_bulge and 0.62 < y < 0.68:
                 bulge = 0.0034 * math.exp(-(((y - 0.656) / 0.016) ** 2))
                 pinch = -0.0020 * math.exp(-(((y - 0.635) / 0.007) ** 2))
                 rx += bulge + pinch
@@ -1033,7 +1045,8 @@ def build_unified_anime_body(
                     creases.add((min(v01, v11), max(v01, v11)))
 
         # Continuous Sculpted High-Heel Foot bridged onto ankle ring
-        foot_mat = cfg.get("foot_mat", "patent_leather" if is_baek else "leather_loafer")
+        _fmf = cfg.get("foot_mat_fn")
+        foot_mat = _fmf(side) if _fmf is not None else cfg.get("foot_mat", "patent_leather" if is_baek else "leather_loafer")
         fx = side * 0.094
         if is_baek:
             f_specs = [
@@ -1093,7 +1106,7 @@ def build_unified_anime_body(
         sname = "r" if side < 0 else "l"
         b_ft = skel.name_to_idx[f"foot_{sname}"]
         fx = side * 0.094
-        fmat = cfg.get("foot_mat", "patent_leather" if is_baek else "leather_loafer")
+        fmat = cfg.get("heel_mat", cfg.get("foot_mat", "patent_leather" if is_baek else "leather_loafer"))
         is_platform = cfg.get("is_platform", is_baek)
         heel_h = cfg.get("heel_h", 0.082 if is_platform else 0.060)
         heel_r = 0.019 if is_platform else 0.013
