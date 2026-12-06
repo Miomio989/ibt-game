@@ -15,7 +15,7 @@ This repository contains a videogame development project.
 **Production quality standards:** Same as in Tecmo Koei, Team Ninja, SNK Playmore, Kojima Production, FROM SOFTWARE, Square Enix, Konami, Square Enix, Capcom, Sega. This project is considered AAA-tier, with high budget, and shall be treated as such in terms of extra effort and quality checks put in every part of the development.
 **System requirements and optimization:** Suitable for low-end systems such as a laptop with Mobile Intel 4 Series Express Chipset, or an old Android smartphone/Android tablet (but this specific version shall stay PC-oriented without mobile/touch controls).
 **Target resolution:** 1366x768, on landscape aspect ratio; characters' size on screen: like in SSF4.
-**Size constraints:** not more than 300 megabytes stored in the repository.
+**Size constraints:** not more than 3 GB stored in the repository.
 **Launching from:** ibt.py, as the main file (assuming the OS has Python installed)
 **Extra resources in the repository:** 1) The base 3D models, textured and rigged (not a part of the game but as development resources) with any other related data that is not a part of game resources, 2) The concepts (references and key artworks, serving as a reference of visual designs only)
 **Current Implementation:** Minimal, with just two modes: Player vs CPU, CPU vs CPU. The implementation can be described as a demo version of a larger project, or a free distributed version of shareware videogame.
