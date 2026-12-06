@@ -396,6 +396,10 @@ class Mixer:
             sc = c.get("sc", 0.0)
             if sc:
                 x = x * (1.0 - sc * (1.0 - sc_deep))[:, None].astype(np.float32)
+            if c.get("hp"):
+                x = hp(x, c["hp"], 2).astype(np.float32)
+            if c.get("lp"):
+                x = lp(x, c["lp"], 2).astype(np.float32)
             if c.get("sat"):
                 x = (np.tanh(x * c["sat"]) / math.tanh(c["sat"])).astype(np.float32)
             if c.get("dly"):
