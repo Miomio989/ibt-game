@@ -1,0 +1,110 @@
+# Material Library for Han Chae-ryeon
+
+newmtl face
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_albedo.png
+map_Bump textures/face_normal.png
+
+newmtl face_attack
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_attack_albedo.png
+map_Bump textures/face_attack_normal.png
+
+newmtl face_hurt
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_hurt_albedo.png
+map_Bump textures/face_hurt_normal.png
+
+newmtl face_victory
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_victory_albedo.png
+map_Bump textures/face_victory_normal.png
+
+newmtl face_smirk
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_smirk_albedo.png
+map_Bump textures/face_smirk_normal.png
+
+newmtl face_fierce
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_fierce_albedo.png
+map_Bump textures/face_fierce_normal.png
+
+newmtl face_blink
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_blink_albedo.png
+map_Bump textures/face_blink_normal.png
+
+newmtl skin
+Kd 0.9882 0.9176 0.8784
+Ks 1.0000 0.9600 0.9400
+d 1.0000
+
+newmtl hair_jade
+Kd 1.0000 1.0000 1.0000
+Ks 0.7600 1.0000 0.8600
+d 1.0000
+map_Kd textures/hair_jade_albedo.png
+map_Bump textures/hair_jade_normal.png
+
+newmtl white_blouse
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 1.0000 1.0000
+d 1.0000
+map_Kd textures/white_blouse_albedo.png
+map_Bump textures/white_blouse_normal.png
+
+newmtl pencil_skirt
+Kd 0.1400 0.1500 0.1900
+Ks 0.8200 0.9000 0.9400
+d 1.0000
+map_Bump textures/pencil_skirt_normal.png
+
+newmtl sheer_tights
+Kd 0.2400 0.2300 0.2600
+Ks 0.9000 0.9200 0.9600
+d 1.0000
+
+newmtl black_pumps
+Kd 0.1100 0.1100 0.1500
+Ks 1.0000 1.0000 1.0000
+d 1.0000
+map_Bump textures/black_pumps_normal.png
+
+newmtl runic_steel
+Kd 1.0000 1.0000 1.0000
+Ks 0.9400 1.0000 0.9800
+d 1.0000
+map_Kd textures/runic_steel_albedo.png
+map_Bump textures/runic_steel_normal.png
+
+newmtl claw_steel
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 1.0000 1.0000
+d 1.0000
+map_Kd textures/claw_steel_albedo.png
+map_Bump textures/claw_steel_normal.png
+
+newmtl silver_chain
+Kd 0.4600 0.5000 0.5800
+Ks 1.0000 1.0000 1.0000
+d 1.0000
+
+newmtl jade_glow
+Kd 0.2400 0.9600 0.5800
+Ks 0.8800 1.0000 0.9400
+d 1.0000

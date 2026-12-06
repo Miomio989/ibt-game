@@ -684,6 +684,20 @@
         "normal": "textures/crimson_silk_normal.png"
       }
     },
+    "crimson_bow": {
+      "shader_type": 2,
+      "roughness": 0.26,
+      "metallic": 0.0,
+      "base_color": [
+        0.58,
+        0.055,
+        0.12,
+        1.0
+      ],
+      "textures": {
+        "normal": "textures/crimson_bow_normal.png"
+      }
+    },
     "crimson_train": {
       "shader_type": 2,
       "roughness": 0.28,

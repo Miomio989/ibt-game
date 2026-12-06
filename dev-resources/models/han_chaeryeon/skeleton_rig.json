@@ -1,0 +1,708 @@
+{
+  "character_id": "han_chaeryeon",
+  "display_name": "Han Chae-ryeon",
+  "rig": {
+    "bones": [
+      {
+        "index": 0,
+        "name": "pelvis",
+        "parent": null,
+        "head": [
+          0.0,
+          0.9,
+          0.0
+        ],
+        "tail": [
+          0.0,
+          0.98,
+          0.0
+        ]
+      },
+      {
+        "index": 1,
+        "name": "spine_lower",
+        "parent": "pelvis",
+        "head": [
+          0.0,
+          0.98,
+          0.0
+        ],
+        "tail": [
+          0.0,
+          1.13,
+          0.0
+        ]
+      },
+      {
+        "index": 2,
+        "name": "chest",
+        "parent": "spine_lower",
+        "head": [
+          0.0,
+          1.13,
+          0.0
+        ],
+        "tail": [
+          0.0,
+          1.35,
+          0.0
+        ]
+      },
+      {
+        "index": 3,
+        "name": "neck",
+        "parent": "chest",
+        "head": [
+          0.0,
+          1.35,
+          0.0
+        ],
+        "tail": [
+          0.0,
+          1.43,
+          0.0
+        ]
+      },
+      {
+        "index": 4,
+        "name": "head",
+        "parent": "neck",
+        "head": [
+          0.0,
+          1.43,
+          0.0
+        ],
+        "tail": [
+          0.0,
+          1.67,
+          0.0
+        ]
+      },
+      {
+        "index": 5,
+        "name": "hair_b1",
+        "parent": "head",
+        "head": [
+          0.0,
+          1.5,
+          -0.09
+        ],
+        "tail": [
+          0.0,
+          1.24,
+          -0.14
+        ]
+      },
+      {
+        "index": 6,
+        "name": "hair_b2",
+        "parent": "hair_b1",
+        "head": [
+          0.0,
+          1.24,
+          -0.14
+        ],
+        "tail": [
+          0.0,
+          0.98,
+          -0.17
+        ]
+      },
+      {
+        "index": 7,
+        "name": "hair_b3",
+        "parent": "hair_b2",
+        "head": [
+          0.0,
+          0.98,
+          -0.17
+        ],
+        "tail": [
+          0.0,
+          0.72,
+          -0.19
+        ]
+      },
+      {
+        "index": 8,
+        "name": "shoulder_r",
+        "parent": "chest",
+        "head": [
+          -0.06,
+          1.32,
+          0.0
+        ],
+        "tail": [
+          -0.16,
+          1.31,
+          0.0
+        ]
+      },
+      {
+        "index": 9,
+        "name": "upper_arm_r",
+        "parent": "shoulder_r",
+        "head": [
+          -0.16,
+          1.31,
+          0.0
+        ],
+        "tail": [
+          -0.24,
+          1.07,
+          0.0
+        ]
+      },
+      {
+        "index": 10,
+        "name": "forearm_r",
+        "parent": "upper_arm_r",
+        "head": [
+          -0.24,
+          1.07,
+          0.0
+        ],
+        "tail": [
+          -0.28,
+          0.84,
+          0.04
+        ]
+      },
+      {
+        "index": 11,
+        "name": "hand_r",
+        "parent": "forearm_r",
+        "head": [
+          -0.28,
+          0.84,
+          0.04
+        ],
+        "tail": [
+          -0.3,
+          0.75,
+          0.06
+        ]
+      },
+      {
+        "index": 12,
+        "name": "shoulder_l",
+        "parent": "chest",
+        "head": [
+          0.06,
+          1.32,
+          0.0
+        ],
+        "tail": [
+          0.16,
+          1.31,
+          0.0
+        ]
+      },
+      {
+        "index": 13,
+        "name": "upper_arm_l",
+        "parent": "shoulder_l",
+        "head": [
+          0.16,
+          1.31,
+          0.0
+        ],
+        "tail": [
+          0.24,
+          1.07,
+          0.0
+        ]
+      },
+      {
+        "index": 14,
+        "name": "forearm_l",
+        "parent": "upper_arm_l",
+        "head": [
+          0.24,
+          1.07,
+          0.0
+        ],
+        "tail": [
+          0.28,
+          0.84,
+          0.04
+        ]
+      },
+      {
+        "index": 15,
+        "name": "hand_l",
+        "parent": "forearm_l",
+        "head": [
+          0.28,
+          0.84,
+          0.04
+        ],
+        "tail": [
+          0.3,
+          0.75,
+          0.06
+        ]
+      },
+      {
+        "index": 16,
+        "name": "weapon_root",
+        "parent": "hand_r",
+        "head": [
+          -0.28,
+          0.81,
+          0.05
+        ],
+        "tail": [
+          -0.28,
+          1.65,
+          0.05
+        ]
+      },
+      {
+        "index": 17,
+        "name": "weapon_tassel",
+        "parent": "weapon_root",
+        "head": [
+          -0.28,
+          1.48,
+          0.05
+        ],
+        "tail": [
+          -0.28,
+          1.18,
+          0.05
+        ]
+      },
+      {
+        "index": 18,
+        "name": "thigh_r",
+        "parent": "pelvis",
+        "head": [
+          -0.095,
+          0.88,
+          0.0
+        ],
+        "tail": [
+          -0.1,
+          0.49,
+          0.01
+        ]
+      },
+      {
+        "index": 19,
+        "name": "shin_r",
+        "parent": "thigh_r",
+        "head": [
+          -0.1,
+          0.49,
+          0.01
+        ],
+        "tail": [
+          -0.1,
+          0.11,
+          -0.02
+        ]
+      },
+      {
+        "index": 20,
+        "name": "foot_r",
+        "parent": "shin_r",
+        "head": [
+          -0.1,
+          0.11,
+          -0.02
+        ],
+        "tail": [
+          -0.1,
+          0.0,
+          0.12
+        ]
+      },
+      {
+        "index": 21,
+        "name": "thigh_l",
+        "parent": "pelvis",
+        "head": [
+          0.095,
+          0.88,
+          0.0
+        ],
+        "tail": [
+          0.1,
+          0.49,
+          0.01
+        ]
+      },
+      {
+        "index": 22,
+        "name": "shin_l",
+        "parent": "thigh_l",
+        "head": [
+          0.1,
+          0.49,
+          0.01
+        ],
+        "tail": [
+          0.1,
+          0.11,
+          -0.02
+        ]
+      },
+      {
+        "index": 23,
+        "name": "foot_l",
+        "parent": "shin_l",
+        "head": [
+          0.1,
+          0.11,
+          -0.02
+        ],
+        "tail": [
+          0.1,
+          0.0,
+          0.12
+        ]
+      },
+      {
+        "index": 24,
+        "name": "skirt_f",
+        "parent": "pelvis",
+        "head": [
+          0.0,
+          0.87,
+          0.09
+        ],
+        "tail": [
+          0.0,
+          0.62,
+          0.14
+        ]
+      },
+      {
+        "index": 25,
+        "name": "skirt_b",
+        "parent": "pelvis",
+        "head": [
+          0.0,
+          0.87,
+          -0.09
+        ],
+        "tail": [
+          0.0,
+          0.62,
+          -0.15
+        ]
+      },
+      {
+        "index": 26,
+        "name": "cloth_l1",
+        "parent": "pelvis",
+        "head": [
+          0.13,
+          0.85,
+          -0.04
+        ],
+        "tail": [
+          0.19,
+          0.54,
+          -0.12
+        ]
+      },
+      {
+        "index": 27,
+        "name": "cloth_l2",
+        "parent": "cloth_l1",
+        "head": [
+          0.19,
+          0.54,
+          -0.12
+        ],
+        "tail": [
+          0.24,
+          0.22,
+          -0.2
+        ]
+      },
+      {
+        "index": 28,
+        "name": "cloth_r1",
+        "parent": "pelvis",
+        "head": [
+          -0.13,
+          0.85,
+          -0.04
+        ],
+        "tail": [
+          -0.19,
+          0.54,
+          -0.12
+        ]
+      },
+      {
+        "index": 29,
+        "name": "cloth_r2",
+        "parent": "cloth_r1",
+        "head": [
+          -0.19,
+          0.54,
+          -0.12
+        ],
+        "tail": [
+          -0.24,
+          0.22,
+          -0.2
+        ]
+      }
+    ]
+  },
+  "materials": {
+    "face": {
+      "shader_type": 7,
+      "roughness": 0.45,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/face_albedo.png",
+        "normal": "textures/face_normal.png",
+        "spec": "textures/face_roughspec.png"
+      }
+    },
+    "face_attack": {
+      "shader_type": 7,
+      "roughness": 0.45,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/face_attack_albedo.png",
+        "normal": "textures/face_attack_normal.png",
+        "spec": "textures/face_attack_roughspec.png"
+      }
+    },
+    "face_hurt": {
+      "shader_type": 7,
+      "roughness": 0.45,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/face_hurt_albedo.png",
+        "normal": "textures/face_hurt_normal.png",
+        "spec": "textures/face_hurt_roughspec.png"
+      }
+    },
+    "face_victory": {
+      "shader_type": 7,
+      "roughness": 0.45,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/face_victory_albedo.png",
+        "normal": "textures/face_victory_normal.png",
+        "spec": "textures/face_victory_roughspec.png"
+      }
+    },
+    "face_smirk": {
+      "shader_type": 7,
+      "roughness": 0.45,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/face_smirk_albedo.png",
+        "normal": "textures/face_smirk_normal.png",
+        "spec": "textures/face_smirk_roughspec.png"
+      }
+    },
+    "face_fierce": {
+      "shader_type": 7,
+      "roughness": 0.45,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/face_fierce_albedo.png",
+        "normal": "textures/face_fierce_normal.png",
+        "spec": "textures/face_fierce_roughspec.png"
+      }
+    },
+    "face_blink": {
+      "shader_type": 7,
+      "roughness": 0.45,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/face_blink_albedo.png",
+        "normal": "textures/face_blink_normal.png",
+        "spec": "textures/face_blink_roughspec.png"
+      }
+    },
+    "skin": {
+      "shader_type": 0,
+      "roughness": 0.44,
+      "metallic": 0.0,
+      "base_color": [
+        0.9882352941176471,
+        0.9176470588235294,
+        0.8784313725490196,
+        1.0
+      ],
+      "textures": {}
+    },
+    "hair_jade": {
+      "shader_type": 1,
+      "roughness": 0.22,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/hair_jade_albedo.png",
+        "normal": "textures/hair_jade_normal.png"
+      }
+    },
+    "white_blouse": {
+      "shader_type": 2,
+      "roughness": 0.5,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/white_blouse_albedo.png",
+        "normal": "textures/white_blouse_normal.png"
+      }
+    },
+    "pencil_skirt": {
+      "shader_type": 2,
+      "roughness": 0.36,
+      "metallic": 0.0,
+      "base_color": [
+        0.14,
+        0.15,
+        0.19,
+        1.0
+      ],
+      "textures": {
+        "normal": "textures/pencil_skirt_normal.png"
+      }
+    },
+    "sheer_tights": {
+      "shader_type": 8,
+      "roughness": 0.28,
+      "metallic": 0.0,
+      "base_color": [
+        0.24,
+        0.23,
+        0.26,
+        1.0
+      ],
+      "textures": {}
+    },
+    "black_pumps": {
+      "shader_type": 3,
+      "roughness": 0.1,
+      "metallic": 0.0,
+      "base_color": [
+        0.11,
+        0.11,
+        0.15,
+        1.0
+      ],
+      "textures": {
+        "normal": "textures/black_pumps_normal.png"
+      }
+    },
+    "runic_steel": {
+      "shader_type": 4,
+      "roughness": 0.14,
+      "metallic": 0.88,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/runic_steel_albedo.png",
+        "normal": "textures/runic_steel_normal.png"
+      }
+    },
+    "claw_steel": {
+      "shader_type": 4,
+      "roughness": 0.08,
+      "metallic": 0.96,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/claw_steel_albedo.png",
+        "normal": "textures/claw_steel_normal.png"
+      }
+    },
+    "silver_chain": {
+      "shader_type": 4,
+      "roughness": 0.14,
+      "metallic": 0.92,
+      "base_color": [
+        0.46,
+        0.5,
+        0.58,
+        1.0
+      ],
+      "textures": {}
+    },
+    "jade_glow": {
+      "shader_type": 4,
+      "roughness": 0.12,
+      "metallic": 0.45,
+      "base_color": [
+        0.24,
+        0.96,
+        0.58,
+        1.0
+      ],
+      "textures": {}
+    }
+  }
+}

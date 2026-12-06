@@ -1311,3 +1311,22 @@ def build_baek_yeonhwa() -> e3d.RiggedCharacter3D:
 
 def build_yoon_seolrin() -> e3d.RiggedCharacter3D:
     return _v5.build_yoon_seolrin_v5()
+
+
+import char_v7_roster as _v7r
+
+
+def build_han_chaeryeon() -> e3d.RiggedCharacter3D:
+    return _v7r.build_han_chaeryeon()
+
+
+def build_ryu_seolah() -> e3d.RiggedCharacter3D:
+    return _v7r.build_ryu_seolah()
+
+
+def build_kang_yeseul() -> e3d.RiggedCharacter3D:
+    return _v7r.build_kang_yeseul()
+
+
+def build_shin_ahrin() -> e3d.RiggedCharacter3D:
+    return _v7r.build_shin_ahrin()

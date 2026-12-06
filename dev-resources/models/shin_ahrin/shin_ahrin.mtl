@@ -1,0 +1,98 @@
+# Material Library for Shin Ah-rin
+
+newmtl face
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_albedo.png
+map_Bump textures/face_normal.png
+
+newmtl face_attack
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_attack_albedo.png
+map_Bump textures/face_attack_normal.png
+
+newmtl face_hurt
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_hurt_albedo.png
+map_Bump textures/face_hurt_normal.png
+
+newmtl face_victory
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_victory_albedo.png
+map_Bump textures/face_victory_normal.png
+
+newmtl face_smirk
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_smirk_albedo.png
+map_Bump textures/face_smirk_normal.png
+
+newmtl face_fierce
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_fierce_albedo.png
+map_Bump textures/face_fierce_normal.png
+
+newmtl face_blink
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_blink_albedo.png
+map_Bump textures/face_blink_normal.png
+
+newmtl skin
+Kd 0.9882 0.9098 0.8706
+Ks 1.0000 0.9600 0.9400
+d 1.0000
+
+newmtl hair_ruby
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.8000 0.8400
+d 1.0000
+map_Kd textures/hair_ruby_albedo.png
+map_Bump textures/hair_ruby_normal.png
+
+newmtl plum_leotard
+Kd 1.0000 1.0000 1.0000
+Ks 0.8600 0.7200 0.9400
+d 1.0000
+map_Kd textures/plum_leotard_albedo.png
+map_Bump textures/plum_leotard_normal.png
+
+newmtl patent_black
+Kd 0.1100 0.1000 0.1500
+Ks 1.0000 0.9600 1.0000
+d 1.0000
+map_Bump textures/patent_black_normal.png
+
+newmtl sheer_stocking
+Kd 0.1700 0.1500 0.2200
+Ks 0.9400 0.8800 1.0000
+d 1.0000
+
+newmtl stocking_band
+Kd 0.1200 0.1100 0.1700
+Ks 0.9000 0.8400 0.9800
+d 1.0000
+
+newmtl silver_blade
+Kd 0.8200 0.8400 0.9200
+Ks 1.0000 1.0000 1.0000
+d 1.0000
+map_Bump textures/silver_blade_normal.png
+
+newmtl amethyst_blade
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9400 1.0000
+d 1.0000
+map_Kd textures/amethyst_blade_albedo.png
+map_Bump textures/amethyst_blade_normal.png

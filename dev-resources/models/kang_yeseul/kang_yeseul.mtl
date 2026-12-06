@@ -1,0 +1,117 @@
+# Material Library for Kang Ye-seul
+
+newmtl face
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_albedo.png
+map_Bump textures/face_normal.png
+
+newmtl face_attack
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_attack_albedo.png
+map_Bump textures/face_attack_normal.png
+
+newmtl face_hurt
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_hurt_albedo.png
+map_Bump textures/face_hurt_normal.png
+
+newmtl face_victory
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_victory_albedo.png
+map_Bump textures/face_victory_normal.png
+
+newmtl face_smirk
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_smirk_albedo.png
+map_Bump textures/face_smirk_normal.png
+
+newmtl face_fierce
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_fierce_albedo.png
+map_Bump textures/face_fierce_normal.png
+
+newmtl face_blink
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_blink_albedo.png
+map_Bump textures/face_blink_normal.png
+
+newmtl skin
+Kd 0.9961 0.9255 0.8863
+Ks 1.0000 0.9600 0.9400
+d 1.0000
+
+newmtl hair_plum
+Kd 1.0000 1.0000 1.0000
+Ks 0.9400 0.8600 1.0000
+d 1.0000
+map_Kd textures/hair_plum_albedo.png
+map_Bump textures/hair_plum_normal.png
+
+newmtl indigo_brocade
+Kd 1.0000 1.0000 1.0000
+Ks 0.9400 0.9000 1.0000
+d 1.0000
+map_Kd textures/indigo_brocade_albedo.png
+map_Bump textures/indigo_brocade_normal.png
+
+newmtl ivory_robe
+Kd 0.8600 0.8300 0.7900
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+
+newmtl lunar_gold
+Kd 0.9400 0.7800 0.3600
+Ks 1.0000 0.9800 0.8400
+d 1.0000
+
+newmtl plum_stocking
+Kd 0.2800 0.1800 0.3000
+Ks 0.9600 0.8600 0.9800
+d 1.0000
+
+newmtl sandal_sole
+Kd 0.2400 0.2000 0.2600
+Ks 0.9200 0.8800 0.9600
+d 1.0000
+
+newmtl sacred_wood
+Kd 0.4400 0.3000 0.2200
+Ks 0.9200 0.8400 0.7400
+d 1.0000
+
+newmtl lunar_rune
+Kd 0.7600 0.6400 1.0000
+Ks 1.0000 0.9600 1.0000
+d 1.0000
+
+newmtl ofuda_paper_0
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9400
+d 1.0000
+map_Kd textures/ofuda_paper_0_albedo.png
+
+newmtl ofuda_paper_1
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9400
+d 1.0000
+map_Kd textures/ofuda_paper_1_albedo.png
+
+newmtl ofuda_paper_2
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9400
+d 1.0000
+map_Kd textures/ofuda_paper_2_albedo.png

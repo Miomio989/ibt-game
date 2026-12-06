@@ -1,0 +1,104 @@
+# Material Library for Ryu Seol-ah
+
+newmtl face
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_albedo.png
+map_Bump textures/face_normal.png
+
+newmtl face_attack
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_attack_albedo.png
+map_Bump textures/face_attack_normal.png
+
+newmtl face_hurt
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_hurt_albedo.png
+map_Bump textures/face_hurt_normal.png
+
+newmtl face_victory
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_victory_albedo.png
+map_Bump textures/face_victory_normal.png
+
+newmtl face_smirk
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_smirk_albedo.png
+map_Bump textures/face_smirk_normal.png
+
+newmtl face_fierce
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_fierce_albedo.png
+map_Bump textures/face_fierce_normal.png
+
+newmtl face_blink
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_blink_albedo.png
+map_Bump textures/face_blink_normal.png
+
+newmtl skin
+Kd 0.9961 0.9333 0.9098
+Ks 1.0000 0.9700 0.9500
+d 1.0000
+
+newmtl hair_platinum
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9900 0.9600
+d 1.0000
+map_Kd textures/hair_platinum_albedo.png
+map_Bump textures/hair_platinum_normal.png
+
+newmtl ivory_corset
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9400
+d 1.0000
+map_Kd textures/ivory_corset_albedo.png
+map_Bump textures/ivory_corset_normal.png
+
+newmtl ivory_lace
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9400
+d 1.0000
+map_Kd textures/ivory_lace_albedo.png
+map_Bump textures/ivory_lace_normal.png
+
+newmtl ivory_sleeve
+Kd 0.8500 0.8100 0.7600
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+
+newmtl ivory_stocking
+Kd 0.8600 0.8300 0.8100
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+
+newmtl ivory_boot
+Kd 0.8600 0.8100 0.7500
+Ks 1.0000 0.9800 0.9500
+d 1.0000
+map_Bump textures/ivory_boot_normal.png
+
+newmtl cathedral_silver
+Kd 0.7400 0.7100 0.6600
+Ks 1.0000 0.9800 0.9200
+d 1.0000
+map_Bump textures/cathedral_silver_normal.png
+
+newmtl cathedral_gold
+Kd 0.8600 0.7600 0.5600
+Ks 1.0000 0.9600 0.8400
+d 1.0000
+map_Bump textures/cathedral_gold_normal.png

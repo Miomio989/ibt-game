@@ -99,6 +99,12 @@ Ks 1.0000 0.8400 0.8200
 d 1.0000
 map_Bump textures/crimson_silk_normal.png
 
+newmtl crimson_bow
+Kd 0.5800 0.0550 0.1200
+Ks 1.0000 0.8000 0.7800
+d 1.0000
+map_Bump textures/crimson_bow_normal.png
+
 newmtl crimson_train
 Kd 1.0000 1.0000 1.0000
 Ks 1.0000 0.8400 0.8200

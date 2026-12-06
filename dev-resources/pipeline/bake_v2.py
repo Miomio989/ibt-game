@@ -34,10 +34,10 @@ RIM_COLORS = {
 TPOSE_FRAMING = {
     "baek_yeonhwa": (2.92, 1.24, -0.02),
     "yoon_seolrin": (3.16, 1.32, -0.10),
-    "han_chaeryeon": (2.26, 0.92, 0.00),
-    "ryu_seolah": (2.42, 0.94, -0.08),
-    "kang_yeseul": (2.78, 1.08, -0.04),
-    "shin_ahrin": (2.34, 0.92, 0.00),
+    "han_chaeryeon": (2.22, 0.90, 0.00),
+    "ryu_seolah": (2.84, 1.18, -0.08),
+    "kang_yeseul": (2.98, 1.22, -0.08),
+    "shin_ahrin": (2.28, 0.94, 0.00),
 }
 
 import numpy as np
@@ -242,6 +242,89 @@ PORTRAIT_SPECS = {
             },
         ),
     ),
+    "han_chaeryeon": dict(
+        theme=(24, 152, 92), accent=(126, 255, 188),
+        cut=dict(
+            expr="neutral", yaw=20.0, cam=(0.06, 1.43, 1.38), tgt=(0.0, 1.34, 0.0), fov=28.0,
+            pose={
+                "pelvis": (0.0, -8.0, 0.0), "spine_lower": (2.0, 4.0, 1.0), "chest": (3.0, 6.0, -1.5),
+                "neck": (-1.0, -2.0, 0.5), "head": (4.0, -12.0, 2.0),
+                "shoulder_r": (0.0, 0.0, 4.0), "upper_arm_r": (-34.0, -24.0, -18.0), "forearm_r": (-76.0, 22.0, 14.0),
+                "shoulder_l": (0.0, 0.0, -4.0), "upper_arm_l": (-22.0, 16.0, 14.0), "forearm_l": (-62.0, -16.0, -10.0),
+            },
+        ),
+        hud=dict(
+            expr="neutral", yaw=18.0, cam=(0.04, 1.540, 0.72), tgt=(0.0, 1.506, 0.0), fov=24.0,
+            pose={
+                "chest": (2.0, 4.0, -1.0), "head": (4.0, -10.0, 1.5),
+                "upper_arm_r": (-30.0, -18.0, -14.0), "forearm_r": (-68.0, 16.0, 10.0),
+            },
+        ),
+    ),
+    "ryu_seolah": dict(
+        theme=(168, 138, 102), accent=(255, 232, 186),
+        cut=dict(
+            expr="neutral", yaw=-18.0, cam=(-0.08, 1.44, 1.44), tgt=(-0.02, 1.35, 0.0), fov=28.0,
+            pose={
+                "pelvis": (0.0, 6.0, 0.0), "spine_lower": (1.0, -3.0, -1.0), "chest": (2.0, -4.0, 1.0),
+                "neck": (-1.0, 2.0, -0.5), "head": (3.5, 10.0, -2.0),
+                "shoulder_r": (0.0, 0.0, 3.0), "upper_arm_r": (16.0, -8.0, -6.0), "forearm_r": (-38.0, 12.0, 6.0),
+                "weapon_root": (-8.0, 10.0, -16.0),
+                "shoulder_l": (0.0, 0.0, -3.0), "upper_arm_l": (-18.0, 12.0, 8.0), "forearm_l": (-48.0, -10.0, -6.0),
+            },
+        ),
+        hud=dict(
+            expr="neutral", yaw=-16.0, cam=(-0.04, 1.550, 0.76), tgt=(0.0, 1.515, 0.0), fov=25.0,
+            pose={
+                "chest": (2.0, -4.0, 1.0), "head": (3.5, 9.0, -1.5),
+                "upper_arm_r": (14.0, -6.0, -6.0), "weapon_root": (-8.0, 10.0, -16.0),
+            },
+        ),
+    ),
+    "kang_yeseul": dict(
+        theme=(96, 56, 178), accent=(255, 212, 114),
+        cut=dict(
+            expr="smirk", yaw=20.0, cam=(0.06, 1.44, 1.44), tgt=(0.0, 1.35, 0.0), fov=28.0,
+            pose={
+                "pelvis": (0.0, -8.0, 0.0), "spine_lower": (2.0, 4.0, 1.0), "chest": (2.0, 5.0, -1.5),
+                "neck": (-1.0, -2.0, 1.0), "head": (4.0, -12.0, 3.0),
+                "shoulder_r": (0.0, 0.0, 4.0), "upper_arm_r": (14.0, -8.0, -6.0), "forearm_r": (-44.0, 12.0, 8.0),
+                "weapon_root": (-10.0, 12.0, -18.0), "weapon_tassel": (6.0, 0.0, 12.0),
+                "shoulder_l": (0.0, 0.0, -4.0), "upper_arm_l": (-20.0, 14.0, 10.0), "forearm_l": (-54.0, -12.0, -8.0),
+                "hair_b1": (6.0, -5.0, 4.0),
+            },
+        ),
+        hud=dict(
+            expr="smirk", yaw=18.0, cam=(0.04, 1.545, 0.76), tgt=(0.0, 1.510, 0.0), fov=25.0,
+            pose={
+                "chest": (2.0, 4.0, -1.0), "head": (4.0, -10.0, 2.5),
+                "upper_arm_r": (12.0, -6.0, -6.0), "weapon_root": (-10.0, 12.0, -18.0),
+                "hair_b1": (5.0, -4.0, 3.0),
+            },
+        ),
+    ),
+    "shin_ahrin": dict(
+        theme=(158, 36, 134), accent=(232, 142, 255),
+        cut=dict(
+            expr="smirk", yaw=-22.0, cam=(-0.08, 1.43, 1.40), tgt=(-0.01, 1.34, 0.0), fov=28.0,
+            pose={
+                "pelvis": (0.0, 8.0, 0.0), "spine_lower": (2.0, -4.0, -1.5), "chest": (3.0, -6.0, 2.0),
+                "neck": (-1.0, 3.0, -1.0), "head": (4.5, 14.0, -3.0),
+                "shoulder_r": (0.0, 0.0, 4.0), "upper_arm_r": (-26.0, -18.0, -16.0), "forearm_r": (-66.0, 18.0, 14.0),
+                "weapon_root": (18.0, -14.0, 24.0), "weapon_tassel": (10.0, 0.0, 10.0),
+                "shoulder_l": (0.0, 0.0, -4.0), "upper_arm_l": (-28.0, 18.0, 14.0), "forearm_l": (-72.0, -16.0, -12.0),
+                "hair_b1": (8.0, 6.0, -5.0),
+            },
+        ),
+        hud=dict(
+            expr="smirk", yaw=-20.0, cam=(-0.05, 1.545, 0.74), tgt=(0.0, 1.512, 0.0), fov=25.0,
+            pose={
+                "chest": (2.0, -5.0, 1.5), "head": (4.5, 12.0, -2.5),
+                "upper_arm_r": (-24.0, -14.0, -12.0), "forearm_r": (-62.0, 14.0, 10.0),
+                "hair_b1": (7.0, 5.0, -4.0),
+            },
+        ),
+    ),
 }
 
 
@@ -282,7 +365,7 @@ def tpose(char):
         "upper_arm_r": (0.0, 0.0, -64.0), "upper_arm_l": (0.0, 0.0, 64.0),
         "forearm_r": (0.0, 0.0, -10.0), "forearm_l": (0.0, 0.0, 10.0),
         "hand_r": (0.0, 0.0, -6.0), "hand_l": (0.0, 0.0, 6.0),
-        "weapon_root": (0.0, 0.0, 88.0),
+        "weapon_root": (0.0, 0.0, 0.0 if char.char_id == "shin_ahrin" else 88.0),
     }
 
 

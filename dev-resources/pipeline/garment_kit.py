@@ -351,17 +351,17 @@ def build_kimono_sleeve(
                 c = p_el * (1.0 - f) + p_wr * f
             # Sleeve pouch hangs deeper near elbow & forearm, tapering sharply to an elegant kimono point!
             pouch = drop_len * (0.28 + 0.72 * math.sin(min(1.0, uu * 1.12) * math.pi * 0.78))
-            rad = 0.060 + 0.022 * uu
+            rad = 0.044 + 0.024 * uu
             for iv, vv in enumerate(v_arr):
                 ang = (vv - 0.5) * 2.0 * math.pi
                 # Top half hugs arm tube; bottom half drops into sweeping kimono pouch!
                 sa, ca = math.sin(ang), math.cos(ang)
                 drop = max(0.0, -ca) ** 1.15 * pouch
-                flare_x = side * (0.015 + 0.055 * (drop / max(0.01, drop_len)))
+                flare_x = side * (0.006 + 0.036 * (drop / max(0.01, drop_len)))
                 z_th = 0.005 * z_off_sign
                 ripple = 0.012 * math.sin(uu * 9.0 + vv * 4.0) * (drop / max(0.01, drop_len))
                 px = c[0] + flare_x + side * (0.010 * (1.0 - abs(ca))) + ripple * 0.5
-                py = c[1] + ca * rad - drop
+                py = c[1] + ca * (rad * (0.72 if ca > 0 else 1.0)) - drop
                 pz = c[2] + sa * (rad * (1.05 + 0.35 * (drop / max(0.01, drop_len)))) + z_th
                 g[iu, iv] = [px, py, pz]
                 uvg[iu, iv] = [uu, vv]
