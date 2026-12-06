@@ -654,7 +654,7 @@ inline void shadeAnimeFragment(
 
         // Razor-crisp graphic anime specular slash ribbon + secondary crease sheen
         float spSharp = std::pow(ndh, 36.0f);
-        float slash1 = smoothstep(0.36f, 0.44f, spSharp) * 0.88f;
+        float slash1 = smoothstep(0.30f, 0.50f, spSharp) * 0.74f;   // v10: wider falloff -> graded gloss band, not a pasted white sticker
         float slash2 = smoothstep(0.56f, 0.64f, std::pow(ndh, 16.0f)) * 0.24f;
         // Grazing silhouette sheen ribbon (iconic 1.png glossy boot edge!)
         float edgeSheen = smoothstep(0.46f, 0.62f, std::pow(1.0f - ndv, 2.0f)) * 0.34f;
@@ -679,8 +679,16 @@ inline void shadeAnimeFragment(
 
         Vec3 R = N * (2.0f * dot(N, V)) - V;
         float envGrad = smoothstep(-0.22f, 0.52f, R.y * 0.65f + R.x * 0.35f);
-        Vec3 envCol = mix3(Vec3(0.40f, 0.37f, 0.48f), Vec3(1.10f, 1.00f, 0.92f), envGrad);   // v9: lifted floor reflection (steel read as smoky violet)
-        base = mix3(base, base * envCol * 1.18f, 0.44f + 0.32f * mat.metallic);
+        // v10 graphic chrome: a crisp horizon split (cool dark floor / warm bright sky) with a thin bright
+        // "horizon glint" line, the way KOF/GG/Granblue paint steel, instead of one smooth lavender gradient.
+        float hz = R.y * 0.80f + R.x * 0.30f;
+        float horizon = smoothstep(-0.05f, 0.05f, hz);
+        float glint = smoothstep(0.075f, 0.0f, std::fabs(hz + 0.02f)) * 0.55f;
+        float envMix = 0.55f * envGrad + 0.45f * horizon;
+        Vec3 envCol = mix3(Vec3(0.30f, 0.34f, 0.46f), Vec3(1.04f, 1.02f, 1.00f), envMix);
+        float paleSteel = smoothstep(0.62f, 0.92f, (albedo.x + albedo.y + albedo.z) * 0.333f);
+        base = mix3(base, base * envCol * (1.18f - 0.16f * paleSteel), 0.50f + 0.30f * mat.metallic);
+        base = base + Vec3(0.60f, 0.68f, 0.82f) * glint * 0.20f * specMask;
 
         float sp = std::pow(ndh, std::max(30.0f, (1.0f - rough) * 115.0f));
         float specHit = (smoothstep(0.38f, 0.46f, sp) * 0.94f + smoothstep(0.58f, 0.68f, std::pow(ndh, 18.0f)) * 0.22f) * specMask;
@@ -713,21 +721,30 @@ inline void shadeAnimeFragment(
         float effLit = litVal * (1.0f - genCastSh * 0.30f);
         float band1 = smoothstep(0.43f, 0.51f, effLit); // v7: raised terminator for graphic readable folds
         float band2 = smoothstep(0.68f, 0.78f, effLit);
-        float darkBoost = smoothstep(0.32f, 0.08f, (albedo.x + albedo.y + albedo.z) * 0.333f);
-        Vec3 shCol = albedo * shadowTint * 0.80f + Vec3(0.020f, 0.018f, 0.036f) * darkBoost;
-        Vec3 litCol = albedo * mix3(Vec3(1.03f, 1.01f, 1.01f), clamp3(cfg.keyColor, 0.92f, 1.06f), 0.16f)
+        float albLum = (albedo.x + albedo.y + albedo.z) * 0.333f;
+        float darkBoost = smoothstep(0.32f, 0.08f, albLum);
+        // v10 pale-fabric handling (NCSoft-style tone mapping): bright whites/creams used to hit
+        // litCol*1.18 and clip to flat paper-white, erasing every pleat. Pale cloth now gets a gain
+        // roll-off, a cooler/deeper fold shadow (so folds read) and a final soft-knee shoulder.
+        float paleMask = smoothstep(0.58f, 0.92f, albLum);
+        Vec3 shCol = albedo * shadowTint * (0.80f - 0.10f * paleMask) + Vec3(0.020f, 0.018f, 0.036f) * darkBoost
+                   + Vec3(-0.010f, 0.000f, 0.020f) * paleMask;
+        float litGain = 1.0f - 0.12f * paleMask;
+        Vec3 litCol = albedo * mix3(Vec3(1.03f, 1.01f, 1.01f), clamp3(cfg.keyColor, 0.92f, 1.06f), 0.16f) * litGain
                     + Vec3(0.028f, 0.026f, 0.044f) * darkBoost;
-        Vec3 hiCol = litCol * 1.18f + Vec3(0.034f, 0.030f, 0.042f);
+        Vec3 hiCol = litCol * (1.18f - 0.13f * paleMask) + Vec3(0.034f, 0.030f, 0.042f) * (1.0f - paleMask);
 
         Vec3 base = mix3(shCol, litCol, band1);
         base = mix3(base, hiCol, band2 * 0.38f);
 
         Vec3 amb = mix3(cfg.groundFill, cfg.skyFill, N.y * 0.5f + 0.5f) * (albedo + Vec3(0.04f, 0.04f, 0.06f) * darkBoost) * 0.16f;
         float satinMask = smoothstep(0.55f, 0.24f, rough);
-        float satin = smoothstep(0.58f, 0.76f, std::pow(ndh, 34.0f)) * 0.22f * satinMask * specMask * band1;
+        // v10: broad soft-edged satin sheen (was a hard-edged round "stuck spotlight" disc on skirts)
+        float satin = smoothstep(0.30f, 0.86f, std::pow(ndh, 26.0f)) * 0.13f * satinMask * specMask * band1 * (1.0f - 0.5f * paleMask);
         float rawFres = std::pow(1.0f - ndv, 2.3f) * smoothstep(-0.20f, 0.72f, dot(N, RL));
         float stepRim = smoothstep(0.24f, 0.50f, rawFres);
-        finalCol = base + amb + specCol * satin + rimCol * (stepRim * mat.rimStrength * 0.88f);
+        finalCol = base + amb + specCol * satin + rimCol * (stepRim * mat.rimStrength * (0.88f - 0.28f * paleMask));
+        finalCol = Vec3(softKnee(finalCol.x), softKnee(finalCol.y), softKnee(finalCol.z));
     }
 
     outRGBA[0] = clampf(finalCol.x, 0.0f, 1.0f);

@@ -151,13 +151,21 @@ def make_frost_tulle_texture(w=512, h=512) -> Tuple[Image.Image, Image.Image]:
     """Luminous icy-azure gossamer pleated overskirt fading from frost-white to pale sky-blue (Song Ha-eun, 9.jpg)."""
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     u, v = xx / w, yy / h
+    # v10: the old tulle was painted at 196..244 RGB (already paper-white before lighting) and clipped to a flat
+    # lavender-white sheet. Now: deeper icy-azure body, pleat valleys that drop ~28%, a luminous but NOT clipped
+    # frost edge at the hem (v -> 1), and a fine lace-edge scallop line, so every pleat stays readable.
     pleat = 0.5 + 0.5 * np.sin(u * 36.0 * math.pi)
-    arr = np.zeros((h, w, 3), np.float32)
-    arr[..., 0] = 196 + 38 * (1.0 - v) - 22 * (1.0 - pleat)
-    arr[..., 1] = 216 + 28 * (1.0 - v) - 18 * (1.0 - pleat)
-    arr[..., 2] = 244 + 10 * (1.0 - v) - 10 * (1.0 - pleat)
+    pleat2 = 0.5 + 0.5 * np.sin(u * 72.0 * math.pi + 1.3)
+    depth = 0.72 + 0.28 * pleat                                 # valley -> crest
+    hem = np.clip((v - 0.80) / 0.20, 0.0, 1.0)                  # 0..1 over the lowest 20 % (hem band)
+    body = np.array([142, 184, 232], np.float32)               # icy azure
+    frost = np.array([214, 232, 250], np.float32)              # hem frost (kept < 255)
+    arr = body[None, None, :] * (1.0 - 0.55 * hem[..., None]) + frost[None, None, :] * (0.55 * hem[..., None])
+    arr = arr * (depth * (0.94 + 0.06 * pleat2))[..., None]
+    scallop = np.exp(-(((v - (0.93 + 0.035 * np.abs(np.sin(u * 18.0 * math.pi)))) / 0.014) ** 2))
+    arr = arr * (1.0 - 0.18 * scallop[..., None]) + np.array([236, 244, 255], np.float32)[None, None, :] * (0.18 * scallop[..., None])
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
-    hf = 0.5 + 0.30 * pleat
+    hf = 0.5 + 0.30 * pleat + 0.05 * pleat2
     return img, e3d.height_to_normal_map(hf, strength=2.0)
 
 
@@ -313,6 +321,11 @@ def _build_seo_hair_and_crescent(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
         parts.append(_hair_lock(f"seo_ponytail_{ti}", pts, [0.022, w1, w2, w2 * 0.76, w2 * 0.42, 0.0038],
                                 "hair_chestnut", skel, head_only=False, sim_role="hair_back"))
 
+    # v10: gilded hair-tie knot wrapping the ponytail root (the root was a crumpled crease of 5 ribbons converging)
+    tv_, tu_, tt_ = e3d.build_uv_sphere((-0.046, 1.698, -0.118), 0.038, 0.022, 0.036, n_u=20, n_v=12)
+    tbi_, tbw_ = _single_weights(len(tv_), b_hd)
+    parts.append(e3d.MeshPart("seo_ponytail_tie", tv_, tu_, tt_, "lunar_gold", tbi_, tbw_))
+
     # Prominent sculpted Silver Crescent Moon hair clip embracing the high ponytail crown (5.jpg!)
     c_pts = []
     for k in range(13):
@@ -443,7 +456,7 @@ def _build_crescent_moon_halberd(wx: float, wy: float, wz: float, skel: e3d.Skel
             ca, sa = math.cos(ang), math.sin(ang)
             # v9: open CRESCENT (was a filled lens disc): deep inner notch, thin sweeping horn tips, fat mid-belly
             e_ = abs(t - 0.5) * 2.0
-            r_in = 0.052 + 0.205 * e_ ** 1.55
+            r_in = 0.024 + 0.233 * e_ ** 1.55   # v10: root reaches the shaft collar (wings used to float ~4 cm off the pole)
             r_out = 0.250 + 0.062 * e_ ** 1.70 + 0.026 * math.exp(-(((t - 0.5) / 0.13) ** 2))
             for iv in range(n_v):
                 tv = iv / float(n_v - 1)
@@ -487,7 +500,7 @@ def build_seo_jiyeon() -> e3d.RiggedCharacter3D:
     hair_alb, hair_norm, _ = make_sai_hair_texture((156, 102, 68), (232, 184, 140), (88, 52, 34), tip_rgb=(196, 134, 92), seed=51)
     ch.add_material(e3d.MaterialSpec(
         name="hair_chestnut", shader_type=1, albedo_img=hair_alb, normal_img=hair_norm,
-        shadow_tint=(0.56, 0.42, 0.46), spec_color=(1.0, 0.92, 0.82),
+        shadow_tint=(0.78, 0.52, 0.52), spec_color=(1.0, 0.92, 0.82),
         rim_color=(0.82, 0.90, 1.0), roughness=0.22, rim_strength=0.58,
         normal_strength=0.52, outline_weight=0.42, outline_color=(0.24, 0.14, 0.10), mat_group=2,
     ))
@@ -650,19 +663,24 @@ def _build_song_hair(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
         parts.append(_hair_lock(f"song_bang_{i}", pts, [wb * 0.85, wb * 1.06, wb * 0.94, tw],
                                 "hair_indigo", skel, head_only=True, sim_role="hair_bang"))
 
-    # Snug sculpted wavy chin-length indigo bob hugging cheek/jawline gracefully (no wide puffs!)
-    for i in range(11):
-        u = i / 10.0
-        ang = math.radians(-112.0 + 224.0 * u)
+    # v10 bob rebuild. Old locks started at r=0.058 m INSIDE the cranial dome (r~0.12 m) so only their tips poked out
+    # below the dome rim ("helmet + curtains" look, bare nape slits in the back view, tapered 1 cm tips). Now 18
+    # overlapping locks start OUTSIDE the dome, flare to a soft bob volume and end in blunt, slightly staggered cuts.
+    n_bob = 18
+    for i in range(n_bob):
+        u = i / float(n_bob - 1)
+        ang = math.radians(-108.0 + 216.0 * u)
         sx = math.sin(ang)
         cz = -math.cos(ang)
+        lay = 1.0 + 0.026 * (i % 3)                         # 3 interleaved shells -> no coplanar z-fighting
+        end_y = 1.426 - 0.010 * math.sin(i * 1.9) - 0.010 * abs(sx)      # staggered, slightly shorter at the sides
         pts = [
-            (sx * 0.058, 1.668, cz * 0.058),
-            (sx * 0.102, 1.584, cz * 0.100),
-            (sx * 0.108, 1.498, cz * 0.106),
-            (sx * 0.092, 1.418, cz * 0.092),
+            (sx * 0.050 * lay, 1.693, cz * 0.050 * lay),    # converge on the crown apex -> smooth cap, no spiky rim
+            (sx * 0.107 * lay, 1.640, cz * 0.109 * lay),
+            (sx * 0.124 * lay, 1.545, cz * 0.127 * lay),
+            (sx * 0.110 * lay, end_y, cz * 0.113 * lay),
         ]
-        parts.append(_hair_lock(f"song_bob_{i}", pts, [0.022, 0.026, 0.024, 0.010],
+        parts.append(_hair_lock(f"song_bob_{i}", pts, [0.031, 0.043, 0.042, 0.032],
                                 "hair_indigo", skel, head_only=True, sim_role="hair_back"))
 
     # Signature delicate side-braid + silver pearl bead on right cheek (9.jpg!)
@@ -835,6 +853,14 @@ def build_song_haeun() -> e3d.RiggedCharacter3D:
         roughness=0.10, metallic=0.92, rim_strength=0.80, normal_strength=0.44,
         outline_weight=0.54, outline_color=(0.14, 0.22, 0.36), mat_group=7,
     ))
+    # v10: dedicated glacier-patent boot leather (boots used the metallic cuff material and read as flat tin)
+    ch.add_material(e3d.MaterialSpec(
+        name="frost_boot", shader_type=3, normal_img=pat_norm,
+        base_color=(0.50, 0.66, 0.88, 1.0), shadow_tint=(0.34, 0.44, 0.70),
+        spec_color=(0.94, 0.98, 1.0), rim_color=(0.78, 0.92, 1.0),
+        roughness=0.22, rim_strength=0.46, normal_strength=0.30,
+        outline_weight=0.54, outline_color=(0.10, 0.16, 0.34), mat_group=7,
+    ))
     ch.add_material(e3d.MaterialSpec(
         name="antique_bronze", shader_type=4, normal_img=pat_norm,
         base_color=(0.76, 0.62, 0.44, 1.0), shadow_tint=(0.46, 0.36, 0.26),
@@ -856,9 +882,9 @@ def build_song_haeun() -> e3d.RiggedCharacter3D:
         torso_mat_fn=lambda ri, ci: "skin" if ri >= 12 else "indigo_filigree",
         arm_mat_fn=lambda side, ri, n_ar, t_mid: "indigo_filigree" if t_mid < 0.52 else "frost_silver",
         hand_mat_fn=lambda side: "skin",
-        leg_mat_fn=lambda side, y_mid: "pearl_tights" if y_mid > 0.485 else "frost_silver",
+        leg_mat_fn=lambda side, y_mid: "pearl_tights" if y_mid > 0.485 else "frost_boot",
         thigh_bulge=False,
-        foot_mat="frost_silver",
+        foot_mat="frost_boot",
         is_platform=False,
         heel_h=0.072,
     )
