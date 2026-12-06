@@ -1,0 +1,98 @@
+# Material Library for Baek Yeon-hwa
+
+newmtl skin
+Kd 0.9800 0.8800 0.8300
+Ks 1.0000 0.9600 0.9200
+d 1.0000
+
+newmtl face
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9600 0.9200
+d 1.0000
+map_Kd textures/face_albedo.png
+
+newmtl face_attack
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9600 0.9200
+d 1.0000
+map_Kd textures/face_attack_albedo.png
+
+newmtl face_hurt
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9600 0.9200
+d 1.0000
+map_Kd textures/face_hurt_albedo.png
+
+newmtl face_victory
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9600 0.9200
+d 1.0000
+map_Kd textures/face_victory_albedo.png
+
+newmtl fishnet_skin
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9600 0.9200
+d 1.0000
+map_Kd textures/fishnet_skin_albedo.png
+map_Bump textures/fishnet_skin_normal.png
+
+newmtl hair_black
+Kd 0.1100 0.0900 0.1400
+Ks 0.8800 0.7600 0.9800
+d 1.0000
+map_Bump textures/hair_black_normal.png
+disp textures/hair_black_displacement.png
+
+newmtl hair_crimson
+Kd 0.5600 0.1000 0.1700
+Ks 1.0000 0.6600 0.7000
+d 1.0000
+map_Bump textures/hair_crimson_normal.png
+disp textures/hair_crimson_displacement.png
+
+newmtl crimson_corset
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.8000 0.8200
+d 1.0000
+map_Kd textures/crimson_corset_albedo.png
+map_Bump textures/crimson_corset_normal.png
+disp textures/crimson_corset_displacement.png
+
+newmtl gothic_black_cloth
+Kd 0.1200 0.1000 0.1400
+Ks 1.0000 0.9600 0.9200
+d 1.0000
+map_Bump textures/gothic_black_cloth_normal.png
+disp textures/gothic_black_cloth_displacement.png
+
+newmtl patent_leather
+Kd 0.1000 0.0900 0.1200
+Ks 0.9600 0.9000 1.0000
+d 1.0000
+map_Bump textures/patent_leather_normal.png
+disp textures/patent_leather_displacement.png
+
+newmtl crimson_ribbon
+Kd 0.7600 0.1100 0.2100
+Ks 1.0000 0.7600 0.7800
+d 1.0000
+map_Bump textures/crimson_ribbon_normal.png
+
+newmtl crimson_train
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.7200 0.7200
+d 1.0000
+map_Kd textures/crimson_train_albedo.png
+map_Bump textures/crimson_train_normal.png
+
+newmtl scythe_gold
+Kd 0.8800 0.7000 0.3000
+Ks 1.0000 0.9500 0.7200
+d 1.0000
+
+newmtl scythe_blade
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 1.0000
+d 1.0000
+map_Kd textures/scythe_blade_albedo.png
+map_Bump textures/scythe_blade_normal.png
