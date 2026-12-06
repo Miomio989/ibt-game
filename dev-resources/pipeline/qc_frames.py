@@ -14,15 +14,15 @@ import char_models as cm
 
 def frame_job(cid, st, fi):
     doc = bv._load_motion_doc(cid, st)
-    data = doc["data"]; n = len(data)
-    f = data[fi % n]; fp = data[max(0, fi - 1)]
+    data = doc["data"]; n = len(data); fi = fi % n
+    f = data[fi]; fp = data[max(0, fi - 1)]
     pose = {b: tuple(v) for b, v in f["rot"].items()}
     root = f["root"]
     roff = (0.0, float(root[1]) - 0.90, 0.0)
     yaw = bv.YAW_R + float(f["heading"])
     dz = float(root[2]) - float(fp["root"][2]); dy = float(root[1]) - float(fp["root"][1])
     mvec = tuple(np.clip([-dz * 3.8, -dy * 3.2, 0.0], -0.55, 0.55).tolist())
-    return pose, roff, yaw, bv.expr_from_motion(doc, fi % n), mvec, n
+    return pose, roff, yaw, bv.expr_from_motion(doc, fi), mvec, n
 
 
 def render_sample(char, st, fi, yaw_override=None):

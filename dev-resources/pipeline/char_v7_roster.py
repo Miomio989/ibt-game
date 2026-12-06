@@ -302,13 +302,17 @@ def make_amethyst_blade_texture(w=512, h=512) -> Tuple[Image.Image, Image.Image]
     """Mirror silver-steel crescent sickle blade transitioning into luminous violet-amethyst energized edge (7.jpg)."""
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     u, v = xx / w, yy / h
-    edge = np.clip((u - 0.58) / 0.42, 0.0, 1.0) ** 1.4
-    brushed = np.sin(v * 140.0) * 8.0
+    edge = np.clip((u - 0.50) / 0.50, 0.0, 1.0) ** 1.5
+    cut = np.clip((u - 0.90) / 0.10, 0.0, 1.0) ** 1.2          # razor cutting line
+    brushed = np.sin(v * 140.0) * 5.0
     arr = np.zeros((h, w, 3), np.float32)
-    # Silver steel spine -> glowing amethyst-violet edge!
-    arr[..., 0] = (176 + brushed) * (1.0 - edge) + 216 * edge
-    arr[..., 1] = (182 + brushed) * (1.0 - edge) + 128 * edge
-    arr[..., 2] = (198 + brushed) * (1.0 - edge) + 255 * edge
+    # v8: dark violet-gunmetal body (the metal shader multiplies albedo by ~1.4 + env, so silver-grade albedo clipped to flat white)
+    # -> saturated amethyst glow -> thin bright cutting line.
+    body = np.array([78, 74, 112], np.float32)
+    glow = np.array([150, 62, 226], np.float32)
+    line = np.array([226, 178, 255], np.float32)
+    arr[:] = body[None, None, :] * (1.0 - edge[..., None]) + glow[None, None, :] * edge[..., None]
+    arr = arr * (1.0 - cut[..., None]) + line[None, None, :] * cut[..., None] + brushed[..., None] * (1.0 - edge[..., None])
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
     hf = (0.5 + 0.25 * (1.0 - edge) + 0.04 * np.sin(v * 90.0)).astype(np.float32)
     return img, e3d.height_to_normal_map(hf, strength=2.8)
@@ -1506,7 +1510,10 @@ def _build_crescent_bell_sickle(
     """Ornate Silver & Glowing Amethyst-Violet Crescent Moon Sickle with Hanging Silver Temple Bell on Chain (7.jpg!)."""
     parts = []
     b_bl = skel.name_to_idx[bone_blade]
-    b_be = skel.name_to_idx[bone_bell]
+    # v8 FIX (QC: bells floating metres away from the sickles in backstep / air frames): the bell + chain hang ~0.9 m BELOW the pivot of
+    # `weapon_tassel` (a long-polearm tassel bone pivoting at y=1.48), so any tassel rotation swung them on a huge lever arm.
+    # Hang them on the blade bone itself; the chain then stays attached in every frame.
+    b_be = b_bl if bone_bell == "weapon_tassel" else skel.name_to_idx[bone_bell]
     gx, gy, gz = grip_pos
 
     # Leather-wrapped grip hilt + ornate silver guard
@@ -1565,7 +1572,7 @@ def _build_crescent_bell_sickle(
         [0.020, 0.014], normal_dir=(0, 0, 1), n_cross=4,
     )
     tgbi, tgbw = _single_weights(len(tg_v), b_bl)
-    parts.append(e3d.MeshPart(f"{prefix}_blade_tang", tg_v, tg_u, tg_t, "silver_blade", tgbi, tgbw))
+    parts.append(e3d.MeshPart(f"{prefix}_blade_tang", tg_v, tg_u, tg_t, "patent_black", tgbi, tgbw))
 
     # Linked Silver Chain + Gleaming Silver Temple Bell dangling from pommel!
     for li in range(5):
@@ -1653,7 +1660,7 @@ def build_shin_ahrin() -> e3d.RiggedCharacter3D:
     am_alb, am_norm = make_amethyst_blade_texture()
     ch.add_material(e3d.MaterialSpec(
         name="amethyst_blade", shader_type=4, albedo_img=am_alb, normal_img=am_norm,
-        shadow_tint=(0.56, 0.38, 0.78), spec_color=(1.0, 0.94, 1.0),
+        shadow_tint=(0.46, 0.30, 0.74), spec_color=(1.0, 0.94, 1.0),
         rim_color=(0.92, 0.62, 1.0), roughness=0.09, metallic=0.90, rim_strength=0.82,
         normal_strength=0.68, outline_weight=0.58, outline_color=(0.18, 0.08, 0.32), mat_group=8,
     ))
