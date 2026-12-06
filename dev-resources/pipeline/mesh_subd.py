@@ -576,8 +576,8 @@ def build_unified_anime_body(
     ], dtype=np.float32)
     # Fuller sculptural hips, defined hourglass waist, broader graceful shoulders, healthy feminine neck!
     torso_rx = np.array([
-        0.156 * hip_s, 0.168 * hip_s, 0.162 * hip_s, 0.132, 0.098 * waist_c, 0.112, 0.128, 0.138,
-        0.144, 0.148, 0.138, 0.054, 0.0325, 0.0315,
+        0.151 * hip_s, 0.162 * hip_s, 0.156 * hip_s, 0.129, 0.098 * waist_c, 0.113, 0.130, 0.140,
+        0.146, 0.150, 0.140, 0.054, 0.0325, 0.0315,
     ], dtype=np.float32)
     torso_rzf = np.array([
         0.098 * hip_s, 0.105 * hip_s, 0.103 * hip_s, 0.090, 0.074 * waist_c, 0.082, 0.092, 0.100,
@@ -772,10 +772,10 @@ def build_unified_anime_body(
         # Start smoothly just outside torso shoulder socket so deltoid curves naturally down into bicep!
         sock_pts = np.array([verts_l[vi] for vi in socket_vids], dtype=np.float32)
         sock_c = sock_pts.mean(axis=0)
-        # v8 Exact anatomical clavicle-to-deltoid-to-humerus arc (zero shoulder bulge/dip in T-pose OR combat swings!)
+        # v9 Exact anatomical clavicle-to-deltoid-to-humerus arc (zero shoulder step/pinch in T-pose OR combat swings!)
         arm_ctrl = np.array([
-            sock_c * 0.45 + p_sh * 0.55 + np.array([side * 0.012, -0.002, 0.0], dtype=np.float32),
-            p_sh * 0.84 + p_el * 0.16 + np.array([0.0, -0.004, 0.0], dtype=np.float32),
+            sock_c * 0.56 + p_sh * 0.44 + np.array([side * 0.010, 0.004, 0.0], dtype=np.float32),
+            p_sh * 0.86 + p_el * 0.14 + np.array([side * 0.003, 0.001, 0.0], dtype=np.float32),
             p_sh * 0.58 + p_el * 0.42,
             p_sh * 0.26 + p_el * 0.74,
             p_el,
@@ -1146,17 +1146,34 @@ def build_unified_anime_body(
                 if abs(y_lo - 0.635) < 0.005:
                     creases.add((min(v01, v11), max(v01, v11)))
 
-        # Continuous Sculpted High-Heel Foot bridged onto ankle ring
+        # Continuous Sculpted Foot (high-heel / platform / barefoot / sandal_heel / platform_geta) bridged onto ankle ring
+        footwear = cfg.get("footwear", "boot")
         _fmf = cfg.get("foot_mat_fn")
-        foot_mat = _fmf(side) if _fmf is not None else cfg.get("foot_mat", "patent_leather" if is_baek else "leather_loafer")
+        foot_mat = _fmf(side) if _fmf is not None else cfg.get("foot_mat", "skin" if footwear in ("barefoot", "sandal_heel") else ("patent_leather" if is_baek else "leather_loafer"))
         fx = side * 0.094
-        if is_baek:
+        if footwear == "barefoot":
             f_specs = [
-                (0.068,  0.008, 0.028, 0.025, 0.024),
-                (0.048,  0.042, 0.032, 0.022, 0.026),
-                (0.035,  0.078, 0.034, 0.020, 0.030),
-                (0.029,  0.114, 0.029, 0.017, 0.026),
-                (0.026,  0.138, 0.014, 0.009, 0.014),
+                (0.036,  0.004, 0.025, 0.022, 0.028),
+                (0.026,  0.042, 0.028, 0.018, 0.020),
+                (0.020,  0.084, 0.031, 0.015, 0.015),
+                (0.016,  0.120, 0.029, 0.011, 0.011),
+                (0.013,  0.142, 0.017, 0.007, 0.008),
+            ]
+        elif footwear == "platform_geta":
+            f_specs = [
+                (0.068,  0.010, 0.026, 0.020, 0.019),
+                (0.056,  0.046, 0.029, 0.018, 0.017),
+                (0.050,  0.086, 0.031, 0.015, 0.014),
+                (0.047,  0.120, 0.028, 0.011, 0.011),
+                (0.045,  0.140, 0.016, 0.007, 0.007),
+            ]
+        elif is_baek or footwear == "sandal_heel":
+            f_specs = [
+                (0.068,  0.008, 0.027, 0.023, 0.022),
+                (0.048,  0.042, 0.030, 0.020, 0.022),
+                (0.035,  0.078, 0.032, 0.018, 0.024),
+                (0.028,  0.114, 0.028, 0.014, 0.020),
+                (0.025,  0.138, 0.015, 0.008, 0.010),
             ]
         else:
             f_specs = [
@@ -1204,14 +1221,36 @@ def build_unified_anime_body(
         disp_maps=disp_maps,
     )
 
+    footwear = cfg.get("footwear", "boot")
     for side in (-1.0, 1.0):
+        if footwear == "barefoot":
+            continue
         sname = "r" if side < 0 else "l"
         b_ft = skel.name_to_idx[f"foot_{sname}"]
         fx = side * 0.094
         fmat = cfg.get("heel_mat", cfg.get("foot_mat", "patent_leather" if is_baek else "leather_loafer"))
-        is_platform = cfg.get("is_platform", is_baek)
-        heel_h = cfg.get("heel_h", 0.082 if is_platform else 0.060)
-        heel_r = 0.019 if is_platform else 0.013
+        if footwear == "platform_geta":
+            # Japanese shrine platform geta / zori thick contoured sole + heel block (16.jpg)
+            g_top = e3d.build_lofted_tube([
+                (np.array([fx, 0.034, 0.062], np.float32), 0.038, 0.098, 0.0, 0.0),
+                (np.array([fx, 0.044, 0.062], np.float32), 0.039, 0.100, 1.0, 0.0),
+            ], n_seg=20)
+            g_bk = e3d.build_lofted_tube([
+                (np.array([fx, 0.000, -0.012], np.float32), 0.032, 0.026, 0.0, 0.0),
+                (np.array([fx, 0.036, -0.012], np.float32), 0.035, 0.030, 1.0, 0.0),
+            ], n_seg=16)
+            g_fr = e3d.build_lofted_tube([
+                (np.array([fx, 0.000, 0.096], np.float32), 0.034, 0.044, 0.0, 0.0),
+                (np.array([fx, 0.036, 0.096], np.float32), 0.036, 0.046, 1.0, 0.0),
+            ], n_seg=16)
+            for tag, (gv, gu, gt) in (("top", g_top), ("heel", g_bk), ("fore", g_fr)):
+                gbi = np.zeros((len(gv), 4), dtype=np.int32); gbi[:, 0] = b_ft
+                gbw = np.zeros((len(gv), 4), dtype=np.float32); gbw[:, 0] = 1.0
+                parts.append(e3d.MeshPart(f"geta_{tag}_{sname}", gv, gu, gt, fmat, gbi, gbw, ao=np.full((len(gv),), 0.84, np.float32)))
+            continue
+        is_platform = cfg.get("is_platform", is_baek and footwear != "sandal_heel")
+        heel_h = cfg.get("heel_h", 0.072 if footwear == "sandal_heel" else (0.082 if is_platform else 0.060))
+        heel_r = 0.010 if footwear == "sandal_heel" else (0.019 if is_platform else 0.013)
         hv, hu, ht = e3d.build_lofted_tube([
             (np.array([fx, 0.000, -0.022], np.float32), heel_r, heel_r * 1.15, 0.0, 0.0),
             (np.array([fx, heel_h * 0.45, -0.020], np.float32), heel_r * 1.15, heel_r * 1.25, 0.5, 0.0),

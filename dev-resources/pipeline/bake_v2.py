@@ -42,8 +42,8 @@ TPOSE_FRAMING = {
     "ryu_seolah": (2.84, 1.18, -0.08),
     "kang_yeseul": (2.98, 1.22, -0.08),
     "shin_ahrin": (2.28, 0.94, 0.00),
-    "seo_jiyeon": (2.78, 1.14, -0.06),
-    "song_haeun": (2.42, 0.98, 0.00),
+    "seo_jiyeon": (3.06, 1.28, -0.08),
+    "song_haeun": (2.58, 1.08, -0.02),
     "kwon_yoojin": (2.28, 0.94, 0.00),
     "lim_dohee": (3.08, 1.28, -0.08),
 }
@@ -595,7 +595,7 @@ def main():
     ap.add_argument("--no-export", action="store_true")
     ap.add_argument("--workers", type=int, default=2)
     a = ap.parse_args()
-    ids = list(PORTRAIT_SPECS.keys()) if a.char == "all" else [a.char]
+    ids = list(PORTRAIT_SPECS.keys()) if a.char == "all" else [c.strip() for c in a.char.split(",") if c.strip()]
     for cid in ids:
         char = getattr(cm, "build_" + cid)()
         if not a.preview_only and not a.portraits_only and not a.no_export:

@@ -291,23 +291,26 @@ def _build_seo_hair_and_crescent(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
         parts.append(_hair_lock(f"seo_side_{sn}", pts, [0.022, 0.026, 0.021, 0.007],
                                 "hair_chestnut", skel, head_only=False, sim_role="hair_side"))
 
-    # Lush sweeping high ponytail anchored at upper back crown & fanning visibly to the left-back (5.jpg!)
+    # v9 Lush sweeping high ponytail with brush-painted finely tapered tips & layered inner volume (5.jpg!)
     tail_specs = [
-        (-0.02, 0.01, 0.054, 0.046, 1.040, -0.20, -0.15),
-        (-0.07, 0.02, 0.048, 0.040, 1.095, -0.18, -0.24),
-        (-0.12, 0.00, 0.042, 0.034, 1.155, -0.15, -0.32),
-        ( 0.04, 0.01, 0.048, 0.038, 1.075, -0.22, -0.06),
-        ( 0.09, 0.00, 0.040, 0.032, 1.135, -0.19,  0.02),
+        (-0.02, 0.01, 0.056, 0.046, 1.015, -0.20, -0.15),
+        (-0.05, 0.02, 0.052, 0.042, 1.055, -0.19, -0.21),
+        (-0.09, 0.01, 0.046, 0.036, 1.105, -0.17, -0.27),
+        (-0.13, 0.00, 0.038, 0.028, 1.165, -0.15, -0.32),
+        ( 0.03, 0.01, 0.050, 0.038, 1.045, -0.22, -0.07),
+        ( 0.08, 0.00, 0.042, 0.032, 1.115, -0.20,  0.01),
+        (-0.04,-0.01, 0.048, 0.038, 1.080, -0.23, -0.12),
     ]
     for ti, (xo, yo, w1, w2, yend, zend, xend) in enumerate(tail_specs):
         pts = [
             (xo * 0.25 - 0.015, 1.682 + yo, -0.072),
-            (xo * 0.70 - 0.045, 1.706 + yo, -0.132),
-            (xend * 0.65,       1.545 + yo, zend * 0.78),
-            (xend * 0.95,       1.305 + yo, zend),
-            (xend * 1.12,       yend,       zend * 0.85),
+            (xo * 0.70 - 0.045, 1.708 + yo, -0.132),
+            (xend * 0.62,       1.552 + yo, zend * 0.78),
+            (xend * 0.92,       1.320 + yo, zend),
+            (xend * 1.06,       0.5 * (1.320 + yend), zend * 0.92),
+            (xend * 1.12,       yend,       zend * 0.82),
         ]
-        parts.append(_hair_lock(f"seo_ponytail_{ti}", pts, [0.024, w1, w2, w2 * 0.74, 0.010],
+        parts.append(_hair_lock(f"seo_ponytail_{ti}", pts, [0.022, w1, w2, w2 * 0.76, w2 * 0.42, 0.0038],
                                 "hair_chestnut", skel, head_only=False, sim_role="hair_back"))
 
     # Prominent sculpted Silver Crescent Moon hair clip embracing the high ponytail crown (5.jpg!)
