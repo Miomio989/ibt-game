@@ -225,6 +225,41 @@ def bitcrush(x, bits=10, hold=3):
     return y
 
 
+def pingpong_delay(x, step_sec, mix=0.24, fb=0.36, taps=5):
+    """Tempo-correct dotted-8th (L) / 8th (R) ping-pong delay with circular wrap (seamless loops)."""
+    N = len(x)
+    dL = int(round(step_sec * 3 * SR)) % N
+    dR = int(round(step_sec * 2 * SR)) % N
+    wet = np.zeros((N, 2), np.float32)
+    gain = fb
+    for k in range(1, taps + 1):
+        if k % 2 == 1:
+            wet[:, 0] += np.roll(x[:, 1], dL * k) * gain
+            wet[:, 1] += np.roll(x[:, 0], dR * k) * gain
+        else:
+            wet[:, 0] += np.roll(x[:, 0], dL * k) * gain
+            wet[:, 1] += np.roll(x[:, 1], dR * k) * gain
+        gain *= fb
+    wet = hp(lp(wet, 3800.0), 280.0)
+    return x + wet * mix
+
+
+def fit_note(m, chord, key_pc, tonic_b2=True):
+    """Avoid-note handling: a sustained melody note a semitone above/below a chord tone is moved to that chord tone
+    (except the idiomatic Phrygian b2 over the tonic chord)."""
+    root, ivs, _ = parse_chord(chord)
+    pcs = {(root + i) % 12 for i in ivs}
+    pc = m % 12
+    if pc in pcs:
+        return m
+    if tonic_b2 and root == key_pc and pc == (key_pc + 1) % 12:
+        return m
+    for d in (-1, 1):
+        if (pc + d) % 12 in pcs:
+            return m + d
+    return m
+
+
 # --------------------------------------------------------------------------- breakbeat kit
 def kick_break(vel=1.0, tune=53.0, length=0.30):
     n = int(length * SR)
@@ -689,3 +724,14 @@ def impact(vel=1.0, tune=36.0, length=1.4):
 def reverse_swell(x, vel=1.0):
     y = x[::-1]
     return y * (np.linspace(0, 1, len(y)) ** 1.7)[:, None] * vel
+
+
+def master_loop(x, target_rms_db=-13.5, pad_s=1.5):
+    """Mastering v2 chain applied to a wrap-padded copy (tail + body + head) and cropped back, so every filter,
+    compressor and limiter state is continuous across the loop point -> sample-accurate seamless loop
+    (no seam crossfade needed: the buses are already circular)."""
+    L = int(pad_s * SR)
+    x = np.asarray(x, dtype=np.float64)
+    padded = np.concatenate([x[-L:], x, x[:L]], axis=0)
+    out = co.master_chain(padded, target_rms_db=target_rms_db)
+    return out[L:-L]
