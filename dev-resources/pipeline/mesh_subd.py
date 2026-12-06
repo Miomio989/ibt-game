@@ -674,12 +674,12 @@ def build_unified_anime_body(
         # Start smoothly just outside torso shoulder socket so deltoid curves naturally down into bicep!
         sock_pts = np.array([verts_l[vi] for vi in socket_vids], dtype=np.float32)
         sock_c = sock_pts.mean(axis=0)
-        # Exact ball-and-socket shoulder pivot alignment -> zero valley/kink in T-pose OR overhead swings!
+        # v8 Exact anatomical clavicle-to-deltoid-to-humerus arc (zero shoulder bulge/dip in T-pose OR combat swings!)
         arm_ctrl = np.array([
-            sock_c + np.array([side * 0.024, -0.006, 0.0], dtype=np.float32),
-            p_sh + np.array([side * 0.034, -0.036, 0.0], dtype=np.float32),
-            p_sh * 0.62 + p_el * 0.38,
-            p_sh * 0.28 + p_el * 0.72,
+            sock_c * 0.45 + p_sh * 0.55 + np.array([side * 0.012, -0.002, 0.0], dtype=np.float32),
+            p_sh * 0.84 + p_el * 0.16 + np.array([0.0, -0.004, 0.0], dtype=np.float32),
+            p_sh * 0.58 + p_el * 0.42,
+            p_sh * 0.26 + p_el * 0.74,
             p_el,
             p_el * 0.52 + p_wr * 0.48,
             p_wr,
@@ -816,11 +816,12 @@ def build_unified_anime_body(
         h_len = float(np.linalg.norm(h_dir)) + 1e-6
         h_ax = h_dir / h_len
         palm_rings = [arm_rings[-1]]
+        # v8 SubD-compensated feminine anime palm (sculpted metacarpal knuckle pad, zero paper-thin collapse!)
         palm_specs = [
-            (0.18, 0.020, 0.0125),
-            (0.45, 0.026, 0.0105),
-            (0.70, 0.025, 0.0085),
-            (0.86, 0.019, 0.0065),
+            (0.16, 0.024, 0.0155),
+            (0.44, 0.031, 0.0145),
+            (0.72, 0.031, 0.0130),
+            (0.90, 0.026, 0.0110),
         ]
         for pt_f, pw, pth in palm_specs:
             c = p_wr + h_ax * (pt_f * h_len * 0.72)
@@ -858,21 +859,23 @@ def build_unified_anime_body(
             h_pal = -h_pal
         h_pal /= (np.linalg.norm(h_pal) + 1e-8)
 
-        for lat_o, flen, frad, curl in [
-            (0.017, 0.048, 0.0054, 0.22),
-            (0.0055, 0.053, 0.0054, 0.25),
-            (-0.006, 0.049, 0.0051, 0.28),
-            (-0.0165, 0.040, 0.0046, 0.30),
+        # v8 Sculpted anime fingers with SubD-compensated thickness, natural splay & rounded fingertips (zero needles!)
+        for lat_o, splay, flen, frad, curl in [
+            (0.0205,  0.0065, 0.050, 0.0078, 0.20),
+            (0.0070,  0.0020, 0.056, 0.0080, 0.23),
+            (-0.0065, -0.0022, 0.052, 0.0076, 0.27),
+            (-0.0195, -0.0068, 0.043, 0.0069, 0.31),
         ]:
-            base = p_wr + h_ax * (h_len * 0.56) + h_lat * lat_o
-            c_mult = 1.65 if grip else 0.72
+            base = p_wr + h_ax * (h_len * 0.62) + h_lat * lat_o
+            c_mult = 1.72 if grip else 0.56
+            sp_m = 0.25 if grip else 1.0
             f_pts = [
                 base,
-                base + h_ax * (flen * 0.38) + h_pal * (flen * 0.14 * curl * c_mult),
-                base + h_ax * (flen * 0.74) + h_pal * (flen * 0.42 * curl * c_mult),
-                base + h_ax * (flen * 1.00) + h_pal * (flen * 0.76 * curl * c_mult),
+                base + h_ax * (flen * 0.38) + h_lat * (splay * 0.35 * sp_m) + h_pal * (flen * 0.16 * curl * c_mult),
+                base + h_ax * (flen * 0.74) + h_lat * (splay * 0.72 * sp_m) + h_pal * (flen * 0.46 * curl * c_mult),
+                base + h_ax * (flen * 1.00) + h_lat * (splay * 1.00 * sp_m) + h_pal * (flen * 0.80 * curl * c_mult),
             ]
-            f_rads = [frad * 1.08, frad * 0.96, frad * 0.80, frad * 0.50]
+            f_rads = [frad * 1.04, frad * 0.94, frad * 0.84, frad * 0.68]
             f_rings = []
             for fi_k, (fp, fr) in enumerate(zip(f_pts, f_rads)):
                 tang = f_pts[min(3, fi_k + 1)] - f_pts[max(0, fi_k - 1)]
@@ -892,14 +895,14 @@ def build_unified_anime_body(
                              [add_uv(0, 0), add_uv(1, 0), add_uv(1, 1), add_uv(0, 1)], hand_mat)
             add_quad(f_rings[3], [add_uv(0, 0), add_uv(1, 0), add_uv(1, 1), add_uv(0, 1)], hand_mat)
 
-        t_base = p_wr + h_ax * (h_len * 0.24) + h_lat * 0.022 + h_pal * 0.008
+        t_base = p_wr + h_ax * (h_len * 0.26) + h_lat * 0.025 + h_pal * 0.009
         t_pts = [
             t_base,
-            t_base + h_ax * 0.020 + h_lat * 0.015 + h_pal * (0.016 if grip else 0.008),
-            t_base + h_ax * 0.036 + h_lat * (0.010 if grip else 0.022) + h_pal * (0.028 if grip else 0.014),
+            t_base + h_ax * 0.022 + h_lat * 0.017 + h_pal * (0.017 if grip else 0.009),
+            t_base + h_ax * 0.040 + h_lat * (0.012 if grip else 0.026) + h_pal * (0.030 if grip else 0.015),
         ]
         t_rings = []
-        for ti_k, (tp, tr) in enumerate(zip(t_pts, [0.0072, 0.0062, 0.0044])):
+        for ti_k, (tp, tr) in enumerate(zip(t_pts, [0.0094, 0.0084, 0.0066])):
             tang = t_pts[min(2, ti_k + 1)] - t_pts[max(0, ti_k - 1)]
             tang /= (np.linalg.norm(tang) + 1e-8)
             u_f = np.cross(h_ax, tang)
@@ -994,9 +997,10 @@ def build_unified_anime_body(
             for j in range(10):
                 th = leg_ths[j]
                 st, ct = math.sin(th), math.cos(th)
-                knee_b = 0.0048 * max(0.0, ct) * math.exp(-(((y - 0.492) / 0.028) ** 2))
-                calf_b = 0.0080 * max(0.0, -ct) * math.exp(-(((y - 0.340) / 0.058) ** 2))
-                out_c = 0.0032 * max(0.0, st * side) * math.exp(-(((y - 0.350) / 0.062) ** 2))
+                # v8 sculpted anatomical patella + high outer gastrocnemius sweep + delicate medial calf taper
+                knee_b = 0.0056 * max(0.0, ct) * math.exp(-(((y - 0.492) / 0.026) ** 2))
+                calf_b = 0.0102 * max(0.0, -ct) * math.exp(-(((y - 0.345) / 0.054) ** 2))
+                out_c = 0.0054 * max(0.0, st * side) * math.exp(-(((y - 0.358) / 0.056) ** 2))
                 # Soft inner-thigh fullness just below pelvis (never intersects centerline x=0!)
                 px_raw = cx + st * rx + side * out_c
                 if side > 0:

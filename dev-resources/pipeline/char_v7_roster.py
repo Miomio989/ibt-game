@@ -575,9 +575,10 @@ def build_han_chaeryeon() -> e3d.RiggedCharacter3D:
     ))
 
     body_cfg = dict(
-        waist_c=0.91, bust_s=1.22, hip_s=1.07,
-        r_add_torso=[0.004, 0.005, 0.005, 0.005, 0.006, 0.009, 0.010, 0.010, 0.010, 0.009, 0.007, 0.001, 0.0, 0.0],
-        arm_r_stops=[0.044, 0.043, 0.042, 0.041, 0.036, 0.031, 0.025],
+        waist_c=0.88, bust_s=1.24, hip_s=1.06,
+        # v8 sleek tucked office-gothic blouse (hugging hourglass waist cleanly into pencil skirt, concept/3.png!)
+        r_add_torso=[0.003, 0.004, 0.004, 0.003, 0.002, 0.004, 0.006, 0.007, 0.007, 0.006, 0.004, 0.001, 0.0, 0.0],
+        arm_r_stops=[0.041, 0.040, 0.039, 0.038, 0.035, 0.030, 0.024],
         torso_mat_fn=lambda ri, ci: "skin" if ri >= 11 else ("white_blouse" if ri >= 4 else "pencil_skirt"),
         arm_mat_fn=lambda side, ri, n_ar, t_mid: "white_blouse" if t_mid < 0.56 else "runic_steel",
         hand_mat_fn=lambda side: "runic_steel",
@@ -962,14 +963,37 @@ def build_ryu_seolah() -> e3d.RiggedCharacter3D:
         p_el = np.array(skel.bones[b_fa].head, np.float32)
         p_wr = np.array(skel.bones[skel.name_to_idx[f"hand_{sname}"]].head, np.float32)
 
-        # Puff upper-arm sleeve
-        pv, pu, pt = e3d.build_uv_sphere(
-            tuple((p_ua + np.array([side * 0.028, -0.048, 0.0], np.float32)).tolist()),
-            0.068, 0.076, 0.068, n_u=22, n_v=14,
-            deform_fn=lambda x, y, z, u, v: (x * (1.0 + 0.08 * math.sin(u * 12.0 * math.pi)), y, z * (1.0 + 0.08 * math.sin(u * 12.0 * math.pi))),
-        )
-        pbi, pbw = _single_weights(len(pv), b_ua)
-        ch.add_part(e3d.MeshPart(f"puff_sleeve_{sname}", pv, pu, pt, "ivory_lace", pbi, pbw, ao=np.full((len(pv),), 0.94, np.float32)))
+        # v8 Sculpted multi-pleat Victorian bridal puff sleeve hugging seamlessly along shoulder -> upper arm (concept/4.jpg!)
+        p0_s = p_ua + np.array([-side * 0.010, 0.004, 0.0], np.float32)
+        p1_s = p_ua * 0.48 + p_el * 0.52
+        ax_s = p1_s - p0_s
+        ax_l = float(np.linalg.norm(ax_s)) + 1e-6
+        ax_s /= ax_l
+        ref_s = np.array([0.0, 0.0, 1.0], np.float32)
+        u_s = np.cross(ref_s, ax_s); u_s /= (np.linalg.norm(u_s) + 1e-8)
+        v_s = np.cross(ax_s, u_s); v_s /= (np.linalg.norm(v_s) + 1e-8)
+        n_rs, n_cs = 18, 32
+        gp_s = np.zeros((n_rs, n_cs + 1, 3), np.float32)
+        guv_s = np.zeros((n_rs, n_cs + 1, 2), np.float32)
+        for ri_s in range(n_rs):
+            ts = ri_s / float(n_rs - 1)
+            cs = p0_s + ax_s * (ts * ax_l)
+            br = 0.044 * (1.0 - ts) + 0.036 * ts
+            pf = 0.034 * (math.sin(math.pi * (ts ** 0.72)) ** 1.25)
+            cinch = -0.005 * math.exp(-(((ts - 0.88) / 0.06) ** 2))
+            fl = 0.010 * math.exp(-(((ts - 0.97) / 0.045) ** 2))
+            rr = br + pf + cinch + fl
+            for ci_s in range(n_cs + 1):
+                us = ci_s / float(n_cs)
+                ths = us * 2.0 * math.pi
+                pl = 1.0 + (0.095 * math.sin(math.pi * ts) + 0.06 * max(0.0, (ts - 0.88) / 0.12)) * math.sin(ths * 14.0)
+                gp_s[ri_s, ci_s] = cs + (u_s * math.cos(ths) + v_s * math.sin(ths)) * (rr * pl)
+                guv_s[ri_s, ci_s] = [us, ts]
+        pv, pu, pt = _build_grid_mesh(gp_s, guv_s, cap_bottom=False, cap_top=False)
+        b_sh_s = skel.name_to_idx[f"shoulder_{sname}"]
+        pbi, pbw = _chain_weights_by_param(np.clip(pu[:, 1], 0.0, 1.0), [(0.0, b_sh_s), (0.28, b_ua), (1.0, b_ua)])
+        pao = (0.86 + 0.14 * np.clip(np.sin(pu[:, 0] * 14.0 * math.pi) * 0.5 + 0.5, 0.0, 1.0)).astype(np.float32)
+        ch.add_part(e3d.MeshPart(f"puff_sleeve_{sname}", pv, pu, pt, "ivory_lace", pbi, pbw, ao=pao))
 
         # Welded Victorian ruffled shoulder epaulette hugging smoothly onto puff sleeve (zero float!)
         w_pts = [
@@ -1639,8 +1663,11 @@ def build_shin_ahrin() -> e3d.RiggedCharacter3D:
             return "skin"
         if ri in (8, 9, 10):
             return "skin"  # Bare shoulders & plunging halter neckline (7.jpg!)
-        if ri == 0 and ci in (3, 4, 5, 11, 12, 13):
-            return "skin"  # High-cut athletic gothic leotard hip arch!
+        # v8 authentic sculpted high-cut V-hip gothic corset leotard (concept/7.jpg!)
+        if ri == 0 and ci in (2, 3, 4, 5, 6, 10, 11, 12, 13, 14):
+            return "skin"
+        if ri == 1 and ci in (3, 4, 5, 11, 12, 13):
+            return "skin"
         return "plum_leotard"
 
     body_cfg = dict(

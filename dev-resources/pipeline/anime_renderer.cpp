@@ -554,7 +554,7 @@ inline void shadeAnimeFragment(
 
         Vec3 base = mix3(deepShadow, midShadow, deepCel);
         base = mix3(base, litColor, mainCel);
-        base = base + Vec3(0.072f, 0.022f, 0.028f) * sssBand;
+        base = base + Vec3(0.088f, 0.026f, 0.034f) * sssBand;
 
         // Crisp translucent cast-shadow tint (clean chin shadow on neck!)
         base = mix3(base, base * Vec3(0.90f, 0.78f, 0.82f), castSh * 0.45f * mainCel);
@@ -601,31 +601,35 @@ inline void shadeAnimeFragment(
         Vec3 base = mix3(shCol, midCol, band1);
         base = mix3(base, hiCol, band2 * 0.42f);
 
-        // Clean PaintTool SAI Graphic Scalloped Angel-Ring Halo (1.png / 2.jpg / Pixiv style!)
-        // Smooth cohesive ribbon across upper forehead/crown with subtle graceful comb-teeth (NO noisy tinsel!).
-        float zigzag = 0.028f * std::sin(uv.x * 12.566f + 0.4f) + 0.014f * std::cos(uv.x * 25.132f);
-        float ringCoord = (N.y * 0.78f + H.y * 0.22f) + zigzag;
-        float dRing1 = std::fabs(ringCoord - 0.40f);
-        float ringMain = smoothstep(0.088f, 0.036f, dRing1);
-        float ringCore = smoothstep(0.038f, 0.014f, dRing1);
-        float ringSub  = smoothstep(0.042f, 0.016f, std::fabs(ringCoord - 0.19f)) * 0.24f;
+        // v8 Pixiv / ArcSys Graphic Scalloped Angel-Ring Halo (visible on BOTH lit AND shadow halves!)
+        // Crisp comb-tooth ribbon wrapping crown/bangs: bright specular on lit side, chromatic cool sheen on dark side.
+        float zigzag = 0.034f * std::sin(uv.x * 18.849f + 0.4f) + 0.016f * std::cos(uv.x * 37.699f);
+        float ringCoord = (N.y * 0.72f + H.y * 0.28f) + zigzag;
+        float dRing1 = std::fabs(ringCoord - 0.36f);
+        float ringMain = smoothstep(0.095f, 0.032f, dRing1);
+        float ringCore = smoothstep(0.044f, 0.014f, dRing1);
+        float ringSub  = smoothstep(0.046f, 0.015f, std::fabs(ringCoord - 0.15f)) * 0.34f;
 
-        float comb = 0.45f + 0.55f * smoothstep(0.32f, 0.72f, specMask);
-        float frontFacing = smoothstep(0.22f, 0.58f, ndv);
-        float crownMask = smoothstep(0.76f, 0.44f, uv.y) * smoothstep(0.03f, 0.16f, uv.y);
-        float haloMask = smoothstep(0.28f, 0.52f, litVal) * frontFacing * crownMask;
-        float halo = (ringMain * 0.18f + ringCore * 0.34f + ringSub) * comb * haloMask;
+        float comb = 0.36f + 0.64f * smoothstep(0.28f, 0.70f, specMask);
+        float frontFacing = smoothstep(0.16f, 0.52f, ndv);
+        float crownMask = smoothstep(0.80f, 0.38f, uv.y) * smoothstep(0.02f, 0.14f, uv.y);
+        float litFactor = smoothstep(0.26f, 0.54f, litVal);
+        // Keep 44% angel-ring presence on the shadow half (chromatic rim-tinted) so dark hair never reads flat!
+        float haloMask = (0.44f + 0.56f * litFactor) * frontFacing * crownMask;
+        float halo = (ringMain * 0.26f + ringCore * 0.48f + ringSub) * comb * haloMask;
 
         // Subtle PaintTool SAI translucent backlit tip glow near feathered hair ends
-        float tipGlow = smoothstep(0.68f, 0.96f, uv.y) * (0.14f + 0.18f * std::pow(1.0f - ndv, 1.8f));
-        Vec3 tipCol = mix3(albedo * 1.25f + Vec3(0.08f, 0.04f, 0.06f), rimCol, 0.45f);
+        float tipGlow = smoothstep(0.66f, 0.96f, uv.y) * (0.16f + 0.22f * std::pow(1.0f - ndv, 1.8f));
+        Vec3 tipCol = mix3(albedo * 1.28f + Vec3(0.09f, 0.05f, 0.08f), rimCol, 0.48f);
 
         // Razor-slender crisp anime backlit hair rim (ZERO wide hazy fog bands!)
-        float rawFres = std::pow(1.0f - ndv, 3.8f) * smoothstep(0.05f, 0.82f, dot(N, RL));
-        float stepRim = smoothstep(0.36f, 0.62f, rawFres);
+        float rawFres = std::pow(1.0f - ndv, 3.4f) * smoothstep(0.00f, 0.78f, dot(N, RL));
+        float stepRim = smoothstep(0.32f, 0.58f, rawFres);
 
-        Vec3 haloCol = mix3(albedo * 1.42f + Vec3(0.09f, 0.08f, 0.12f), specCol, 0.56f);
-        finalCol = base + haloCol * halo + tipCol * (tipGlow * 0.24f) + rimCol * (stepRim * mat.rimStrength * 0.48f);
+        Vec3 litHaloCol = mix3(albedo * 1.50f + Vec3(0.12f, 0.11f, 0.16f), specCol, 0.62f);
+        Vec3 shHaloCol  = mix3(albedo * 1.26f + Vec3(0.06f, 0.07f, 0.14f), rimCol, 0.52f);
+        Vec3 haloCol = mix3(shHaloCol, litHaloCol, litFactor);
+        finalCol = base + haloCol * halo + tipCol * (tipGlow * 0.26f) + rimCol * (stepRim * mat.rimStrength * 0.56f);
     }
     else if (mat.shaderType == 3) {
         // =====================================================================

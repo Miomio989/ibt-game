@@ -1667,16 +1667,17 @@ def _build_baek_puff_sleeve(skel: e3d.Skeleton) -> e3d.MeshPart:
     for ri in range(n_r):
         t = ri / float(n_r - 1)
         c = p0 + ax * (t * ax_len)
-        # Lush Victorian puff silhouette hugging the fuller v6 arm with expressive anime volume (1.png!)
-        base_r = 0.054 * (1.0 - t) + 0.044 * t
-        puff = 0.034 * (math.sin(math.pi * (t ** 0.84)) ** 1.12)
-        cuff_flare = 0.009 * math.exp(-(((t - 0.95) / 0.055) ** 2))
-        rad = base_r + puff + cuff_flare
+        # v8 Crisp gathered Victorian gothic leg-of-mutton puff sleeve (sculpted shoulder cap -> cinched cuff ruffle!)
+        base_r = 0.048 * (1.0 - t) + 0.040 * t
+        puff = 0.032 * (math.sin(math.pi * (t ** 0.68)) ** 1.35)
+        cinch = -0.006 * math.exp(-(((t - 0.86) / 0.065) ** 2))
+        cuff_flare = 0.011 * math.exp(-(((t - 0.96) / 0.048) ** 2))
+        rad = base_r + puff + cinch + cuff_flare
         for ci in range(n_c + 1):
             u = ci / float(n_c)
             th = u * 2.0 * math.pi
-            # Crisp subtle vertical gathering pleats
-            pleat = 1.0 + 0.055 * math.sin(th * 12.0) * math.sin(math.pi * t)
+            pleat_amp = 0.085 * (math.sin(math.pi * t) ** 0.85) + 0.065 * max(0.0, (t - 0.88) / 0.12)
+            pleat = 1.0 + pleat_amp * math.sin(th * 14.0)
             gp[ri, ci] = c + (u_ax * math.cos(th) + v_ax * math.sin(th)) * (rad * pleat)
             guv[ri, ci] = [u, t]
 
