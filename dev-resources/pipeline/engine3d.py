@@ -702,7 +702,7 @@ def _solve_cloth_hair_collisions(
     if sim_role in ("skirt", "cloth_tail"):
         # UV v=0 at waist/top -> v=1 at hem (smoothly anchored at waist)
         v_param = np.clip(uvs[:, 1], 0.0, 1.0)
-        flex = np.clip((v_param - 0.06) / 0.24, 0.0, 1.0)
+        flex = np.clip((v_param - 0.06) / 0.20, 0.0, 1.0)
         flex = flex * flex * (3.0 - 2.0 * flex)
 
         # Gentle aerodynamic motion drag + downward gravity sag at free hem
@@ -710,33 +710,32 @@ def _solve_cloth_hair_collisions(
             drag_amp = 0.055 if sim_role == "cloth_tail" else 0.028
             pts += mv[None, :] * (drag_amp * (v_param ** 1.6))[:, None]
 
-        # Build posed anatomical lower-body capsules from exact joint positions
+        # Build posed anatomical lower-body capsules tightly fitted to actual slimmed upper thigh + leg mesh!
         pel = joint_pos["pelvis"]
-        sp = joint_pos["spine_lower"]
         th_r, sh_r, ft_r = joint_pos["thigh_r"], joint_pos["shin_r"], joint_pos["foot_r"]
         th_l, sh_l, ft_l = joint_pos["thigh_l"], joint_pos["shin_l"], joint_pos["foot_l"]
         pel_fwd = bone_dir("pelvis", (0.0, 0.0, 1.0))
         pel_back = -pel_fwd
-        margin = 0.018 if sim_role == "cloth_tail" else 0.015
+        margin = 0.018 if sim_role == "cloth_tail" else 0.011
 
-        # Add buttock/glute back sphere + pelvis + both legs (thigh + upper shin)
+        th_r_top = th_r * 0.92 + sh_r * 0.08
+        th_l_top = th_l * 0.92 + sh_l * 0.08
         caps = [
-            (pel + pel_back * 0.032, pel + pel_back * 0.032, 0.132 + margin, 0.132 + margin),
-            (pel, sp, 0.128 + margin * 0.5, 0.106 + margin * 0.5),
-            (th_r, sh_r, 0.088 + margin, 0.064 + margin),
-            (th_l, sh_l, 0.088 + margin, 0.064 + margin),
-            (sh_r, ft_r, 0.058 + margin, 0.038 + margin),
-            (sh_l, ft_l, 0.058 + margin, 0.038 + margin),
+            (pel + pel_back * 0.016, pel + pel_back * 0.016, 0.116 + margin, 0.116 + margin),
+            (th_r_top, sh_r, 0.072 + margin, 0.052 + margin),
+            (th_l_top, sh_l, 0.072 + margin, 0.052 + margin),
+            (sh_r, ft_r, 0.050 + margin, 0.034 + margin),
+            (sh_l, ft_l, 0.050 + margin, 0.034 + margin),
         ]
         # Pass 1: push out of all leg/pelvis capsules
         for a, b, ra, rb in caps:
-            pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=pel_back if sim_role == "cloth_tail" else None, bias_weight=0.22 if sim_role == "cloth_tail" else 0.0)
+            pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=pel_back if sim_role == "cloth_tail" else None, bias_weight=0.40 if sim_role == "cloth_tail" else 0.0)
         # Smooth drapery relaxation on grid skirts so cloth flows organically over raised knees/thighs!
-        if sim_grid_shape is not None:
-            pts = _relax_cloth_grid(pts, sim_grid_shape, iters=3, alpha=0.38, wrap_c=(sim_role == "skirt"))
+        if sim_grid_shape is not None and np.max(np.linalg.norm(pts - posed, axis=1)) > 0.004:
+            pts = _relax_cloth_grid(pts, sim_grid_shape, iters=2, alpha=0.28, wrap_c=(sim_role == "skirt"))
         # Pass 2 (strict): guarantee zero residual penetration after smoothing
         for a, b, ra, rb in caps:
-            pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=pel_back if sim_role == "cloth_tail" else None, bias_weight=0.18 if sim_role == "cloth_tail" else 0.0)
+            pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=pel_back if sim_role == "cloth_tail" else None, bias_weight=0.35 if sim_role == "cloth_tail" else 0.0)
         return pts
 
     if sim_role in ("hair_back", "hair_side", "hair_bang", "ribbon"):

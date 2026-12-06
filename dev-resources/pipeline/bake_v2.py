@@ -70,19 +70,19 @@ def shrink_faces(char, size):
             char.materials[n] = dataclasses.replace(m, albedo_img=m.albedo_img.resize((size, size), Image.Resampling.LANCZOS))
 
 
-def render_canvas(char, pose, roff, yaw, expr):
+def render_canvas(char, pose, roff, yaw, expr, motion_vec=(0.0, 0.0, 0.0)):
     mat_ov = None
     if expr != "neutral" and f"face_{expr}" in char.materials:
         mat_ov = {"face": char.materials[f"face_{expr}"]}
-    key_x = 0.50 if yaw >= 0 else -0.50
+    key_x = 0.66 if yaw >= 0 else -0.66
     return char.render(
         pose, width=CW, height=CH, ssaa=2, root_offset=roff, global_yaw_deg=yaw,
         cam_pos=(0.0, CAM_Y, 4.6), cam_target=(0.0, CAM_Y, 0.0), ortho_height=ORTHO_H,
-        key_dir=(key_x, 0.72, 0.65), key_color=(1.01, 0.95, 0.90),
-        rim_dir=(-key_x * 1.1, 0.45, -0.72),
-        rim_color=(0.98, 0.68, 0.50) if char.char_id == "baek_yeonhwa" else (0.82, 0.88, 1.0),
-        sky_fill=(0.30, 0.28, 0.42), ground_fill=(0.38, 0.22, 0.16),
-        outline_scale=0.62, render_mode=0, mat_overrides=mat_ov,
+        key_dir=(key_x, 0.58, 0.50), key_color=(1.02, 0.96, 0.92),
+        rim_dir=(-key_x * 1.15, 0.44, -0.74),
+        rim_color=(0.98, 0.68, 0.52) if char.char_id == "baek_yeonhwa" else (0.80, 0.88, 1.0),
+        sky_fill=(0.30, 0.28, 0.44), ground_fill=(0.38, 0.22, 0.18),
+        outline_scale=0.62, render_mode=0, mat_overrides=mat_ov, motion_vec=motion_vec,
     )
 
 
@@ -181,68 +181,85 @@ def save_sheet(img: Image.Image, path: str):
 # ------------------------------------------------------------------ portraits
 def portrait_bg(w, h, theme, accent, seed=0):
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    cx, cy = w * 0.55, h * 0.38
+    cx, cy = w * 0.52, h * 0.36
     r = np.sqrt(((xx - cx) / w) ** 2 + ((yy - cy) / h) ** 2)
-    g = np.clip(1.0 - r * 1.55, 0, 1) ** 1.6
-    base = np.array([12, 10, 18], np.float32)
-    col = base[None, None, :] + g[..., None] * (np.array(theme, np.float32) * 0.55)[None, None, :]
-    # diagonal light bands (moonlight / blood-lit lattice)
-    bands = (np.sin((xx * 0.9 + yy * 0.5) / 38.0) * 0.5 + 0.5) ** 6
-    col += bands[..., None] * np.array(accent, np.float32)[None, None, :] * 0.07 * (1 - r[..., None])
-    vig = np.clip(1.0 - r * 0.9, 0.35, 1.0)
+    g = np.clip(1.0 - r * 1.42, 0, 1) ** 1.55
+    base = np.array([13, 11, 20], np.float32)
+    col = base[None, None, :] + g[..., None] * (np.array(theme, np.float32) * 0.62)[None, None, :]
+    # Subtle Pixiv gothic radial cathedral light shafts + soft moon halo ring
+    ang = np.arctan2(yy - cy, xx - cx)
+    rays = (np.sin(ang * 8.0 + 0.4) * 0.5 + 0.5) ** 4 * np.clip(1.0 - r * 1.25, 0, 1)
+    col += rays[..., None] * np.array(accent, np.float32)[None, None, :] * 0.09
+    ring = np.exp(-(((r - 0.34) / 0.045) ** 2)) * 0.14
+    col += ring[..., None] * np.array(accent, np.float32)[None, None, :]
+    vig = np.clip(1.0 - r * 0.88, 0.32, 1.0)
     col *= vig[..., None]
-    return Image.fromarray(np.clip(col, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+    im = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+    # Delicate floating glowing embers / petals in background
+    rng = np.random.RandomState(seed + 17)
+    ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    od = ImageDraw.Draw(ov)
+    for _ in range(18):
+        px = float(rng.uniform(0.06, 0.94) * w)
+        py = float(rng.uniform(0.06, 0.94) * h)
+        rad = float(rng.uniform(1.8, 5.5) * (w / 640.0))
+        al = int(rng.uniform(45, 130))
+        od.ellipse([px - rad, py - rad, px + rad, py + rad], fill=(int(accent[0]), int(accent[1]), int(accent[2]), al))
+    ov = ov.filter(ImageFilter.GaussianBlur(radius=max(1.2, 2.2 * w / 640.0)))
+    im.alpha_composite(ov)
+    return im
 
 
 PORTRAIT_SPECS = {
     "baek_yeonhwa": dict(
-        theme=(210, 32, 58), accent=(255, 198, 96),
+        theme=(206, 26, 54), accent=(255, 190, 96),
         cut=dict(
-            expr="smirk", yaw=20.0, cam=(0.20, 1.42, 1.38), tgt=(-0.01, 1.34, 0.0), fov=29.0,
+            expr="smirk", yaw=26.0, cam=(0.10, 1.44, 1.34), tgt=(0.01, 1.35, 0.0), fov=28.0,
             pose={
-                "pelvis": (0.0, -12.0, 0.0), "spine_lower": (2.0, 6.0, 1.0), "chest": (3.0, 10.0, -2.0),
-                "neck": (-2.0, -4.0, 1.0), "head": (6.0, -12.0, 4.0),
-                # Heroic gothic reaper pose inspired by concept 1.png: scythe resting diagonally behind shoulder!
-                "upper_arm_r": (18.0, -10.0, -18.0), "forearm_r": (-35.0, 12.0, 10.0), "hand_r": (0.0, 0.0, 0.0),
-                "weapon_root": (-16.0, 12.0, -24.0), "weapon_tassel": (8.0, 0.0, 14.0),
-                "upper_arm_l": (-18.0, 14.0, 18.0), "forearm_l": (-46.0, -20.0, -12.0), "hand_l": (6.0, -8.0, 0.0),
-                "hair_b1": (6.0, -4.0, 3.0), "hair_b2": (6.0, -4.0, 4.0),
+                "pelvis": (0.0, -8.0, 0.0), "spine_lower": (2.0, 4.0, 1.5), "chest": (3.0, 6.0, -2.5),
+                "neck": (-1.5, -3.0, 1.0), "head": (6.0, -10.0, 4.0),
+                # Iconic 1.png 3/4 Crimson Reaper portrait: scythe crest, bell & crescent blade framing heroically!
+                "upper_arm_r": (16.0, -10.0, -8.0), "forearm_r": (-30.0, 12.0, 8.0), "hand_r": (0.0, 0.0, 0.0),
+                "weapon_root": (-12.0, 18.0, -20.0), "weapon_tassel": (8.0, 0.0, 14.0),
+                "upper_arm_l": (-28.0, 18.0, 14.0), "forearm_l": (-76.0, -14.0, -10.0), "hand_l": (10.0, -10.0, 4.0),
+                "hair_b1": (7.0, -6.0, 4.0), "hair_b2": (7.0, -5.0, 5.0),
             },
         ),
         hud=dict(
-            expr="smirk", yaw=16.0, cam=(0.08, 1.565, 0.78), tgt=(0.0, 1.515, 0.0), fov=25.0,
+            expr="smirk", yaw=24.0, cam=(0.06, 1.540, 0.72), tgt=(0.0, 1.500, 0.0), fov=24.0,
             pose={
-                "chest": (0.0, 8.0, 0.0), "head": (5.0, -9.0, 3.0),
-                "upper_arm_r": (20.0, 0.0, -20.0), "weapon_root": (-12.0, 8.0, -28.0),
-                "upper_arm_l": (-12.0, 10.0, 14.0), "forearm_l": (-32.0, -10.0, 0.0),
+                "chest": (2.0, 5.0, -1.5), "head": (5.5, -8.0, 3.5),
+                "upper_arm_r": (16.0, 0.0, -10.0), "weapon_root": (-10.0, 14.0, -24.0),
+                "upper_arm_l": (-22.0, 12.0, 10.0), "forearm_l": (-60.0, -12.0, -8.0),
+                "hair_b1": (6.0, -5.0, 3.0),
             },
         ),
     ),
     "yoon_seolrin": dict(
-        theme=(82, 152, 244), accent=(245, 206, 110),
+        theme=(74, 134, 228), accent=(245, 206, 110),
         cut=dict(
-            expr="smirk", yaw=-18.0, cam=(-0.20, 1.42, 1.38), tgt=(0.01, 1.35, 0.0), fov=29.0,
+            expr="neutral", yaw=-26.0, cam=(-0.10, 1.44, 1.34), tgt=(-0.01, 1.35, 0.0), fov=28.0,
             pose={
-                "pelvis": (0.0, 10.0, 0.0), "spine_lower": (1.0, -5.0, -1.0), "chest": (2.0, -8.0, 1.5),
-                "neck": (-1.0, 3.0, -1.0), "head": (6.0, 10.0, -3.0),
-                # Refined aristocratic arbiter pose inspired by concept 2.jpg: naginata held upright-diagonal!
-                "upper_arm_r": (-16.0, -8.0, -10.0), "forearm_r": (-44.0, 12.0, 6.0), "hand_r": (8.0, 0.0, 0.0),
-                "weapon_root": (34.0, -6.0, 16.0), "weapon_tassel": (-10.0, 0.0, -8.0),
-                "upper_arm_l": (8.0, 6.0, 10.0), "forearm_l": (-18.0, -8.0, -6.0), "hand_l": (0.0, 0.0, 0.0),
-                "hair_b1": (5.0, 3.0, 0.0), "hair_b2": (4.0, 3.0, 0.0), "hair_b3": (4.0, 2.0, 0.0),
+                "pelvis": (0.0, 8.0, 0.0), "spine_lower": (1.0, -4.0, -1.0), "chest": (2.0, -5.0, 1.5),
+                "neck": (-1.0, 3.0, -1.0), "head": (6.0, 9.0, -3.0),
+                # Iconic 2.jpg 3/4 Aristocratic Arbiter portrait: poised noble gaze, naginata gleaming diagonally!
+                "upper_arm_r": (-16.0, -8.0, -4.0), "forearm_r": (-48.0, 12.0, 6.0), "hand_r": (6.0, 0.0, 0.0),
+                "weapon_root": (24.0, -8.0, 8.0), "weapon_tassel": (-10.0, 0.0, -10.0),
+                "upper_arm_l": (6.0, 6.0, 4.0), "forearm_l": (-14.0, -6.0, -4.0), "hand_l": (0.0, 0.0, 0.0),
+                "hair_b1": (6.0, 5.0, -2.0), "hair_b2": (6.0, 4.0, -2.0), "hair_b3": (5.0, 3.0, -2.0),
             },
         ),
         hud=dict(
-            expr="neutral", yaw=-15.0, cam=(-0.08, 1.565, 0.78), tgt=(0.0, 1.515, 0.0), fov=25.0,
+            expr="neutral", yaw=-24.0, cam=(-0.06, 1.540, 0.72), tgt=(0.0, 1.500, 0.0), fov=24.0,
             pose={
-                "chest": (0.0, -8.0, 0.0), "head": (5.0, 8.0, -2.5),
-                "upper_arm_r": (-14.0, -6.0, -8.0), "forearm_r": (-38.0, 10.0, 4.0), "weapon_root": (28.0, -4.0, 18.0),
-                "upper_arm_l": (6.0, 4.0, 8.0),
+                "chest": (1.0, -5.0, 1.0), "head": (5.5, 8.0, -2.5),
+                "upper_arm_r": (-18.0, -6.0, -4.0), "forearm_r": (-46.0, 10.0, 4.0), "weapon_root": (30.0, -8.0, 14.0),
+                "upper_arm_l": (5.0, 4.0, 4.0),
+                "hair_b1": (5.0, 4.0, -2.0),
             },
         ),
     ),
 }
-
 
 def render_portrait(char, which, w, h, out_path, bg):
     spec = PORTRAIT_SPECS[char.char_id]
@@ -252,8 +269,8 @@ def render_portrait(char, which, w, h, out_path, bg):
     ov = {"face": char.materials[f"face_{expr}"]} if expr != "neutral" else None
     im = char.render(
         pose, width=w, height=h, ssaa=3, global_yaw_deg=sp["yaw"], cam_pos=sp["cam"], cam_target=sp["tgt"],
-        fov_deg=sp["fov"], ortho_height=None, key_dir=(0.68 if sp["yaw"] > 0 else -0.68, 0.44, 0.58), key_color=(1.01, 0.96, 0.92),
-        rim_dir=(-0.8 if sp["yaw"] > 0 else 0.8, 0.35, -0.55),
+        fov_deg=sp["fov"], ortho_height=None, key_dir=(0.82 if sp["yaw"] > 0 else -0.82, 0.36, 0.44), key_color=(1.02, 0.96, 0.92),
+        rim_dir=(-0.85 if sp["yaw"] > 0 else 0.85, 0.34, -0.52),
         rim_color=(1.0, 0.62, 0.48) if char.char_id == "baek_yeonhwa" else (0.78, 0.86, 1.0),
         sky_fill=(0.34, 0.30, 0.46), ground_fill=(0.38, 0.22, 0.20), outline_scale=0.55, mat_overrides=ov,
     )
@@ -326,11 +343,30 @@ def bake_sprites(char):
             frames = {}
             for st in states:
                 _, n, fps, loop, grounded, expr0 = catalog[st]
+                # Pre-evaluate pose trajectory for real velocity-driven hair/cloth motion inertia!
+                seq = []
                 for fi in range(n):
                     pose, roff, ey = bc.evaluate_animation_pose(char.char_id, st, fi, n)
                     yaw = yaw_base + ey * fdir
                     roff = bc.solve_grounded_offset(char, pose, roff, yaw, grounded)
-                    im = render_canvas(char, pose, roff, yaw, frame_expr(st, fi, n, expr0))
+                    _, jp = char.skeleton.compute_pose_matrices(pose, root_offset=roff, global_yaw_deg=yaw)
+                    seq.append((pose, roff, yaw, jp["chest"].copy()))
+                for fi in range(n):
+                    pose, roff, yaw, ch_p = seq[fi]
+                    pv = (fi - 1) % n if loop else max(0, fi - 1)
+                    vel = ch_p - seq[pv][3]
+                    # Add forward/back locomotion wind inertia for walk/dash/backstep
+                    if st == "walk_fwd":
+                        vel = vel + np.array([0.08 * fdir, 0.0, 0.0], np.float32)
+                    elif st == "walk_back":
+                        vel = vel + np.array([-0.07 * fdir, 0.0, 0.0], np.float32)
+                    elif st == "dash_fwd":
+                        vel = vel + np.array([0.22 * fdir, 0.0, 0.0], np.float32)
+                    elif st == "backstep":
+                        vel = vel + np.array([-0.20 * fdir, 0.0, 0.0], np.float32)
+                    # Drag opposite velocity + subtle gravity sag
+                    mvec = tuple(np.clip(-vel * 1.6, -0.55, 0.55).tolist())
+                    im = render_canvas(char, pose, roff, yaw, frame_expr(st, fi, n, expr0), motion_vec=mvec)
                     crop, ox, oy = crop_frame(im)
                     frames[(st, fi)] = (finish(crop), ox, oy)
                 print(f"[{char.char_id}] {direction} {st} ({n}f) {time.time() - t0:.0f}s", flush=True)

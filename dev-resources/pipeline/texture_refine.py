@@ -199,7 +199,7 @@ def structure_merge(O, sw, fine=0.9, fold=0.3, chroma=0.35, fine_sigma=5.0, mx="
     return grade(np.clip(out, 0, 1), 0.16)
 
 
-def hair_merge(O, sw, gain=0.9):
+def hair_merge(O, sw, gain=0.18):
     """Strand-flow detail without the baked ring (the shader owns the angel ring): rows are mean-normalised."""
     h, w = O.shape[:2]
     S = fit(swatch(sw, "mirror", "blend"), w, h)
@@ -211,8 +211,8 @@ def hair_merge(O, sw, gain=0.9):
 
 # ----------------------------------------------------------------------------- albedo rules
 def A_face(O):
-    # painted face maps are template-calibrated: only a gentle vibrance pass + micro-crisp (no structural change)
-    return unsharp(grade(O, 0.12, 0.03), 1.1, 0.30)
+    # painted face maps are template-calibrated: subtle anime vibrance only (preserve crisp lineart & silky skin)
+    return grade(O, 0.06, 0.015)
 
 
 ALBEDO_RULES = [
@@ -224,10 +224,10 @@ ALBEDO_RULES = [
     (r"^hair_black$", lambda O: hair_merge(O, "hair_violet")),
     (r"^hair_crimson$", lambda O: hair_merge(O, "hair_crimson")),
     (r"^hair_jet$", lambda O: hair_merge(O, "hair_jet")),
-    (r"^crimson_corset$", lambda O: structure_merge(O, "corset_satin", 1.0, 0.55, 0.30)),
+    (r"^crimson_corset$", lambda O: structure_merge(O, "corset_satin", 0.55, 0.38, 0.24)),
     (r"^crimson_train$", lambda O: structure_merge(O, "red_silk", 0.9, 0.55, 0.35)),
-    (r"^(gothic_blazer|blazer_torso)$", lambda O: structure_merge(O, "wool", 1.0, 0.20, 0.30, protect_bright=True)),
-    (r"^pleated_skirt$", lambda O: structure_merge(O, "ivory", 0.9, 0.25, 0.12)),
+    (r"^(gothic_blazer|blazer_torso)$", lambda O: structure_merge(O, "wool", 0.10, 0.08, 0.12, protect_bright=True)),
+    (r"^pleated_skirt$", lambda O: structure_merge(O, "ivory", 0.28, 0.14, 0.08)),
     (r"^naginata_blade$", lambda O: structure_merge(O, "steel", 0.7, 0.35, 0.25)),
     (r"^face(_\w+)?$", A_face),
 ]

@@ -309,9 +309,9 @@ inline void shadeAnimeFragment(
         // =====================================================================
         float biasedLit = litVal + (ilmShadowBias - 0.5f) * 0.52f;
         // Crisp anime cel ramp (clean side-cheek cel crescent without muddy gradients)
-        float mainCel = smoothstep(0.36f, 0.435f, biasedLit);
+        float mainCel = smoothstep(0.47f, 0.545f, biasedLit);
         float deepCel = smoothstep(0.16f, 0.25f, biasedLit);
-        float sssBand = smoothstep(0.30f, 0.39f, biasedLit) * (1.0f - smoothstep(0.39f, 0.48f, biasedLit));
+        float sssBand = smoothstep(0.41f, 0.50f, biasedLit) * (1.0f - smoothstep(0.50f, 0.59f, biasedLit));
 
         Vec3 litSkin = albedo * mix3(Vec3(1.01f, 0.995f, 0.99f), clamp3(cfg.keyColor, 0.92f, 1.03f), 0.14f);
         // Warm rosy-peach anime shadow (NEVER muddy grey!)
@@ -396,17 +396,22 @@ inline void shadeAnimeFragment(
         Vec3 base = mix3(shCol, midCol, band1);
         base = mix3(base, hiCol, band2 * 0.42f);
 
-        // Crisp Kajiya-Kay scalloped anime Angel-Ring specular (stepped like 2D Pixiv paint!)
-        float scallopWave = 0.08f * std::sin(uv.x * 18.8495f) + 0.05f * std::cos(uv.x * 37.699f + 0.7f);
-        Vec3 shiftedB = normalize(B + N * (0.20f + scallopWave));
-        float tdh = dot(shiftedB, H);
-        float sinTH = std::sqrt(std::max(0.0f, 1.0f - tdh * tdh));
-        float haloBroad = smoothstep(0.76f, 0.85f, std::pow(sinTH, 16.0f));
-        float haloCrisp = smoothstep(0.87f, 0.93f, std::pow(sinTH, 44.0f));
-        // Clean segmented anime highlight gaps across strands
-        float strandBreak = 0.58f + 0.42f * smoothstep(-0.25f, 0.45f, std::sin(uv.x * 12.566f + uv.y * 2.2f));
-        float haloMask = specMask * smoothstep(0.28f, 0.50f, litVal);
-        float halo = (haloBroad * 0.20f + haloCrisp * 0.34f) * strandBreak * haloMask;
+        // True Koikatsu / Project Diva F / Pixiv Bandpass Scalloped Angel-Ring Halo!
+        // Uses vertical pitch & half-vector alignment along crown/bangs so ONLY a sleek narrow
+        // horizontal zigzag ring glows across upper-mid hair while roots & lower tips stay deep lush dark!
+        float scallop = 0.055f * std::sin(uv.x * 18.8495f) + 0.032f * std::cos(uv.x * 31.4159f + 0.8f);
+        // Primary bandpass along half-vector vertical alignment (peaks cleanly across upper forehead/crown arc!)
+        float ringCoord = (N.y * 0.62f + H.y * 0.38f) + scallop;
+        float distRing = std::fabs(ringCoord - 0.34f);
+        float ringOuter = smoothstep(0.145f, 0.065f, distRing);
+        float ringCore  = smoothstep(0.072f, 0.025f, distRing);
+        // Subtle secondary lower highlight ribbon
+        float ringSub   = smoothstep(0.060f, 0.020f, std::fabs(ringCoord - 0.14f)) * 0.32f;
+        // Strand segmentation (crisp Pixiv comb-tooth breaks in the halo!)
+        float seg = 0.42f + 0.58f * smoothstep(-0.15f, 0.35f, std::sin(uv.x * 25.1327f + uv.y * 3.0f));
+        float frontFacing = smoothstep(0.20f, 0.58f, ndv);
+        float haloMask = specMask * smoothstep(0.32f, 0.54f, litVal) * frontFacing;
+        float halo = (ringOuter * 0.22f + ringCore * 0.36f + ringSub) * seg * haloMask;
 
         // Soft upper-tip translucent bounce & crisp outer rim light
         float rawFres = std::pow(1.0f - ndv, 2.4f) * (0.35f + 0.65f * smoothstep(-0.20f, 0.75f, dot(N, RL)));
