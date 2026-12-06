@@ -543,8 +543,9 @@ inline void shadeAnimeFragment(
         // Clean cel drop when anatomical chin AO dips below 0.86 (silky smooth iconic anime neck shadow!)
         float aoShadow = smoothstep(0.87f, 0.75f, ao);
         float effLit = litVal * (1.0f - castSh * 0.38f) * (1.0f - aoShadow * 0.48f);
-        float mainCel = smoothstep(0.38f, 0.48f, effLit);
-        float deepCel = smoothstep(0.18f, 0.28f, effLit);
+        // v7: terminator raised (was 0.38-0.48): body skin now carries a clear cel form-shadow instead of reading as flat porcelain
+        float mainCel = smoothstep(0.50f, 0.58f, effLit);
+        float deepCel = smoothstep(0.30f, 0.40f, effLit);
         float sssBand = smoothstep(0.32f, 0.43f, effLit) * (1.0f - smoothstep(0.43f, 0.53f, effLit));
 
         Vec3 litColor = albedo * mix3(Vec3(1.01f, 0.995f, 0.99f), clamp3(cfg.keyColor, 0.92f, 1.03f), 0.14f);
@@ -591,7 +592,7 @@ inline void shadeAnimeFragment(
         // * Normal-mapped hair-lock dimensional depth + unified Angel-Ring ribbon halo
         // * Translucent backlit tip glow & crisp rim edge separation
         // =====================================================================
-        float band1 = smoothstep(0.32f, 0.43f, litVal);
+        float band1 = smoothstep(0.40f, 0.49f, litVal);
         float band2 = smoothstep(0.66f, 0.78f, litVal);
         Vec3 shCol = albedo * shadowTint * 0.84f + Vec3(0.022f, 0.018f, 0.042f);
         Vec3 midCol = albedo * 1.12f + Vec3(0.018f, 0.016f, 0.030f);
@@ -696,7 +697,7 @@ inline void shadeAnimeFragment(
         // (Dark fabrics stay rich slate/plum/indigo with readable sculpted folds!)
         // =====================================================================
         float effLit = litVal * (1.0f - genCastSh * 0.30f);
-        float band1 = smoothstep(0.32f, 0.42f, effLit);
+        float band1 = smoothstep(0.43f, 0.51f, effLit); // v7: raised terminator for graphic readable folds
         float band2 = smoothstep(0.68f, 0.78f, effLit);
         float darkBoost = smoothstep(0.32f, 0.08f, (albedo.x + albedo.y + albedo.z) * 0.333f);
         Vec3 shCol = albedo * shadowTint * 0.80f + Vec3(0.020f, 0.018f, 0.036f) * darkBoost;

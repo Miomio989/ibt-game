@@ -89,7 +89,7 @@ map_Bump textures/black_velvet_normal.png
 
 newmtl puff_sleeve
 Kd 0.1750 0.1620 0.2250
-Ks 0.8800 0.8400 0.9800
+Ks 0.7000 0.6600 0.8400
 d 1.0000
 map_Bump textures/puff_sleeve_normal.png
 

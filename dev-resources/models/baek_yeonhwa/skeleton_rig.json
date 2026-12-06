@@ -658,7 +658,7 @@
     },
     "puff_sleeve": {
       "shader_type": 2,
-      "roughness": 0.38,
+      "roughness": 0.66,
       "metallic": 0.0,
       "base_color": [
         0.175,

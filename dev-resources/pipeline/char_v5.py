@@ -2051,8 +2051,8 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
     ch.add_material(e3d.MaterialSpec(
         name="puff_sleeve", shader_type=2, normal_img=cloth_norm,
         base_color=(0.175, 0.162, 0.225, 1.0), shadow_tint=(0.48, 0.42, 0.64),
-        spec_color=(0.88, 0.84, 0.98), rim_color=(1.0, 0.68, 0.60),
-        roughness=0.38, rim_strength=0.62, normal_strength=0.38,
+        spec_color=(0.70, 0.66, 0.84), rim_color=(1.0, 0.68, 0.60),
+        roughness=0.66, rim_strength=0.62, normal_strength=0.22,
         outline_weight=0.56, outline_color=(0.06, 0.04, 0.09), mat_group=5,
     ))
     ch.add_material(e3d.MaterialSpec(
@@ -2151,7 +2151,7 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
     b_cl1, b_cl2 = skel.name_to_idx["cloth_l1"], skel.name_to_idx["cloth_l2"]
 
     # Garment Kit v1: body-hugging waist, belt hides the seam, double-layer rolled hem, godet folds with real AO
-    ch.add_part(gk.build_waist_belt(skel, "baek", "waist_belt", "patent_leather", 0.936, 0.984))
+    ch.add_part(gk.build_waist_belt(skel, "baek", "waist_belt", "puff_sleeve", 0.936, 0.984))
     ch.add_part(gk.build_lined_skirt(
         skel, "baek", "baek_skirt", "black_velvet",
         y_top=0.962,
