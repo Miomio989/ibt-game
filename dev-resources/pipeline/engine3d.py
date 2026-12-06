@@ -19,8 +19,8 @@ RENDERER_BIN = "/tmp/anime_renderer"
 
 
 def ensure_renderer():
-    if not os.path.exists(RENDERER_BIN):
-        src = os.path.join(os.path.dirname(__file__), "anime_renderer.cpp")
+    src = os.path.join(os.path.dirname(__file__), "anime_renderer.cpp")
+    if (not os.path.exists(RENDERER_BIN)) or (os.path.getmtime(src) > os.path.getmtime(RENDERER_BIN)):
         subprocess.run(
             ["g++", "-O3", "-fopenmp", "-std=c++17", src, "-o", RENDERER_BIN],
             check=True,
@@ -150,6 +150,7 @@ class MeshPart:
     vcolors: Optional[np.ndarray] = None  # (N, 3) float32
     ao: Optional[np.ndarray] = None       # (N,) float32
     disp_scale: float = 0.0
+    custom_normals: Optional[np.ndarray] = None  # (N, 3) bind-space smooth anime shading normals
 
 
 @dataclass
@@ -661,6 +662,18 @@ class RiggedCharacter3D:
             if part.disp_scale > 0 and mat.disp_img is not None:
                 posed = self._apply_displacement(posed, normals, part.uvs, mat, part.disp_scale)
                 normals, tangents = compute_normals_and_tangents(posed, part.uvs, part.tris)
+            if part.custom_normals is not None:
+                cn = np.zeros((n_v, 3), dtype=np.float32)
+                for k in range(4):
+                    w = part.bone_weights[:, k]
+                    if np.max(w) <= 1e-6:
+                        continue
+                    bidx = part.bone_indices[:, k]
+                    rmats = skin_arr[bidx, :3, :3]
+                    tn = np.einsum("nij,nj->ni", rmats, part.custom_normals)
+                    cn += tn * w[:, None]
+                clen = np.linalg.norm(cn, axis=1, keepdims=True)
+                normals = np.where(clen > 1e-7, cn / np.maximum(clen, 1e-7), normals).astype(np.float32)
 
             vcol = part.vcolors if part.vcolors is not None else np.ones((n_v, 3), dtype=np.float32)
             ao = part.ao if part.ao is not None else np.ones((n_v,), dtype=np.float32)
@@ -913,3 +926,142 @@ class RiggedCharacter3D:
         glb_path = os.path.join(out_dir, f"{self.char_id}.glb")
         scene.export(glb_path)
         return glb_path
+
+
+def render_static_meshes(
+    meshes: List[Tuple[np.ndarray, np.ndarray, np.ndarray, str, Optional[np.ndarray], Optional[np.ndarray]]],
+    materials: Dict[str, MaterialSpec],
+    width: int = 1366,
+    height: int = 768,
+    ssaa: int = 2,
+    cam_pos=(0.0, 2.5, 14.0),
+    cam_target=(0.0, 2.5, 0.0),
+    fov_deg: float = 42.0,
+    ortho_height: Optional[float] = None,
+    near: float = 0.2,
+    far: float = 160.0,
+    key_dir=(0.0, 0.72, 0.65),
+    key_color=(1.15, 0.88, 0.60),
+    rim_dir=(0.0, 0.60, -0.80),
+    rim_color=(1.0, 0.62, 0.30),
+    sky_fill=(0.24, 0.22, 0.36),
+    ground_fill=(0.45, 0.24, 0.14),
+    bg_rgba=(0.0, 0.0, 0.0, 0.0),
+    outline_scale: float = 0.0,
+) -> Image.Image:
+    """Render static 3D scene (e.g. architectural stage layer) using the C++ OpenMP renderer."""
+    ensure_renderer()
+    mat_names = list(materials.keys())
+    mat_to_idx = {n: i for i, n in enumerate(mat_names)}
+    all_pos, all_norm, all_tang, all_uv, all_vcol, all_ao = [], [], [], [], [], []
+    all_tris, all_tri_mats = [], []
+    v_off = 0
+    for pos, uvs, tris, mname, vcol, ao in meshes:
+        if len(pos) == 0 or len(tris) == 0:
+            continue
+        pos = np.asarray(pos, dtype=np.float32)
+        uvs = np.asarray(uvs, dtype=np.float32)
+        tris = np.asarray(tris, dtype=np.int32)
+        normals, tangents = compute_normals_and_tangents(pos, uvs, tris)
+        n_v = len(pos)
+        vc = np.ones((n_v, 3), dtype=np.float32) if vcol is None else np.asarray(vcol, dtype=np.float32)
+        a = np.ones((n_v,), dtype=np.float32) if ao is None else np.asarray(ao, dtype=np.float32)
+        all_pos.append(pos)
+        all_norm.append(normals)
+        all_tang.append(tangents)
+        all_uv.append(uvs)
+        all_vcol.append(vc)
+        all_ao.append(a)
+        all_tris.append(tris + v_off)
+        all_tri_mats.append(np.full((len(tris),), mat_to_idx[mname], dtype=np.int32))
+        v_off += n_v
+
+    if v_off == 0:
+        return Image.new("RGBA", (width, height), (0, 0, 0, 0))
+
+    pos = np.concatenate(all_pos, axis=0)
+    norm = np.concatenate(all_norm, axis=0)
+    tang = np.concatenate(all_tang, axis=0)
+    uv = np.concatenate(all_uv, axis=0)
+    vcol = np.concatenate(all_vcol, axis=0)
+    ao = np.concatenate(all_ao, axis=0)
+    tris = np.concatenate(all_tris, axis=0)
+    tri_mats = np.concatenate(all_tri_mats, axis=0)
+
+    aspect = width / float(height)
+    view = mat4_look_at(cam_pos, cam_target)
+    if ortho_height is not None:
+        hh = ortho_height * 0.5
+        hw = hh * aspect
+        proj = mat4_ortho(-hw, hw, -hh, hh, near, far)
+    else:
+        proj = mat4_perspective(fov_deg, aspect, near, far)
+    vp = proj @ view
+
+    textures: List[Tuple[int, int, int, bytes]] = []
+    tex_cache: Dict[int, int] = {}
+
+    def register_tex(img: Optional[Image.Image], rgba: bool = True) -> int:
+        if img is None:
+            return -1
+        key = id(img)
+        if key in tex_cache:
+            return tex_cache[key]
+        im = img.convert("RGBA" if rgba else "RGB")
+        idx = len(textures)
+        textures.append((im.width, im.height, 4 if rgba else 3, im.tobytes()))
+        tex_cache[key] = idx
+        return idx
+
+    mat_records = []
+    for mn in mat_names:
+        m = materials[mn]
+        mat_records.append((
+            m,
+            register_tex(m.albedo_img, rgba=True),
+            register_tex(m.normal_img, rgba=False),
+            register_tex(m.spec_img, rgba=False),
+        ))
+
+    with tempfile.NamedTemporaryFile(suffix=".bin", delete=False) as sf,          tempfile.NamedTemporaryFile(suffix=".raw", delete=False) as of:
+        scene_path, out_path = sf.name, of.name
+
+    try:
+        with open(scene_path, "wb") as f:
+            f.write(struct.pack("<I", 0x49425431))
+            f.write(struct.pack("<4i", width, height, ssaa, 0))
+            f.write(vp.astype(np.float32).tobytes())
+            f.write(struct.pack("<3f", *cam_pos))
+            f.write(struct.pack("<3f", *key_dir))
+            f.write(struct.pack("<3f", *key_color))
+            f.write(struct.pack("<3f", *rim_dir))
+            f.write(struct.pack("<3f", *rim_color))
+            f.write(struct.pack("<3f", *sky_fill))
+            f.write(struct.pack("<3f", *ground_fill))
+            f.write(struct.pack("<4f", *bg_rgba))
+            f.write(struct.pack("<f", outline_scale))
+            f.write(struct.pack("<4I", len(textures), len(mat_records), len(pos), len(tris)))
+            for tw, th, tc, tdata in textures:
+                f.write(struct.pack("<3i", tw, th, tc))
+                f.write(tdata)
+            for m, at, nt, st in mat_records:
+                f.write(struct.pack(
+                    "<6i4f3f3f3f5f3fi",
+                    m.shader_type, m.translucent, m.double_sided, at, nt, st,
+                    *m.base_color, *m.shadow_tint, *m.spec_color, *m.rim_color,
+                    m.roughness, m.metallic, m.rim_strength, m.normal_strength,
+                    m.outline_weight, *m.outline_color, m.mat_group,
+                ))
+            vbuf = np.concatenate([pos, norm, tang, uv, vcol, ao[:, None]], axis=1).astype(np.float32)
+            f.write(vbuf.tobytes())
+            tbuf = np.concatenate([tris, tri_mats[:, None]], axis=1).astype(np.int32)
+            f.write(tbuf.tobytes())
+
+        subprocess.run([RENDERER_BIN, scene_path, out_path], check=True)
+        with open(out_path, "rb") as rf:
+            raw = rf.read()
+        return Image.frombytes("RGBA", (width, height), raw)
+    finally:
+        for p in (scene_path, out_path):
+            if os.path.exists(p):
+                os.remove(p)
