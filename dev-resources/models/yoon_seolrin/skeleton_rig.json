@@ -654,6 +654,48 @@
         "albedo": "textures/naginata_blade_albedo.png",
         "normal": "textures/naginata_blade_normal.png"
       }
+    },
+    "face_smirk": {
+      "shader_type": 0,
+      "roughness": 0.45,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/face_smirk_albedo.png"
+      }
+    },
+    "face_fierce": {
+      "shader_type": 0,
+      "roughness": 0.45,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/face_fierce_albedo.png"
+      }
+    },
+    "face_blink": {
+      "shader_type": 0,
+      "roughness": 0.45,
+      "metallic": 0.0,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "textures": {
+        "albedo": "textures/face_blink_albedo.png"
+      }
     }
   }
 }

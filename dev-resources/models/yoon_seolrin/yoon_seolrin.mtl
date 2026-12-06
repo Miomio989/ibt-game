@@ -88,3 +88,21 @@ Ks 1.0000 1.0000 1.0000
 d 1.0000
 map_Kd textures/naginata_blade_albedo.png
 map_Bump textures/naginata_blade_normal.png
+
+newmtl face_smirk
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9600 0.9200
+d 1.0000
+map_Kd textures/face_smirk_albedo.png
+
+newmtl face_fierce
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9600 0.9200
+d 1.0000
+map_Kd textures/face_fierce_albedo.png
+
+newmtl face_blink
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9600 0.9200
+d 1.0000
+map_Kd textures/face_blink_albedo.png

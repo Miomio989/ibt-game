@@ -651,7 +651,7 @@ def build_leg_mesh(
 
 # ---------- CHARACTER 1: BAEK YEON-HWA (백연화 — 1.png) ----------
 
-def build_baek_yeonhwa() -> e3d.RiggedCharacter3D:
+def _build_baek_base() -> e3d.RiggedCharacter3D:
     skel = create_humanoid_skeleton()
     ch = e3d.RiggedCharacter3D("baek_yeonhwa", "Baek Yeon-hwa", skel)
 
@@ -983,7 +983,7 @@ def build_baek_yeonhwa() -> e3d.RiggedCharacter3D:
 
 # ---------- CHARACTER 2: YOON SEOL-RIN (윤설린 — 2.jpg) ----------
 
-def build_yoon_seolrin() -> e3d.RiggedCharacter3D:
+def _build_yoon_base() -> e3d.RiggedCharacter3D:
     skel = create_humanoid_skeleton()
     ch = e3d.RiggedCharacter3D("yoon_seolrin", "Yoon Seol-rin", skel)
 
@@ -1300,3 +1300,14 @@ def build_yoon_seolrin() -> e3d.RiggedCharacter3D:
         ch.add_part(e3d.MeshPart(f"naginata_tassel_{ti}", tv, tu, tt, "crimson_tassel", bi, bw))
 
     return ch
+
+
+import char_v2 as _v2
+
+
+def build_baek_yeonhwa() -> e3d.RiggedCharacter3D:
+    return _v2.upgrade_character(_build_baek_base(), "baek_yeonhwa")
+
+
+def build_yoon_seolrin() -> e3d.RiggedCharacter3D:
+    return _v2.upgrade_character(_build_yoon_base(), "yoon_seolrin")

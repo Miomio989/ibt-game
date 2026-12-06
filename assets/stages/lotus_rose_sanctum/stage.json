@@ -1,68 +1,99 @@
 {
-  "stage_id": "lotus_rose_sanctum",
-  "name": "Sanctum of the Crimson Lotus Rose",
-  "subtitle": "Gilded Cathedral of the Immortal Blades",
-  "width": 1600,
-  "height": 768,
-  "ground_y": 670,
-  "left_bound": 130,
-  "right_bound": 1470,
-  "braziers": [
-    {
-      "x": 238,
-      "y": 532,
-      "scale": 1.08
-    },
-    {
-      "x": 448,
-      "y": 548,
-      "scale": 0.72
-    },
-    {
-      "x": 626,
-      "y": 556,
-      "scale": 0.44
-    },
-    {
-      "x": 1362,
-      "y": 532,
-      "scale": 1.08
-    },
-    {
-      "x": 1152,
-      "y": 548,
-      "scale": 0.72
-    },
-    {
-      "x": 974,
-      "y": 556,
-      "scale": 0.44
-    }
-  ],
-  "animated_layers": {
-    "godrays": {
-      "file": "anim_godrays.png",
-      "cols": 4,
-      "rows": 2,
-      "frames": 8,
-      "fps": 8,
-      "x": 800,
-      "y": 140,
-      "scale": 2.35
-    },
-    "braziers": {
-      "file": "anim_braziers.png",
-      "cols": 8,
-      "rows": 1,
-      "frames": 8,
-      "fps": 12
-    },
-    "embers": {
-      "file": "anim_embers.png",
-      "cols": 4,
-      "rows": 3,
-      "frames": 12,
-      "fps": 10
-    }
+ "name": "Sanctum of the Crimson Lotus Rose",
+ "stage_width": 2300,
+ "ground_y": 670,
+ "horizon_y": 548,
+ "layers": [
+  {
+   "id": "sky",
+   "file": "layer_sky.png",
+   "parallax": 0.04,
+   "y": 0
+  },
+  {
+   "id": "wall",
+   "file": "layer_wall.png",
+   "parallax": 0.12,
+   "y": 0
+  },
+  {
+   "id": "godrays",
+   "anim": "godrays",
+   "parallax": 0.2,
+   "blend": "add",
+   "x": 0,
+   "y": 20,
+   "scale": 2.4,
+   "alpha": 0.55
+  },
+  {
+   "id": "floor",
+   "file": "layer_floor.png",
+   "parallax": 1.0,
+   "y": 0
+  },
+  {
+   "id": "mid",
+   "file": "layer_mid.png",
+   "parallax": 0.34,
+   "y": 0
+  },
+  {
+   "id": "row",
+   "file": "layer_row.png",
+   "parallax": 0.68,
+   "y": 0
   }
+ ],
+ "foreground": {
+  "id": "fg",
+  "file": "layer_fg.png",
+  "parallax": 1.38
+ },
+ "animated": {
+  "flames": {
+   "file": "anim_flames.png",
+   "frames": 8,
+   "cols": 8,
+   "rows": 1,
+   "fps": 12
+  },
+  "godrays": {
+   "file": "anim_godrays.png",
+   "frames": 8,
+   "cols": 4,
+   "rows": 2,
+   "fps": 3
+  }
+ },
+ "braziers": [
+  {
+   "layer_parallax": 0.68,
+   "x": 0.115,
+   "scale": 0.9,
+   "y": 548
+  },
+  {
+   "layer_parallax": 0.68,
+   "x": 0.885,
+   "scale": 0.9,
+   "y": 548
+  },
+  {
+   "layer_parallax": 0.34,
+   "x": 0.3,
+   "scale": 0.55,
+   "y": 560
+  },
+  {
+   "layer_parallax": 0.34,
+   "x": 0.7,
+   "scale": 0.55,
+   "y": 560
+  }
+ ],
+ "rose_window_center": [
+  740,
+  206
+ ]
 }
