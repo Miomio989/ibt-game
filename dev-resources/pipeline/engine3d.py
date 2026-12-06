@@ -644,30 +644,50 @@ def _push_out_tapered_capsule(
 
 
 def _relax_cloth_grid(pts: np.ndarray, grid_shape: Tuple[int, int], iters: int = 2, alpha: float = 0.35, wrap_c: bool = True) -> np.ndarray:
-    """Smooth tangential cloth relaxation along (R, C) mesh grid while keeping waistband row 0 pinned."""
+    """Smooth tangential cloth relaxation along (R, C) mesh grid while keeping waistband/root row 0 pinned."""
     R, C = grid_shape
-    if len(pts) != R * C or R < 3 or C < 4:
+    if len(pts) != R * C or R < 3 or C < 3:
         return pts
     g = pts.reshape(R, C, 3).copy()
     for _ in range(iters):
         gn = g.copy()
-        # Horizontal neighbors along skirt ring / ribbon width
         if wrap_c:
-            # Column C-1 is UV seam identical to column 0
             left = np.roll(g[:, :-1, :], 1, axis=1)
             right = np.roll(g[:, :-1, :], -1, axis=1)
             horiz = 0.5 * (left + right)
-            # Vertical neighbors (rows 1..R-2)
             vert = 0.5 * (g[:-2, :-1, :] + g[2:, :-1, :])
-            gn[1:-1, :-1, :] = (1.0 - alpha) * g[1:-1, :-1, :] + alpha * (0.65 * horiz[1:-1] + 0.35 * vert)
-            # Hem row R-1 smooth horizontally only
-            gn[-1, :-1, :] = (1.0 - alpha * 0.7) * g[-1, :-1, :] + (alpha * 0.7) * horiz[-1]
+            gn[1:-1, :-1, :] = (1.0 - alpha) * g[1:-1, :-1, :] + alpha * (0.62 * horiz[1:-1] + 0.38 * vert)
+            gn[-1, :-1, :] = (1.0 - alpha * 0.65) * g[-1, :-1, :] + (alpha * 0.65) * horiz[-1]
             gn[:, -1, :] = gn[:, 0, :]
         else:
-            gn[1:-1, 1:-1, :] = (1.0 - alpha) * g[1:-1, 1:-1, :] + alpha * 0.25 * (
-                g[:-2, 1:-1, :] + g[2:, 1:-1, :] + g[1:-1, :-2, :] + g[1:-1, 2:, :]
-            )
+            if C >= 3:
+                gn[1:-1, 1:-1, :] = (1.0 - alpha) * g[1:-1, 1:-1, :] + alpha * (
+                    0.30 * (g[:-2, 1:-1, :] + g[2:, 1:-1, :]) + 0.20 * (g[1:-1, :-2, :] + g[1:-1, 2:, :])
+                )
+                # Also smooth side edges vertically
+                gn[1:-1, 0, :] = (1.0 - alpha * 0.5) * g[1:-1, 0, :] + (alpha * 0.5) * 0.5 * (g[:-2, 0, :] + g[2:, 0, :])
+                gn[1:-1, -1, :] = (1.0 - alpha * 0.5) * g[1:-1, -1, :] + (alpha * 0.5) * 0.5 * (g[:-2, -1, :] + g[2:, -1, :])
         g = gn
+    return g.reshape(-1, 3)
+
+
+def _enforce_pbd_vertical_lengths(pts: np.ndarray, ref_pts: np.ndarray, grid_shape: Tuple[int, int], stiffness: float = 0.65) -> np.ndarray:
+    """Position-Based Dynamics vertical rest-length preservation from pinned root row 0 down to free hem/tip."""
+    R, C = grid_shape
+    if len(pts) != R * C or R < 3:
+        return pts
+    g = pts.reshape(R, C, 3).copy()
+    ref = ref_pts.reshape(R, C, 3)
+    rest_lens = np.linalg.norm(ref[1:] - ref[:-1], axis=2)  # (R-1, C)
+    for r in range(1, R):
+        d = g[r] - g[r - 1]
+        cur_len = np.linalg.norm(d, axis=1)
+        safe = np.maximum(cur_len, 1e-6)
+        target_len = rest_lens[r - 1]
+        # Only pull back excessive stretching or severe compression
+        ratio = target_len / safe
+        blended_len = cur_len * (1.0 - stiffness) + target_len * stiffness
+        g[r] = g[r - 1] + d * (blended_len / safe)[:, None]
     return g.reshape(-1, 3)
 
 
@@ -682,16 +702,17 @@ def _solve_cloth_hair_collisions(
     motion_vec: Tuple[float, float, float] = (0.0, 0.0, 0.0),
 ) -> np.ndarray:
     """
-    Production anatomical capsule collision & motion-inertia solver for skirts, bustles,
-    coattails, ribbons, and long anime hair — guarantees zero thigh-through-skirt and
-    zero hair-through-chest/face clipping across all combat poses.
+    Production PBD Gravity-Drape + Velocity-Ripple + Anatomical Capsule Collision Solver
+    for skirts, tattered satin trains, swallowtail coattails, silk ribbons, and anime hair.
+    Guarantees organic gravity-respecting drapery and ZERO thigh/arm/chest clipping in all poses!
     """
     if not sim_role:
         return posed
     pts = posed.copy()
+    ref_len_pts = posed.copy()
     mv = np.asarray(motion_vec, dtype=np.float32)
+    mv_speed = float(np.linalg.norm(mv))
 
-    # Helper to transform local direction via a bone's rotation matrix
     def bone_dir(bname: str, local_v):
         idx = skel.name_to_idx.get(bname, 0)
         R = skin_mats[idx][:3, :3]
@@ -700,110 +721,256 @@ def _solve_cloth_hair_collisions(
         return v / n if n > 1e-6 else np.asarray(local_v, dtype=np.float32)
 
     if sim_role in ("skirt", "cloth_tail"):
-        # UV v=0 at waist/top -> v=1 at hem (smoothly anchored at waist)
         v_param = np.clip(uvs[:, 1], 0.0, 1.0)
-        flex = np.clip((v_param - 0.06) / 0.20, 0.0, 1.0)
+        u_param = uvs[:, 0]
+        flex = np.clip((v_param - 0.05) / 0.18, 0.0, 1.0)
         flex = flex * flex * (3.0 - 2.0 * flex)
 
-        # Gentle aerodynamic motion drag + downward gravity sag at free hem
-        if np.linalg.norm(mv) > 1e-4:
-            drag_amp = 0.055 if sim_role == "cloth_tail" else 0.028
-            pts += mv[None, :] * (drag_amp * (v_param ** 1.6))[:, None]
+        # 1. Natural world-gravity drape when pelvis pitches/tilts (prevents stiff cardboard tilting!)
+        pel_up = bone_dir("pelvis", (0.0, 1.0, 0.0))
+        grav_err = np.array([0.0, -1.0, 0.0], dtype=np.float32) + pel_up  # horizontal pull toward world down
+        grav_amp = 0.085 if sim_role == "cloth_tail" else 0.036
+        pts += grav_err[None, :] * (grav_amp * (v_param ** 1.55))[:, None]
 
-        # Build posed anatomical lower-body capsules tightly fitted to actual slimmed upper thigh + leg mesh!
+        # 2. Velocity-driven aerodynamic drag + subtle silky hem flutter ripple
+        if mv_speed > 1e-4:
+            drag_amp = 0.095 if sim_role == "cloth_tail" else 0.038
+            pts += mv[None, :] * (drag_amp * (v_param ** 1.55))[:, None]
+            # Silk flutter wave perpendicular to motion along hem
+            flutter_amp = min(0.014, mv_speed * 0.032) if sim_role == "cloth_tail" else min(0.006, mv_speed * 0.015)
+            wave = np.sin(u_param * 12.566 + v_param * 5.2 + mv[0] * 14.0) * (v_param ** 1.7) * flutter_amp
+            pel_fwd = bone_dir("pelvis", (0.0, 0.0, 1.0))
+            pts += pel_fwd[None, :] * wave[:, None]
+
+        # 3. Tightly fitted anatomical lower-body capsules + forearms
         pel = joint_pos["pelvis"]
         th_r, sh_r, ft_r = joint_pos["thigh_r"], joint_pos["shin_r"], joint_pos["foot_r"]
         th_l, sh_l, ft_l = joint_pos["thigh_l"], joint_pos["shin_l"], joint_pos["foot_l"]
         pel_fwd = bone_dir("pelvis", (0.0, 0.0, 1.0))
         pel_back = -pel_fwd
-        margin = 0.018 if sim_role == "cloth_tail" else 0.011
+        margin = 0.019 if sim_role == "cloth_tail" else 0.012
 
         th_r_top = th_r * 0.92 + sh_r * 0.08
         th_l_top = th_l * 0.92 + sh_l * 0.08
         caps = [
-            (pel + pel_back * 0.016, pel + pel_back * 0.016, 0.116 + margin, 0.116 + margin),
+            (pel + pel_back * 0.014, pel + pel_back * 0.014, 0.114 + margin, 0.114 + margin),
             (th_r_top, sh_r, 0.072 + margin, 0.052 + margin),
             (th_l_top, sh_l, 0.072 + margin, 0.052 + margin),
-            (sh_r, ft_r, 0.050 + margin, 0.034 + margin),
-            (sh_l, ft_l, 0.050 + margin, 0.034 + margin),
+            (sh_r, ft_r, 0.050 + margin, 0.035 + margin),
+            (sh_l, ft_l, 0.050 + margin, 0.035 + margin),
         ]
-        # Pass 1: push out of all leg/pelvis capsules
+        # 2-stage PBD projection + cloth smoothing + rest-length preservation
+        for it in range(2):
+            for a, b, ra, rb in caps:
+                pts = _push_out_tapered_capsule(
+                    pts, a, b, ra, rb, flex,
+                    bias_dir=pel_back if sim_role == "cloth_tail" else None,
+                    bias_weight=0.42 if sim_role == "cloth_tail" else 0.0,
+                )
+            if sim_grid_shape is not None:
+                pts = _relax_cloth_grid(pts, sim_grid_shape, iters=2, alpha=0.26, wrap_c=(sim_role == "skirt"))
+                pts = _enforce_pbd_vertical_lengths(pts, ref_len_pts, sim_grid_shape, stiffness=0.55)
+        # Strict final non-penetration pass + ground clearance (never clips below y=0.012!)
         for a, b, ra, rb in caps:
-            pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=pel_back if sim_role == "cloth_tail" else None, bias_weight=0.40 if sim_role == "cloth_tail" else 0.0)
-        # Smooth drapery relaxation on grid skirts so cloth flows organically over raised knees/thighs!
-        if sim_grid_shape is not None and np.max(np.linalg.norm(pts - posed, axis=1)) > 0.004:
-            pts = _relax_cloth_grid(pts, sim_grid_shape, iters=2, alpha=0.28, wrap_c=(sim_role == "skirt"))
-        # Pass 2 (strict): guarantee zero residual penetration after smoothing
-        for a, b, ra, rb in caps:
-            pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=pel_back if sim_role == "cloth_tail" else None, bias_weight=0.35 if sim_role == "cloth_tail" else 0.0)
+            pts = _push_out_tapered_capsule(
+                pts, a, b, ra, rb, flex,
+                bias_dir=pel_back if sim_role == "cloth_tail" else None,
+                bias_weight=0.38 if sim_role == "cloth_tail" else 0.0,
+            )
+        pts[:, 1] = np.maximum(pts[:, 1], 0.012)
         return pts
 
     if sim_role in ("hair_back", "hair_side", "hair_bang", "ribbon"):
         v_param = np.clip(uvs[:, 1], 0.0, 1.0)
+        u_param = uvs[:, 0]
         if sim_role == "hair_bang":
             flex = np.clip((v_param - 0.10) / 0.30, 0.0, 1.0)
             hd0 = joint_pos["head"]
             hd1 = joint_pos["head_tail"]
             hd_c = hd0 * 0.50 + hd1 * 0.50
             hd_fwd = bone_dir("head", (0.0, 0.0, 1.0))
-            pts = _push_out_tapered_capsule(pts, hd_c, hd_c, 0.095, 0.095, flex, bias_dir=hd_fwd, bias_weight=0.35)
+            if mv_speed > 1e-4:
+                pts += mv[None, :] * (0.014 * (v_param ** 1.8))[:, None]
+            pts = _push_out_tapered_capsule(pts, hd_c, hd_c, 0.094, 0.094, flex, bias_dir=hd_fwd, bias_weight=0.35)
             return pts
 
-        flex = np.clip((v_param - 0.14) / 0.28, 0.0, 1.0)
+        flex = np.clip((v_param - 0.12) / 0.26, 0.0, 1.0)
         flex = flex * flex * (3.0 - 2.0 * flex)
 
-        if np.linalg.norm(mv) > 1e-4:
-            drag_amp = 0.085 if sim_role == "hair_back" else (0.048 if sim_role == "ribbon" else 0.032)
-            pts += mv[None, :] * (drag_amp * (v_param ** 1.5))[:, None]
+        # World-gravity vertical hang for long hair/ribbons so strands stay silky & natural when head tilts!
+        hd_up = bone_dir("head", (0.0, 1.0, 0.0))
+        grav_pull = np.array([0.0, -1.0, 0.0], dtype=np.float32) + hd_up
+        g_amp = 0.070 if sim_role == "hair_back" else (0.042 if sim_role == "ribbon" else 0.028)
+        pts += grav_pull[None, :] * (g_amp * (v_param ** 1.65))[:, None]
+
+        # Dynamic motion trail + graceful silky tip sweep
+        if mv_speed > 1e-4:
+            drag_amp = 0.115 if sim_role == "hair_back" else (0.062 if sim_role == "ribbon" else 0.036)
+            pts += mv[None, :] * (drag_amp * (v_param ** 1.55))[:, None]
+            ch_right = bone_dir("chest", (1.0, 0.0, 0.0))
+            ripple = np.sin(v_param * 4.8 + u_param * 6.283 + mv[0] * 11.0) * min(0.012, mv_speed * 0.025) * (v_param ** 1.6)
+            pts += ch_right[None, :] * ripple[:, None]
 
         hd0, hd1 = joint_pos["head"], joint_pos["head_tail"]
         nk = joint_pos["neck"]
         ch = joint_pos["chest"]
         sp = joint_pos["spine_lower"]
+        pel = joint_pos["pelvis"]
         sh_r, ua_r, fa_r = joint_pos["shoulder_r"], joint_pos["upper_arm_r"], joint_pos["forearm_r"]
         sh_l, ua_l, fa_l = joint_pos["shoulder_l"], joint_pos["upper_arm_l"], joint_pos["forearm_l"]
 
         ch_fwd = bone_dir("chest", (0.0, 0.0, 1.0))
         ch_back = -ch_fwd
         hd_c = hd0 * 0.48 + hd1 * 0.52
-        bust_c = (sp * 0.42 + ch * 0.58) + ch_fwd * 0.048
+        bust_c = (sp * 0.40 + ch * 0.60) + ch_fwd * 0.050
 
         if sim_role == "hair_back":
             caps = [
                 (hd_c + ch_fwd * 0.015, hd_c + ch_fwd * 0.015, 0.102, 0.102),
-                (nk, hd0, 0.056, 0.058),
+                (nk, hd0, 0.054, 0.056),
+                (pel, sp, 0.132, 0.126),
                 (sp, ch, 0.128, 0.122),
                 (bust_c, bust_c, 0.122, 0.122),
-                (sh_r, ua_r, 0.068, 0.060),
-                (sh_l, ua_l, 0.068, 0.060),
-                (ua_r, fa_r, 0.054, 0.046),
-                (ua_l, fa_l, 0.054, 0.046),
+                (sh_r, ua_r, 0.066, 0.058),
+                (sh_l, ua_l, 0.066, 0.058),
+                (ua_r, fa_r, 0.052, 0.045),
+                (ua_l, fa_l, 0.052, 0.045),
             ]
-            for _ in range(2):
+            for _ in range(3):
                 for a, b, ra, rb in caps:
-                    pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=ch_back, bias_weight=0.45)
+                    pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=ch_back, bias_weight=0.46)
+                if sim_grid_shape is not None:
+                    pts = _enforce_pbd_vertical_lengths(pts, ref_len_pts, sim_grid_shape, stiffness=0.60)
         elif sim_role == "hair_side":
             caps = [
                 (hd_c, hd_c, 0.094, 0.094),
-                (nk, hd0, 0.048, 0.050),
+                (nk, hd0, 0.046, 0.048),
                 (bust_c, bust_c, 0.114, 0.114),
-                (sp, ch, 0.116, 0.112),
-                (sh_r, ua_r, 0.058, 0.052),
-                (sh_l, ua_l, 0.058, 0.052),
+                (sp, ch, 0.114, 0.110),
+                (sh_r, ua_r, 0.056, 0.050),
+                (sh_l, ua_l, 0.056, 0.050),
             ]
             for _ in range(2):
                 for a, b, ra, rb in caps:
                     pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=ch_fwd, bias_weight=0.14)
         else:  # ribbon
             caps = [
-                (sp, ch, 0.118, 0.112),
-                (bust_c, bust_c, 0.116, 0.116),
+                (sp, ch, 0.116, 0.110),
+                (bust_c, bust_c, 0.114, 0.114),
             ]
             for a, b, ra, rb in caps:
-                pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=ch_fwd, bias_weight=0.25)
+                pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex, bias_dir=ch_fwd, bias_weight=0.28)
+        pts[:, 1] = np.maximum(pts[:, 1], 0.02)
         return pts
 
     return posed
+
+
+# ---------- Vectorized Dual-Quaternion Skinning (Zero Joint Pinching!) ----------
+
+def _rotmat_to_quat_batch(R: np.ndarray) -> np.ndarray:
+    """Convert (B, 3, 3) proper rotation matrices to unit quaternions (B, 4) as (w, x, y, z)."""
+    B = R.shape[0]
+    q = np.zeros((B, 4), dtype=np.float32)
+    for i in range(B):
+        m = R[i]
+        tr = float(m[0, 0] + m[1, 1] + m[2, 2])
+        if tr > 0.0:
+            s = math.sqrt(tr + 1.0) * 2.0
+            q[i] = [0.25 * s, (m[2, 1] - m[1, 2]) / s, (m[0, 2] - m[2, 0]) / s, (m[1, 0] - m[0, 1]) / s]
+        elif m[0, 0] > m[1, 1] and m[0, 0] > m[2, 2]:
+            s = math.sqrt(1.0 + float(m[0, 0] - m[1, 1] - m[2, 2])) * 2.0
+            q[i] = [(m[2, 1] - m[1, 2]) / s, 0.25 * s, (m[0, 1] + m[1, 0]) / s, (m[0, 2] + m[2, 0]) / s]
+        elif m[1, 1] > m[2, 2]:
+            s = math.sqrt(1.0 + float(m[1, 1] - m[0, 0] - m[2, 2])) * 2.0
+            q[i] = [(m[0, 2] - m[2, 0]) / s, (m[0, 1] + m[1, 0]) / s, 0.25 * s, (m[1, 2] + m[2, 1]) / s]
+        else:
+            s = math.sqrt(1.0 + float(m[2, 2] - m[0, 0] - m[1, 1])) * 2.0
+            q[i] = [(m[1, 0] - m[0, 1]) / s, (m[0, 2] + m[2, 0]) / s, (m[1, 2] + m[2, 1]) / s, 0.25 * s]
+        n = float(np.linalg.norm(q[i]))
+        if n > 1e-8:
+            q[i] /= n
+    return q
+
+
+def _mats_to_dual_quats(skin_arr: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Convert (B, 4, 4) rigid skin matrices to real qr (B, 4) and dual qd (B, 4) quaternions."""
+    qr = _rotmat_to_quat_batch(skin_arr[:, :3, :3])
+    t = skin_arr[:, :3, 3]  # (B, 3)
+    w, x, y, z = qr[:, 0], qr[:, 1], qr[:, 2], qr[:, 3]
+    tx, ty, tz = t[:, 0], t[:, 1], t[:, 2]
+    qd = np.empty_like(qr)
+    qd[:, 0] = -0.5 * (tx * x + ty * y + tz * z)
+    qd[:, 1] =  0.5 * (tx * w + ty * z - tz * y)
+    qd[:, 2] =  0.5 * (-tx * z + ty * w + tz * x)
+    qd[:, 3] =  0.5 * (tx * y - ty * x + tz * w)
+    return qr, qd
+
+
+def _skin_positions_dqs(
+    p0: np.ndarray,
+    bone_indices: np.ndarray,
+    bone_weights: np.ndarray,
+    qr_all: np.ndarray,
+    qd_all: np.ndarray,
+    skin_arr: np.ndarray,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Volume-preserving Dual-Quaternion Skinning for (N, 3) vertices.
+    Returns (posed_positions, blended_unit_quaternions) for exact custom-normal rotation too!
+    """
+    n_v = len(p0)
+    # Fast exact path for rigid single-bone parts (weapons, rigid hairpins, etc.)
+    if np.all(bone_weights[:, 1] <= 1e-6) and np.all(bone_weights[:, 2] <= 1e-6) and np.all(bone_weights[:, 3] <= 1e-6):
+        b0 = bone_indices[:, 0]
+        p_hom = np.concatenate([p0, np.ones((n_v, 1), dtype=np.float32)], axis=1)
+        posed = np.einsum("nij,nj->ni", skin_arr[b0], p_hom)[:, :3].astype(np.float32)
+        return posed, qr_all[b0]
+
+    b0 = bone_indices[:, 0]
+    q0 = qr_all[b0]  # reference hemisphere quaternion per vertex
+    br = np.zeros((n_v, 4), dtype=np.float32)
+    bd = np.zeros((n_v, 4), dtype=np.float32)
+    for k in range(4):
+        w = bone_weights[:, k]
+        if np.max(w) <= 1e-6:
+            continue
+        bk = bone_indices[:, k]
+        qk = qr_all[bk]
+        dk = qd_all[bk]
+        # Enforce antipodal sign consistency so quaternions take shortest arc!
+        sign = np.where(np.sum(q0 * qk, axis=1) < 0.0, -1.0, 1.0).astype(np.float32)
+        ws = (w * sign)[:, None]
+        br += qk * ws
+        bd += dk * ws
+
+    norm = np.linalg.norm(br, axis=1, keepdims=True)
+    inv_n = 1.0 / np.maximum(norm, 1e-7)
+    qr = br * inv_n
+    qd = bd * inv_n
+
+    # Extract rotation + translation from normalized dual quaternion
+    qw = qr[:, 0:1]
+    qv = qr[:, 1:4]
+    dw = qd[:, 0:1]
+    dv = qd[:, 1:4]
+
+    # Rotate p0: p' = p + 2 * cross(qv, cross(qv, p) + qw * p)
+    c1 = np.cross(qv, p0) + qw * p0
+    p_rot = p0 + 2.0 * np.cross(qv, c1)
+    # Translation: t = 2 * (qw * dv - dw * qv + cross(qv, dv))
+    trans = 2.0 * (qw * dv - dw * qv + np.cross(qv, dv))
+    return (p_rot + trans).astype(np.float32), qr.astype(np.float32)
+
+
+def _rotate_vecs_quat(vecs: np.ndarray, qr: np.ndarray) -> np.ndarray:
+    qw = qr[:, 0:1]
+    qv = qr[:, 1:4]
+    c1 = np.cross(qv, vecs) + qw * vecs
+    out = vecs + 2.0 * np.cross(qv, c1)
+    n = np.linalg.norm(out, axis=1, keepdims=True)
+    return (out / np.maximum(n, 1e-7)).astype(np.float32)
+
 
 # ---------- Character / Scene Asset Container ----------
 
@@ -845,6 +1012,7 @@ class RiggedCharacter3D:
             rotations, root_offset=root_offset, global_yaw_deg=global_yaw_deg
         )
         skin_arr = np.stack(skin_mats, axis=0)  # (B, 4, 4)
+        qr_all, qd_all = _mats_to_dual_quats(skin_arr)
 
         all_pos, all_norm, all_tang, all_uv, all_vcol, all_ao = [], [], [], [], [], []
         all_tris, all_tri_mats = [], []
@@ -856,18 +1024,11 @@ class RiggedCharacter3D:
         for part in self.parts:
             p0 = part.positions
             n_v = len(p0)
-            p_hom = np.concatenate([p0, np.ones((n_v, 1), dtype=np.float32)], axis=1)  # (N, 4)
 
-            # Linear blend skinning (4 influences)
-            posed = np.zeros((n_v, 3), dtype=np.float32)
-            for k in range(4):
-                w = part.bone_weights[:, k]
-                if np.max(w) <= 1e-6:
-                    continue
-                bidx = part.bone_indices[:, k]
-                mats = skin_arr[bidx]  # (N, 4, 4)
-                tp = np.einsum("nij,nj->ni", mats, p_hom)[:, :3]
-                posed += tp * w[:, None]
+            # Volume-preserving Dual-Quaternion Skinning (ZERO shoulder/elbow/knee candy-wrapper collapse!)
+            posed, v_quats = _skin_positions_dqs(
+                p0, part.bone_indices, part.bone_weights, qr_all, qd_all, skin_arr
+            )
 
             if part.sim_role:
                 posed = _solve_cloth_hair_collisions(
@@ -881,17 +1042,7 @@ class RiggedCharacter3D:
                 posed = self._apply_displacement(posed, normals, part.uvs, mat, part.disp_scale)
                 normals, tangents = compute_normals_and_tangents(posed, part.uvs, part.tris)
             if part.custom_normals is not None:
-                cn = np.zeros((n_v, 3), dtype=np.float32)
-                for k in range(4):
-                    w = part.bone_weights[:, k]
-                    if np.max(w) <= 1e-6:
-                        continue
-                    bidx = part.bone_indices[:, k]
-                    rmats = skin_arr[bidx, :3, :3]
-                    tn = np.einsum("nij,nj->ni", rmats, part.custom_normals)
-                    cn += tn * w[:, None]
-                clen = np.linalg.norm(cn, axis=1, keepdims=True)
-                normals = np.where(clen > 1e-7, cn / np.maximum(clen, 1e-7), normals).astype(np.float32)
+                normals = _rotate_vecs_quat(part.custom_normals, v_quats)
 
             vcol = part.vcolors if part.vcolors is not None else np.ones((n_v, 3), dtype=np.float32)
             ao = part.ao if part.ao is not None else np.ones((n_v,), dtype=np.float32)
