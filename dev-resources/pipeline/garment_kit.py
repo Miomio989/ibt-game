@@ -317,54 +317,56 @@ def build_kimono_sleeve(
     mat_outer: str,
     mat_lining: str,
     drop_len: float = 0.54,
-    n_u: int = 18,
-    n_v: int = 24,
+    n_u: int = 20,
+    n_v: int = 28,
 ) -> List[e3d.MeshPart]:
-    """Flowing Taoist/Buddhist long furisode kimono sleeve hanging smoothly from upper arm + forearm (Kang Ye-seul, 6.jpg)."""
+    """Furisode sleeve v8 (Kang Ye-seul, 6.jpg).
+
+    Authored as a plain flared tube whose rings are PERPENDICULAR to the arm axis (v7 built the rings in the YZ plane, so the sleeve
+    was a flat fin). The pouch / hanging cuff is NOT baked here: `sim_role="sleeve"` makes the solver sag the lower side of every
+    ring along WORLD down (see engine3d._solve_sleeve), so the sleeve drapes correctly in every pose.
+    UVs: x = around the sleeve (x1.5 repeat), y = along the arm -> the brocade's gold trim lands on the cuff hem.
+    """
     sname = "r" if side < 0 else "l"
     b_sh = skel.name_to_idx[f"shoulder_{sname}"]
     b_ua = skel.name_to_idx[f"upper_arm_{sname}"]
     b_fa = skel.name_to_idx[f"forearm_{sname}"]
-
     p_sh = np.array(skel.bones[b_ua].head, np.float32)
     p_el = np.array(skel.bones[b_fa].head, np.float32)
     p_wr = np.array(skel.bones[skel.name_to_idx[f"hand_{sname}"]].head, np.float32)
 
-    parts = []
-    # Arm axis from upper bicep to near wrist; sleeve hangs downward (-Y in bind pose, swept gracefully!)
     u_arr = np.linspace(0.0, 1.0, n_u, dtype=np.float32)
     v_arr = np.linspace(0.0, 1.0, n_v, dtype=np.float32)
-
-    for layer_idx, (mat_n, z_off_sign, ao_mul) in enumerate([(mat_outer, 1.0, 0.96), (mat_lining, -1.0, 0.74)]):
+    parts = []
+    for layer_idx, (mat_n, rad_off, ao_mul) in enumerate([(mat_outer, 0.004, 0.96), (mat_lining, -0.004, 0.74)]):
         g = np.zeros((n_u, n_v, 3), np.float32)
         uvg = np.zeros((n_u, n_v, 2), np.float32)
         bi = np.zeros((n_u * n_v, 4), np.int32)
         bw = np.zeros((n_u * n_v, 4), np.float32)
         ao = np.zeros((n_u * n_v,), np.float32)
+        aux = np.zeros((n_u * n_v, 4), np.float32)
+        aux[:, 2] = side
         for iu, uu in enumerate(u_arr):
-            # Point along arm from mid-shoulder to cuff
             if uu < 0.55:
                 f = uu / 0.55
                 c = p_sh * (1.0 - f) + p_el * f
+                ax = p_el - p_sh
             else:
                 f = (uu - 0.55) / 0.45
                 c = p_el * (1.0 - f) + p_wr * f
-            # Sleeve pouch hangs deeper near elbow & forearm, tapering sharply to an elegant kimono point!
-            pouch = drop_len * (0.28 + 0.72 * math.sin(min(1.0, uu * 1.12) * math.pi * 0.78))
-            rad = 0.044 + 0.024 * uu
+                ax = p_wr - p_el
+            ax = ax / max(float(np.linalg.norm(ax)), 1e-6)
+            e1 = np.cross(ax, np.array([0.0, 0.0, 1.0], np.float32)); e1 /= max(float(np.linalg.norm(e1)), 1e-6)
+            e2 = np.cross(ax, e1)
+            # snug at the shoulder, bell-flared toward the cuff (silhouette of a hanging furisode sleeve)
+            rad = 0.047 + 0.050 * (uu ** 1.6) + rad_off
+            pouch = drop_len * (uu ** 1.5)
+            cuff = 0.10 * max(0.0, (uu - 0.62) / 0.38) ** 1.4
             for iv, vv in enumerate(v_arr):
-                ang = (vv - 0.5) * 2.0 * math.pi
-                # Top half hugs arm tube; bottom half drops into sweeping kimono pouch!
-                sa, ca = math.sin(ang), math.cos(ang)
-                drop = max(0.0, -ca) ** 1.15 * pouch
-                flare_x = side * (0.006 + 0.036 * (drop / max(0.01, drop_len)))
-                z_th = 0.005 * z_off_sign
-                ripple = 0.012 * math.sin(uu * 9.0 + vv * 4.0) * (drop / max(0.01, drop_len))
-                px = c[0] + flare_x + side * (0.010 * (1.0 - abs(ca))) + ripple * 0.5
-                py = c[1] + ca * (rad * (0.72 if ca > 0 else 1.0)) - drop
-                pz = c[2] + sa * (rad * (1.05 + 0.35 * (drop / max(0.01, drop_len)))) + z_th
-                g[iu, iv] = [px, py, pz]
-                uvg[iu, iv] = [uu, vv]
+                ang = vv * 2.0 * math.pi
+                ripple = 1.0 + 0.10 * uu * math.sin(ang * 5.0 + uu * 3.0)       # soft vertical fold ribs
+                g[iu, iv] = c + (e1 * math.cos(ang) * 1.06 + e2 * math.sin(ang) * 0.94) * (rad * ripple)
+                uvg[iu, iv] = [vv * 1.5, uu]
                 idx = iu * n_v + iv
                 w_fa = float(np.clip((uu - 0.30) / 0.55, 0.0, 1.0))
                 w_sh = float(np.clip((0.18 - uu) / 0.18, 0.0, 1.0)) * 0.35
@@ -373,7 +375,9 @@ def build_kimono_sleeve(
                 bi[idx, 0], bw[idx, 0] = b_ua, w_ua / tot
                 bi[idx, 1], bw[idx, 1] = b_fa, w_fa / tot
                 bi[idx, 2], bw[idx, 2] = b_sh, w_sh / tot
-                ao[idx] = ao_mul * (0.78 + 0.22 * (0.5 + 0.5 * ca))
+                aux[idx, 0], aux[idx, 1] = pouch, cuff
+                ao[idx] = ao_mul * (0.80 + 0.20 * (0.5 + 0.5 * math.sin(ang * 5.0 + uu * 3.0))) * (1.0 - 0.14 * (1.0 - uu))
         verts, uvs, tris = _grid(g, uvg, flip=(layer_idx == 1) ^ (side < 0))
-        parts.append(e3d.MeshPart(f"{name}_{layer_idx}", verts, uvs, tris, mat_n, bi, bw, ao=ao))
+        parts.append(e3d.MeshPart(f"{name}_{layer_idx}", verts, uvs, tris, mat_n, bi, bw, ao=ao,
+                                  sim_role="sleeve", sim_grid_shape=(n_u, n_v), sim_aux=aux))
     return parts

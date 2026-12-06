@@ -161,6 +161,7 @@ class MeshPart:
     custom_normals: Optional[np.ndarray] = None  # (N, 3) bind-space smooth anime shading normals
     sim_role: str = ""  # "", "skirt", "cloth_tail", "hair_back", "hair_side", "hair_bang", "ribbon"
     sim_grid_shape: Optional[Tuple[int, int]] = None  # (R, C) if grid-structured for smooth cloth drape relaxation
+    sim_aux: Optional[np.ndarray] = None  # (N, 4) per-vertex solver data (sleeve: pouch metres, cuff sag metres, side sign, unused)
 
 
 @dataclass
@@ -691,6 +692,48 @@ def _enforce_pbd_vertical_lengths(pts: np.ndarray, ref_pts: np.ndarray, grid_sha
     return g.reshape(-1, 3)
 
 
+def _solve_sleeve(posed, uvs, grid_shape, joint_pos, skin_mats, skel, mv, aux):
+    """Gravity-aware furisode sleeve (v8).
+
+    The sleeve is authored as a plain flared tube around the arm. A world-space pouch is added here: the lower side of every ring
+    (measured against WORLD down, not bone-local down) sags by `pouch` metres and the cuff hangs `cuff` metres, so the fabric always
+    drapes under gravity whatever the arm does (raised swing, guard, knockdown). Previously the pouch was baked in bone-local space and
+    rotated with the arm into a giant bowl/umbrella whenever the arm left its bind direction.
+    """
+    pouch, cuff, side = aux[:, 0], aux[:, 1], float(aux[0, 2])
+    sn = "r" if side < 0 else "l"
+    ua, fa, hd = joint_pos[f"upper_arm_{sn}"], joint_pos[f"forearm_{sn}"], joint_pos[f"hand_{sn}"]
+    uu = np.clip(uvs[:, 0], 0.0, 1.0)
+    f1 = np.clip(uu / 0.55, 0.0, 1.0)[:, None]
+    f2 = np.clip((uu - 0.55) / 0.45, 0.0, 1.0)[:, None]
+    centre = np.where((uu < 0.55)[:, None], ua[None, :] * (1 - f1) + fa[None, :] * f1, fa[None, :] * (1 - f2) + hd[None, :] * f2)
+    rv = posed - centre
+    rl = np.maximum(np.linalg.norm(rv, axis=1, keepdims=True), 1e-5)
+    down = np.array([0.0, -1.0, 0.0], np.float32)
+    w = np.clip(np.sum(rv / rl * down[None, :], axis=1), 0.0, 1.0) ** 1.1
+    arm_axis = hd - ua
+    arm_axis = arm_axis / max(float(np.linalg.norm(arm_axis)), 1e-5)
+    hang = float(np.clip(1.0 - abs(float(np.dot(arm_axis, down))) * 0.55, 0.45, 1.0))   # vertical arm: sleeve hangs along the arm
+    pts = posed + down[None, :] * (pouch * w * hang + cuff * (0.55 + 0.45 * w))[:, None]
+    # inertia: trailing drag of the hem when the fighter moves
+    pts = pts + mv[None, :] * (0.07 * (uu ** 2.0) * w)[:, None]
+    # keep the cloth outside torso / pelvis / thigh volumes (no sleeve-in-body clipping in guard / crouch)
+    flex = np.clip(uu * 3.0, 0.0, 1.0).astype(np.float32)
+    pel, sp, ch = joint_pos["pelvis"], joint_pos["spine_lower"], joint_pos["chest"]
+    ch_fwd = skin_mats[skel.name_to_idx["chest"]][:3, :3] @ np.array([0.0, 0.0, 1.0], np.float32)
+    caps = [
+        (pel, sp, 0.150, 0.138), (sp, ch, 0.140, 0.134),
+        (joint_pos["thigh_r"], joint_pos["shin_r"], 0.088, 0.062), (joint_pos["thigh_l"], joint_pos["shin_l"], 0.088, 0.062),
+    ]
+    for _ in range(2):
+        for a, b, ra, rb in caps:
+            pts = _push_out_tapered_capsule(pts, a, b, ra, rb, flex)
+        if grid_shape is not None:
+            pts = posed + _relax_cloth_grid(pts - posed, grid_shape, iters=2, alpha=0.30, wrap_c=True)
+    pts[:, 1] = np.maximum(pts[:, 1], 0.012)
+    return pts
+
+
 def _solve_cloth_hair_collisions(
     posed: np.ndarray,
     uvs: np.ndarray,
@@ -700,6 +743,7 @@ def _solve_cloth_hair_collisions(
     skin_mats: List[np.ndarray],
     skel: "Skeleton",
     motion_vec: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+    sim_aux: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     """
     Production PBD Gravity-Drape + Velocity-Ripple + Anatomical Capsule Collision Solver
@@ -719,6 +763,9 @@ def _solve_cloth_hair_collisions(
         v = R @ np.asarray(local_v, dtype=np.float32)
         n = np.linalg.norm(v)
         return v / n if n > 1e-6 else np.asarray(local_v, dtype=np.float32)
+
+    if sim_role == "sleeve" and sim_aux is not None:
+        return _solve_sleeve(posed, uvs, sim_grid_shape, joint_pos, skin_mats, skel, mv, sim_aux)
 
     if sim_role in ("skirt", "cloth_tail"):
         v_param = np.clip(uvs[:, 1], 0.0, 1.0)
@@ -1034,7 +1081,7 @@ class RiggedCharacter3D:
             if part.sim_role:
                 posed = _solve_cloth_hair_collisions(
                     posed, part.uvs, part.sim_role, part.sim_grid_shape,
-                    joint_pos, skin_mats, self.skeleton, motion_vec=motion_vec,
+                    joint_pos, skin_mats, self.skeleton, motion_vec=motion_vec, sim_aux=part.sim_aux,
                 )
 
             normals, tangents = compute_normals_and_tangents(posed, part.uvs, part.tris)
