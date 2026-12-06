@@ -364,9 +364,9 @@ def paint_sai_pixiv_face(
     yc = 1.5145
     ts = np.linspace(0.0, 1.0, 96)
 
-    # Baek (1.png): alluring sharp gothic cat-almond; Yoon (2.jpg): cool noble aristocrat almond
-    eye_h_mult = 0.80 if eye_style == "baek" else 0.72
-    outer_lift = 0.0064 if eye_style == "baek" else 0.0048
+    # Larger expressive face-stylization-template.png eye proportions (readable even at gameplay sprite scale!)
+    eye_h_mult = 0.92 if eye_style in ("baek", "seolah", "yeseul") else (0.86 if eye_style in ("chae", "ahrin") else 0.84)
+    outer_lift = 0.0062 if eye_style in ("baek", "ahrin") else (0.0042 if eye_style in ("seolah", "yeseul") else 0.0050)
 
     for s in (-1, 1):
         xs = s * (xi + ts * (xo - xi))
@@ -409,11 +409,11 @@ def paint_sai_pixiv_face(
             sc_sh = sc_sh.filter(ImageFilter.GaussianBlur(radius=0.0018 * px_m))
             patch = Image.alpha_composite(patch, sc_sh)
 
-            # Layer 2-7: LARGE, LUMINOUS PAINTTOOL SAI JEWEL IRIS (fills ~66% eye width -> soulful gaze!)
+            # Layer 2-7: LARGE, LUMINOUS PAINTTOOL SAI JEWEL IRIS (matching face-stylization-template.png!)
             icx = s * (xi + 0.485 * (xo - xi))
-            icy = yc + 0.0082 * open_up
-            irx = 0.0154
-            iry = 0.0182
+            icy = yc + 0.0088 * open_up
+            irx = 0.0168
+            iry = 0.0200
             cxp, cyp = P(icx, icy, 0.085)
             rxp = irx * px_m
             ryp = iry * px_m
@@ -709,34 +709,65 @@ def paint_sai_pixiv_face(
 #    Exact smooth egg-heart front/3/4 jaw AND exact upturned-nose side profile!
 # ============================================================================
 
+def make_face_normal_map(size: int = 512) -> Image.Image:
+    """Delicate tangent-space anime face normal map calibrated to concept/face-stylization-template.png:
+    sculpts subtle upturned nose bridge/tip, soft brow arch, upper eyelid fold, philtrum & lip cushion
+    so 3D lighting reinforces the template's anime facial planes without harsh realistic bumps."""
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    u = xx / float(size)
+    v = 1.0 - (yy / float(size))
+    h = np.full((size, size), 0.5, dtype=np.float32)
+
+    def _u_y_px(x_w, y_w, z_w=0.095):
+        u0, v0 = _face_xy_to_uv(x_w, y_w, z_w)
+        return u0, v0
+
+    # Upturned anime nose bridge & petite nose tip
+    nu, nv_tip = _u_y_px(0.0, 1.491, 0.102)
+    _, nv_br = _u_y_px(0.0, 1.508, 0.099)
+    h += 0.24 * np.exp(-(((u - nu) / 0.018) ** 2 + ((v - nv_tip) / 0.022) ** 2))
+    h += 0.10 * np.exp(-(((u - nu) / 0.015) ** 2 + ((v - nv_br) / 0.036) ** 2))
+    # Subtle philtrum & lip cushion
+    _, nv_ul = _u_y_px(0.0, 1.471, 0.099)
+    _, nv_ll = _u_y_px(0.0, 1.460, 0.099)
+    h += 0.10 * np.exp(-(((u - nu) / 0.038) ** 2 + ((v - nv_ul) / 0.012) ** 2))
+    h += 0.11 * np.exp(-(((u - nu) / 0.036) ** 2 + ((v - nv_ll) / 0.014) ** 2))
+    # Soft youthful cheek apples & subtle brow ridges
+    for s in (-1.0, 1.0):
+        cu, cv = _u_y_px(s * 0.044, 1.488, 0.092)
+        h += 0.08 * np.exp(-(((u - cu) / 0.058) ** 2 + ((v - cv) / 0.045) ** 2))
+        bu, bv = _u_y_px(s * 0.038, 1.536, 0.094)
+        h += 0.06 * np.exp(-(((u - bu) / 0.052) ** 2 + ((v - bv) / 0.016) ** 2))
+    return e3d.height_to_normal_map(h, strength=1.5)
+
+
 def build_pixiv_head_v5(skel: e3d.Skeleton, mat_face: str, mat_skin: str, mat_earring: Optional[str] = None) -> List[e3d.MeshPart]:
     b_hd = skel.name_to_idx["head"]
     b_nk = skel.name_to_idx["neck"]
     n_rings, n_seg = 64, 72
 
-    # Smooth C2-interpolated cranial/cheek/chin silhouette matching face-stylization-template.png!
-    # ZERO angular cheek wedge, ZERO flat bottom chin shelf!
+    # Calibrated EXACTLY to concept/face-stylization-template.png + KoF 13 / BlazBlue heroine readability!
+    # Fuller youthful egg-heart cheeks tapering gracefully to a soft delicate oval-heart chin (NO spiky V-chin!)
     y_stops = np.array([
-        1.436, 1.442, 1.452, 1.466, 1.482, 1.500, 1.520, 1.542,
-        1.566, 1.592, 1.618, 1.642, 1.660, 1.671, 1.676
+        1.430, 1.437, 1.448, 1.464, 1.482, 1.502, 1.524, 1.548,
+        1.574, 1.602, 1.630, 1.656, 1.676, 1.688, 1.694
     ], dtype=np.float32)
     rx_stops = np.array([
-        0.004, 0.015, 0.031, 0.049, 0.064, 0.075, 0.082, 0.086,
-        0.089, 0.091, 0.089, 0.081, 0.063, 0.037, 0.003
+        0.008, 0.024, 0.045, 0.065, 0.079, 0.089, 0.095, 0.099,
+        0.101, 0.103, 0.100, 0.090, 0.070, 0.041, 0.004
     ], dtype=np.float32)
     zf_stops = np.array([
-        0.056, 0.076, 0.085, 0.089, 0.090, 0.091, 0.091, 0.092,
-        0.093, 0.093, 0.091, 0.083, 0.066, 0.038, 0.000
+        0.062, 0.084, 0.093, 0.097, 0.099, 0.100, 0.100, 0.101,
+        0.102, 0.102, 0.099, 0.090, 0.072, 0.041, 0.000
     ], dtype=np.float32)
     zb_stops = np.array([
-        -0.014, -0.022, -0.034, -0.048, -0.062, -0.076, -0.088, -0.098,
-        -0.105, -0.109, -0.110, -0.105, -0.092, -0.066, -0.004
+        -0.015, -0.025, -0.038, -0.053, -0.068, -0.083, -0.096, -0.106,
+        -0.114, -0.118, -0.119, -0.114, -0.099, -0.071, -0.004
     ], dtype=np.float32)
 
-    # Cubic smooth interpolation via dense Catmull-Rom so jaw curve has ZERO polygonal corners!
     profile_ctrl = np.stack([y_stops, rx_stops, zf_stops, zb_stops], axis=1)
     profile_smooth = _catmull_rom(profile_ctrl, samples_per_seg=5)
-    ys = np.linspace(1.436, 1.676, n_rings, dtype=np.float32)
+    ys = np.linspace(1.430, 1.694, n_rings, dtype=np.float32)
     rxs = np.interp(ys, profile_smooth[:, 0], profile_smooth[:, 1])
     zfs = np.interp(ys, profile_smooth[:, 0], profile_smooth[:, 2])
     zbs = np.interp(ys, profile_smooth[:, 0], profile_smooth[:, 3])
@@ -756,41 +787,40 @@ def build_pixiv_head_v5(skel: e3d.Skeleton, mat_face: str, mat_skin: str, mat_ea
             st, ct = math.sin(th), math.cos(th)
             front_m = max(0.0, ct)
 
-            # Soft youthful template cheek fullness (smooth bell — zero boxy jaw kink!)
-            cheek_f = 1.0 + 0.042 * (front_m ** 1.6) * math.exp(-(((y - 1.494) / 0.030) ** 2))
-            jaw_taper = 1.0 - 0.11 * max(0.0, -ct) * math.exp(-(((y - 1.464) / 0.032) ** 2))
+            # Soft youthful template cheek fullness (smooth rounded egg-heart cheek curve!)
+            cheek_f = 1.0 + 0.055 * (front_m ** 1.45) * math.exp(-(((y - 1.494) / 0.034) ** 2))
+            jaw_taper = 1.0 - 0.09 * max(0.0, -ct) * math.exp(-(((y - 1.464) / 0.034) ** 2))
 
             x = st * rx * cheek_f * jaw_taper
             z = zc + ct * rz
 
             # Exact face-stylization-template.png Side Profile Sculpting:
-            # Soft brow dip -> concave nasal bridge -> dainty upturned anime nose -> clean philtrum -> sculpted soft lips -> dainty chin!
             if ct > 0.06:
-                glabella = -math.exp(-(((y - 1.522) / 0.011) ** 2)) * 0.0046 * math.exp(-((x / 0.018) ** 2))
-                nose_x = math.exp(-((x / 0.0086) ** 2))
-                nose_tip = math.exp(-(((y - 1.4905) / 0.0066) ** 2)) * 0.0178
-                # Subtle concave bridge rising smoothly into upturned tip
-                nose_bridge = math.exp(-(((y - 1.5035) / 0.0105) ** 2)) * 0.0038
-                philtrum = -math.exp(-(((y - 1.4795) / 0.0048) ** 2)) * 0.0034 * math.exp(-((x / 0.012) ** 2))
-                lip_x = math.exp(-((x / 0.0155) ** 2))
-                up_lip = math.exp(-(((y - 1.4715) / 0.0036) ** 2)) * 0.0056 * lip_x
-                mouth_cleft = -math.exp(-(((y - 1.4670) / 0.0024) ** 2)) * 0.0028 * lip_x
-                lo_lip = math.exp(-(((y - 1.4615) / 0.0038) ** 2)) * 0.0046 * lip_x
-                chin_dip = -math.exp(-(((y - 1.4535) / 0.0042) ** 2)) * 0.0030 * math.exp(-((x / 0.017) ** 2))
-                chin_pt = math.exp(-(((y - 1.4455) / 0.0058) ** 2)) * 0.0032 * math.exp(-((x / 0.018) ** 2))
+                glabella = -math.exp(-(((y - 1.524) / 0.012) ** 2)) * 0.0052 * math.exp(-((x / 0.020) ** 2))
+                nose_x = math.exp(-((x / 0.0094) ** 2))
+                nose_tip = math.exp(-(((y - 1.491) / 0.0072) ** 2)) * 0.0195
+                nose_bridge = math.exp(-(((y - 1.505) / 0.0115) ** 2)) * 0.0042
+                philtrum = -math.exp(-(((y - 1.479) / 0.0052) ** 2)) * 0.0038 * math.exp(-((x / 0.013) ** 2))
+                lip_x = math.exp(-((x / 0.0170) ** 2))
+                up_lip = math.exp(-(((y - 1.471) / 0.0040) ** 2)) * 0.0062 * lip_x
+                mouth_cleft = -math.exp(-(((y - 1.466) / 0.0026) ** 2)) * 0.0030 * lip_x
+                lo_lip = math.exp(-(((y - 1.460) / 0.0042) ** 2)) * 0.0052 * lip_x
+                chin_dip = -math.exp(-(((y - 1.451) / 0.0046) ** 2)) * 0.0032 * math.exp(-((x / 0.019) ** 2))
+                chin_pt = math.exp(-(((y - 1.442) / 0.0065) ** 2)) * 0.0036 * math.exp(-((x / 0.021) ** 2))
                 eye_rec = 0.0
                 for s in (-1.0, 1.0):
-                    ex = (x - s * 0.038) / 0.022
-                    ey = (y - 1.515) / 0.017
-                    eye_rec -= 0.0028 * math.exp(-(ex * ex + ey * ey))
+                    ex = (x - s * 0.042) / 0.024
+                    ey = (y - 1.516) / 0.019
+                    eye_rec -= 0.0032 * math.exp(-(ex * ex + ey * ey))
                 z += (glabella + nose_x * (nose_tip + nose_bridge) + philtrum + up_lip + mouth_cleft + lo_lip + chin_dip + chin_pt + eye_rec) * (ct ** 2)
 
             grid_pos[ri, ci] = [x, y, z]
-            grid_uv[ri, ci] = list(_face_xy_to_uv(x, y, z))
+            # Map expanded head cleanly into face texture space so eyes/lips scale up slightly and read crisply!
+            y_uv_src = 1.436 + (y - 1.430) * ((1.676 - 1.436) / (1.694 - 1.430))
+            grid_uv[ri, ci] = list(_face_xy_to_uv(x * 0.91, y_uv_src, z * 0.91))
 
-            # Smooth PaintTool SAI spherical anime face normals (prevents ALL jagged nose/lip shadow triangles!)
-            ny_bias = -0.30 if y < 1.444 else 0.0
-            en = np.array([x / 0.096, (y - 1.535) / 0.148 + ny_bias, (z + 0.016) / 0.104], dtype=np.float32)
+            ny_bias = -0.28 if y < 1.440 else 0.0
+            en = np.array([x / 0.106, (y - 1.542) / 0.160 + ny_bias, (z + 0.016) / 0.114], dtype=np.float32)
             en /= (np.linalg.norm(en) + 1e-8)
             grid_cn[ri, ci] = en
 
@@ -799,37 +829,44 @@ def build_pixiv_head_v5(skel: e3d.Skeleton, mat_face: str, mat_skin: str, mat_ea
     custom_n = np.vstack([cn_body, np.array([[0.0, -0.82, 0.57]], np.float32), np.array([[0.0, 1.0, 0.0]], np.float32)])
     geom_n, _ = e3d.compute_normals_and_tangents(verts, uvs, tris)
     front_w = _smoothstep(-0.022, 0.022, verts[:, 2])[:, None]
-    final_cn = custom_n * (0.46 + 0.50 * front_w) + geom_n * (0.54 - 0.50 * front_w)
+    final_cn = custom_n * (0.48 + 0.48 * front_w) + geom_n * (0.52 - 0.48 * front_w)
     final_cn /= (np.linalg.norm(final_cn, axis=1, keepdims=True) + 1e-8)
 
-    bi, bw = _chain_weights_by_param(verts[:, 1], [(1.425, b_nk), (1.448, b_hd)])
-    ao = np.where(verts[:, 1] < 1.446, 0.88, 1.0).astype(np.float32)
+    bi, bw = _chain_weights_by_param(verts[:, 1], [(1.420, b_nk), (1.446, b_hd)])
+    ao = np.where(verts[:, 1] < 1.444, 0.88, 1.0).astype(np.float32)
     parts = [e3d.MeshPart("anime_head", verts, uvs, tris, mat_face, bi, bw, ao=ao, custom_normals=final_cn)]
 
-    # Sculpted Anime Ears matching face-stylization-template.png (helix rim + recessed inner concha bowl + earlobe!)
+    # Sculpted Anime Ears matching face-stylization-template.png
     for side, sname in ((-1.0, "r"), (1.0, "l")):
         ev, eu, et = e3d.build_uv_sphere(
-            (side * 0.087, 1.504, -0.014), 0.011, 0.025, 0.017, n_u=20, n_v=16,
+            (side * 0.098, 1.508, -0.015), 0.012, 0.028, 0.019, n_u=20, n_v=16,
             deform_fn=lambda x, y, z, u, v, s=side: (
-                x + s * (0.005 * (y / 0.025) - 0.0055 * max(0.0, -z / 0.017)
-                         - 0.0038 * math.exp(-(((y + 0.002) / 0.011) ** 2 + ((z - 0.003) / 0.008) ** 2))),
-                y - 0.003 * (z / 0.017),
-                z - 0.004 * abs(y / 0.025),
+                x + s * (0.0055 * (y / 0.028) - 0.006 * max(0.0, -z / 0.019)
+                         - 0.0042 * math.exp(-(((y + 0.002) / 0.012) ** 2 + ((z - 0.003) / 0.009) ** 2))),
+                y - 0.003 * (z / 0.019),
+                z - 0.004 * abs(y / 0.028),
             ),
         )
-        # Bake warm AO hollow into inner concha bowl
         ear_ao = np.full((len(ev),), 0.94, dtype=np.float32)
-        d_bowl = ((ev[:, 1] - 1.502) / 0.012) ** 2 + ((ev[:, 2] + 0.011) / 0.009) ** 2
-        ear_ao -= (0.20 * np.exp(-d_bowl) * (ev[:, 2] > -0.018)).astype(np.float32)
+        d_bowl = ((ev[:, 1] - 1.506) / 0.013) ** 2 + ((ev[:, 2] + 0.012) / 0.010) ** 2
+        ear_ao -= (0.22 * np.exp(-d_bowl) * (ev[:, 2] > -0.020)).astype(np.float32)
         ebi, ebw = _single_weights(len(ev), b_hd)
         parts.append(e3d.MeshPart(f"ear_{sname}", ev, eu, et, mat_skin, ebi, ebw, ao=ear_ao))
 
         if mat_earring:
-            # Subtle gothic crimson-drop earring (subtle nod to face-stylization-template.png!)
-            dv, du, dt = e3d.build_uv_sphere((side * 0.090, 1.474, -0.013), 0.0028, 0.0062, 0.0028, 10, 8)
+            dv, du, dt = e3d.build_uv_sphere((side * 0.102, 1.474, -0.014), 0.0034, 0.0074, 0.0034, 10, 8)
             dbi, dbw = _single_weights(len(dv), b_hd)
             parts.append(e3d.MeshPart(f"earring_{sname}", dv, du, dt, mat_earring, dbi, dbw))
 
+    return parts
+
+
+def _scale_hair_parts_for_head(parts: List[e3d.MeshPart], sx=1.11, sy=1.08, sz=1.10, pivot=(0.0, 1.545, -0.010)) -> List[e3d.MeshPart]:
+    """Scale sculpted hair volume cleanly around head center to hug the v6 fuller anime head with lush KoF 13 volume!"""
+    piv = np.array(pivot, dtype=np.float32)
+    sc = np.array([sx, sy, sz], dtype=np.float32)
+    for p in parts:
+        p.positions = ((p.positions - piv) * sc + piv).astype(np.float32)
     return parts
 
 
@@ -879,13 +916,33 @@ def make_sai_hair_texture(base_rgb, hi_rgb, dark_rgb, tip_rgb=None, w=1024, h=10
     )
     alb_img = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8), "RGB")
 
-    # Comb-tooth specular mask (peaks cleanly across fine hair strands, suppressed right at root & extreme tips)
+    # Comb-tooth specular mask + silky longitudinal hair-clump normal map (sculpts real cel-light lock ridges!)
     env_v = np.clip(v / 0.12, 0.0, 1.0) * np.clip((1.0 - v) / 0.18, 0.0, 1.0)
     spec_val = np.clip(spec_f * env_v, 0.08, 1.0)
     sp_u8 = (spec_val * 255.0).astype(np.uint8)
     rough_u8 = np.full_like(sp_u8, 62)
     spec_img = Image.fromarray(np.stack([sp_u8, rough_u8, np.full_like(sp_u8, 128)], axis=2), "RGB")
-    return alb_img, spec_img
+    # Build smooth longitudinal hair ridge heightfield -> tangent-space normal map
+    hf_hair = 0.5 + 0.32 * np.sin(u * math.pi) * (0.65 + 0.35 * fibers)
+    norm_img = e3d.height_to_normal_map(hf_hair.astype(np.float32), strength=2.4)
+    return alb_img, spec_img, norm_img
+
+
+def make_patent_leather_maps(w=512, h=512) -> Tuple[Image.Image, np.ndarray]:
+    """Sculpted glossy leather normal + displacement heightfield: thigh-boot knee creases, ankle folds & top cuff bevel!"""
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u = xx / float(w)
+    v = 1.0 - (yy / float(h))
+    # Subtle knee/ankle tension folds + crisp vertical side-seam + top cuff welt lip
+    folds = (
+        0.16 * np.sin(v * 18.0 * math.pi + np.sin(u * 6.0 * math.pi) * 0.8) * np.exp(-(((v - 0.52) / 0.16) ** 2))
+        + 0.18 * np.sin(v * 24.0 * math.pi + np.cos(u * 4.0 * math.pi) * 0.6) * np.exp(-(((v - 0.84) / 0.10) ** 2))
+    )
+    seam = -0.14 * np.exp(-(((u - 0.50) / 0.014) ** 2))
+    cuff = 0.28 * np.exp(-(((v - 0.04) / 0.025) ** 2))
+    hf = np.clip(0.5 + folds + seam + cuff, 0.0, 1.0).astype(np.float32)
+    norm = e3d.height_to_normal_map(hf, strength=2.6)
+    return norm, hf
 
 
 def _build_sai_hair_ribbon(
@@ -1365,10 +1422,14 @@ def make_baek_corset_texture(w=1024, h=1024) -> Tuple[Image.Image, Image.Image, 
         d.ellipse([cx - 17, ry - 4, cx - 9, ry + 4], fill=(222, 226, 240), outline=(88, 90, 108), width=1)
         spec[max(0, ry - 8):min(h, ry + 8), max(0, cx - 20):min(w, cx + 22)] = 1.0
 
-    norm = e3d.height_to_normal_map(height, strength=2.6)
+    # Add crisp piping & busk clasps into heightfield for real 3D displacement & normal cel ridges!
+    height += 0.16 * np.exp(-(((v - 0.025) / 0.016) ** 2)) + 0.16 * np.exp(-(((v - 0.975) / 0.016) ** 2))
+    height += 0.14 * placket
+    height = np.clip(height, 0.0, 1.0).astype(np.float32)
+    norm = e3d.height_to_normal_map(height, strength=3.4)
     sp_u8 = np.clip(spec * 255, 0, 255).astype(np.uint8)
-    spec_img = Image.fromarray(np.stack([sp_u8, np.full_like(sp_u8, 95), np.full_like(sp_u8, 128)], axis=2), "RGB")
-    return im, norm, spec_img
+    spec_img = Image.fromarray(np.stack([sp_u8, np.full_like(sp_u8, 88), np.full_like(sp_u8, 128)], axis=2), "RGB")
+    return im, norm, spec_img, height
 
 
 def make_tattered_crimson_train_texture(w=512, h=512) -> Image.Image:
@@ -1453,47 +1514,64 @@ def make_yoon_blazer_texture(w=1024, h=1024) -> Tuple[Image.Image, Image.Image]:
     d.line([(ex - 18, ey - 4), (ex + 18, ey - 4)], fill=(218, 42, 64), width=3)
     d.line([(ex - 14, ey + 6), (ex + 14, ey + 6)], fill=(218, 42, 64), width=2)
 
-    height = 0.5 + 0.05 * weave
-    norm = e3d.height_to_normal_map(height, strength=1.2)
-    return im, norm
+    # Clean sculptural anime princess seam darts, pocket flaps & broad waist folds (ZERO noisy micro-weave speckles!)
+    height = np.full((h, w), 0.5, dtype=np.float32)
+    for su in (0.39, 0.61, 0.14, 0.86):
+        height -= 0.16 * np.exp(-(((u - su) / 0.010) ** 2))
+    height += 0.10 * np.sin(u * 10.0 * math.pi) * np.exp(-(((v - 0.32) / 0.20) ** 2))
+    for px_f in (0.41, 0.59):
+        height += 0.18 * np.exp(-(((u - px_f) / 0.038) ** 2 + ((v - 0.25) / 0.015) ** 2))
+    height = np.clip(height, 0.0, 1.0).astype(np.float32)
+    norm = e3d.height_to_normal_map(height, strength=2.2)
+    return im, norm, height
 
 
-def make_pleated_skirt_texture(w=1024, h=512, pleats=20) -> Image.Image:
-    """Crisp warm ivory-cream knife-pleated anime skirt with crisp inner shadow troughs (2.jpg)."""
+def make_pleated_skirt_texture(w=1024, h=512, pleats=20) -> Tuple[Image.Image, Image.Image]:
+    """Crisp warm ivory-cream knife-pleated anime skirt + crisp knife-fold normal map (2.jpg)."""
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     u = xx / w
     v = 1.0 - (yy / h)
     ph = (u * pleats) % 1.0
-    # Knife pleat lighting: bright crisp outer fold face + recessed shadowed under-fold trough!
     trough = np.exp(-(((ph - 0.14) / 0.085) ** 2))
     crest = np.exp(-(((ph - 0.58) / 0.18) ** 2))
-    base = np.array([236, 229, 218], dtype=np.float32)[None, None, :]
-    col = base * (1.0 - 0.22 * trough[..., None]) + np.array([12, 11, 10], np.float32)[None, None, :] * crest[..., None]
-    # Subtle hem stitch line
+    base = np.array([240, 233, 222], dtype=np.float32)[None, None, :]
+    col = base * (1.0 - 0.25 * trough[..., None]) + np.array([14, 13, 12], np.float32)[None, None, :] * crest[..., None]
     hem = np.exp(-(((v - 0.06) / 0.012) ** 2))
-    col *= (1.0 - 0.08 * hem[..., None])
-    return Image.fromarray(np.clip(col, 0, 255).astype(np.uint8), "RGB")
+    col *= (1.0 - 0.09 * hem[..., None])
+    hf = np.clip(0.5 + 0.34 * crest - 0.34 * trough - 0.10 * hem, 0.0, 1.0).astype(np.float32)
+    norm = e3d.height_to_normal_map(hf, strength=3.0)
+    return Image.fromarray(np.clip(col, 0, 255).astype(np.uint8), "RGB"), norm
 
 
-def make_blade_texture(style: str = "scythe", w=512, h=512) -> Image.Image:
+def make_blade_texture(style: str = "scythe", w=512, h=512) -> Tuple[Image.Image, Image.Image]:
+    """Brushed anime weapon steel albedo + sculpted bevel/fuller normal map."""
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     u = xx / w
     v = yy / h
     col = np.zeros((h, w, 3), dtype=np.float32)
+    hf = np.full((h, w), 0.5, dtype=np.float32)
     if style == "scythe":
-        # Obsidian-black spine transitioning razor-sharply into mirror silver bevel edge (1.png!)
-        edge = np.clip((u - 0.56) / 0.08, 0.0, 1.0)
-        dark_sp = np.array([26, 24, 34], np.float32)[None, None, :]
-        steel = np.array([222, 228, 242], np.float32)[None, None, :] + 18 * np.sin(v * 8.0 * math.pi)[..., None]
+        # Obsidian-black spine with engraved gothic gold-trimmed fuller -> gleaming mirror-silver razor edge (1.png!)
+        edge = np.clip((u - 0.54) / 0.06, 0.0, 1.0)
+        fuller = np.exp(-(((u - 0.34) / 0.048) ** 2))
+        bevel_ridge = np.exp(-(((u - 0.54) / 0.025) ** 2))
+        dark_sp = np.array([34, 32, 46], np.float32)[None, None, :]
+        steel = np.array([232, 238, 250], np.float32)[None, None, :] + 18 * np.sin(v * 10.0 * math.pi)[..., None]
         col = dark_sp * (1.0 - edge[..., None]) + steel * edge[..., None]
+        col = col * (1.0 - 0.25 * fuller[..., None]) + np.array([218, 178, 86], np.float32)[None, None, :] * (0.28 * bevel_ridge[..., None])
+        hf = np.clip(0.58 - 0.30 * fuller + 0.16 * bevel_ridge - 0.25 * edge, 0.0, 1.0)
     else:
-        # Frost-moon steel naginata with subtle rippled hamon temper line (2.jpg!)
+        # Frost-moon steel naginata with crisp hamon temper wave & dorsal fuller
         hamon = 0.52 + 0.04 * np.sin(v * 26.0 * math.pi)
         edge = np.clip((u - hamon) / 0.05, 0.0, 1.0)
-        spine = np.array([138, 146, 166], np.float32)[None, None, :]
-        bevel = np.array([232, 240, 254], np.float32)[None, None, :]
+        fuller = np.exp(-(((u - 0.28) / 0.045) ** 2))
+        spine = np.array([148, 158, 180], np.float32)[None, None, :]
+        bevel = np.array([238, 244, 255], np.float32)[None, None, :]
         col = spine * (1.0 - edge[..., None]) + bevel * edge[..., None]
-    return Image.fromarray(np.clip(col, 0, 255).astype(np.uint8), "RGB")
+        col *= (1.0 - 0.18 * fuller[..., None])
+        hf = np.clip(0.55 - 0.24 * fuller - 0.18 * edge, 0.0, 1.0)
+    norm = e3d.height_to_normal_map(hf.astype(np.float32), strength=3.2)
+    return Image.fromarray(np.clip(col, 0, 255).astype(np.uint8), "RGB"), norm
 
 
 # ============================================================================
@@ -1523,10 +1601,10 @@ def _build_baek_puff_sleeve(skel: e3d.Skeleton) -> e3d.MeshPart:
     for ri in range(n_r):
         t = ri / float(n_r - 1)
         c = p0 + ax * (t * ax_len)
-        # Graceful Victorian silhouette: fitted shoulder seam -> plush teardrop puff -> cinched ruffled cuff!
-        base_r = 0.043 * (1.0 - t) + 0.033 * t
-        puff = 0.024 * (math.sin(math.pi * (t ** 0.88)) ** 1.15)
-        cuff_flare = 0.006 * math.exp(-(((t - 0.96) / 0.05) ** 2))
+        # Lush Victorian puff silhouette hugging the fuller v6 arm with expressive anime volume (1.png!)
+        base_r = 0.054 * (1.0 - t) + 0.044 * t
+        puff = 0.034 * (math.sin(math.pi * (t ** 0.84)) ** 1.12)
+        cuff_flare = 0.009 * math.exp(-(((t - 0.95) / 0.055) ** 2))
         rad = base_r + puff + cuff_flare
         for ci in range(n_c + 1):
             u = ci / float(n_c)
@@ -1545,109 +1623,146 @@ def _build_baek_puff_sleeve(skel: e3d.Skeleton) -> e3d.MeshPart:
 
 
 def _build_ornate_scythe(wx: float, wy: float, wz: float, skel: e3d.Skeleton) -> List[e3d.MeshPart]:
-    """Hyeol-ryeong Crimson Temple-Bell Scythe matching concept/1.png."""
+    """Hyeol-ryeong Crimson Temple-Bell Gothic War-Scythe (v6 Remake — authentic sweeping war-scythe matching concept/1.png!).
+    Proper long outward reaping scythe arc (~56 deg total curve, NOT an over-curved C-hook!),
+    baroque gilded diamond-lotus collar, reinforced dorsal spine + razor-beveled steel blade, temple bells & crimson tassels."""
     b_wr = skel.name_to_idx["weapon_root"]
     b_wt = skel.name_to_idx["weapon_tassel"]
     parts = []
 
-    # Tapered obsidian lacquered shaft
+    # Bold tapered obsidian-lacquered polearm shaft (readable thickness in-game!)
     sh_v, sh_u, sh_t = e3d.build_lofted_tube([
-        (np.array([wx, wy - 0.72, wz], np.float32), 0.0135, 0.0135, 0.0, 0.0),
-        (np.array([wx, wy + 0.08, wz], np.float32), 0.0150, 0.0150, 0.5, 0.0),
-        (np.array([wx, wy + 0.85, wz], np.float32), 0.0180, 0.0180, 1.0, 0.0),
+        (np.array([wx, wy - 0.78, wz], np.float32), 0.0165, 0.0165, 0.0, 0.0),
+        (np.array([wx, wy + 0.04, wz], np.float32), 0.0180, 0.0180, 0.5, 0.0),
+        (np.array([wx, wy + 0.84, wz], np.float32), 0.0220, 0.0220, 1.0, 0.0),
     ], n_seg=18)
     sbi, sbw = _single_weights(len(sh_v), b_wr)
     parts.append(e3d.MeshPart("scythe_shaft", sh_v, sh_u, sh_t, "scythe_shaft", sbi, sbw))
 
-    # Sculpted ornate gilded neck rings & spire finial
-    for cy, rx_, ry_ in [(wy + 0.66, 0.025, 0.010), (wy + 0.76, 0.029, 0.012), (wy - 0.65, 0.024, 0.012)]:
+    # Sculpted ornate antique-gold stepped neck collars & butt-spike pommel (1.png!)
+    for cy, rx_, ry_ in [(wy + 0.62, 0.029, 0.013), (wy + 0.72, 0.033, 0.016), (wy - 0.64, 0.028, 0.014)]:
         rv, ru, rt = e3d.build_uv_sphere((wx, cy, wz), rx_, ry_, rx_, 16, 10)
         rbi, rbw = _single_weights(len(rv), b_wr)
         parts.append(e3d.MeshPart(f"scythe_ring_{cy:.2f}", rv, ru, rt, "antique_gold", rbi, rbw))
 
-    # Gilded Gothic diamond-lotus collar emblem
+    # Flared Gothic Pommel Finial (bottom butt cap matching 1.png)
+    pfv, pfu, pft = e3d.build_lofted_tube([
+        (np.array([wx, wy - 0.74, wz], np.float32), 0.018, 0.018, 0.0, 0.0),
+        (np.array([wx, wy - 0.81, wz], np.float32), 0.032, 0.028, 0.4, 0.0),
+        (np.array([wx, wy - 0.90, wz], np.float32), 0.003, 0.003, 1.0, 0.0),
+    ], n_seg=16)
+    pfbi, pfbw = _single_weights(len(pfv), b_wr)
+    parts.append(e3d.MeshPart("scythe_pommel_finial", pfv, pfu, pft, "antique_gold", pfbi, pfbw))
+
+    # Top Spear-Spire Finial (clean gothic point above the cross-socket)
     fv, fu, ft = e3d.build_lofted_tube([
-        (np.array([wx, wy + 0.82, wz], np.float32), 0.018, 0.018, 0.0, 0.0),
-        (np.array([wx, wy + 0.90, wz], np.float32), 0.036, 0.020, 0.25, 0.0),
-        (np.array([wx, wy + 0.98, wz], np.float32), 0.022, 0.016, 0.55, 0.0),
-        (np.array([wx, wy + 1.12, wz], np.float32), 0.002, 0.002, 1.0, 0.0),
+        (np.array([wx, wy + 0.84, wz], np.float32), 0.022, 0.020, 0.0, 0.0),
+        (np.array([wx, wy + 0.93, wz], np.float32), 0.034, 0.020, 0.30, 0.0),
+        (np.array([wx, wy + 1.01, wz], np.float32), 0.018, 0.014, 0.62, 0.0),
+        (np.array([wx, wy + 1.15, wz], np.float32), 0.002, 0.002, 1.0, 0.0),
     ], n_seg=16)
     fbi, fbw = _single_weights(len(fv), b_wr)
     parts.append(e3d.MeshPart("scythe_finial", fv, fu, ft, "antique_gold", fbi, fbw))
 
-    # Ornate winged gothic gold-and-obsidian lotus socket housing (concept/1.png!)
+    # Baroque Winged Gothic Cross-Socket Housing (with sweeping counter-barb on back of shaft, matching 1.png!)
     sock_2d = [
-        (wx - 0.12, wy + 0.89), (wx - 0.05, wy + 0.93), (wx + 0.00, wy + 0.99),
-        (wx + 0.06, wy + 0.93), (wx + 0.14, wy + 0.89), (wx + 0.06, wy + 0.82),
-        (wx + 0.00, wy + 0.76), (wx - 0.06, wy + 0.82),
+        (wx - 0.19, wy + 0.93), (wx - 0.11, wy + 0.90), (wx - 0.05, wy + 0.94), (wx + 0.00, wy + 0.99),
+        (wx + 0.08, wy + 0.93), (wx + 0.18, wy + 0.90), (wx + 0.12, wy + 0.80),
+        (wx + 0.00, wy + 0.74), (wx - 0.09, wy + 0.81), (wx - 0.16, wy + 0.85),
     ]
-    sv, su, st = e3d.build_extruded_blade(sock_2d, spine_offset_z=wz, max_half_thick=0.018)
+    sv, su, st = e3d.build_extruded_blade(sock_2d, spine_offset_z=wz, max_half_thick=0.022)
     ssbi, ssbw = _single_weights(len(sv), b_wr)
     parts.append(e3d.MeshPart("scythe_socket", sv, su, st, "scythe_shaft", ssbi, ssbw))
-    # Gilded gothic diamond frame inlaid on front & back of socket
+
+    # Gilded Gothic Diamond Filigree Frame inlaid proudly on both sides of the socket
     gold_2d = [
-        (wx - 0.062, wy + 0.875), (wx, wy + 0.945), (wx + 0.062, wy + 0.875), (wx, wy + 0.805),
+        (wx - 0.075, wy + 0.865), (wx, wy + 0.948), (wx + 0.078, wy + 0.865), (wx, wy + 0.782),
     ]
-    gv, gu, gt = e3d.build_extruded_blade(gold_2d, spine_offset_z=wz, max_half_thick=0.024)
+    gv, gu, gt = e3d.build_extruded_blade(gold_2d, spine_offset_z=wz, max_half_thick=0.028)
     gbi, gbw = _single_weights(len(gv), b_wr)
     parts.append(e3d.MeshPart("scythe_socket_gold", gv, gu, gt, "antique_gold", gbi, gbw))
 
-    # Sweeping razor-sharp crescent scythe blade (high-res lofted curve!)
+    # =========================================================================
+    # AUTHENTIC GOTHIC WAR-SCYTHE BLADE (Real scythe angle & gentle reaping arc!)
+    # Sweeps boldly OUTWARD from the shaft (~105° heel -> ~55° sweeping point)
+    # extending cleanly to wx+0.96, wy+0.36 (NEVER curving backward like a giant hook!)
+    # =========================================================================
     outer_pts = [
-        (wx + 0.04, wy + 0.90), (wx + 0.24, wy + 0.94), (wx + 0.44, wy + 0.86),
-        (wx + 0.60, wy + 0.66), (wx + 0.68, wy + 0.36), (wx + 0.65, wy + 0.04), (wx + 0.55, wy - 0.22),
+        (wx + 0.06, wy + 0.90),   # heel mounting into socket
+        (wx + 0.24, wy + 0.96),   # slight proud gothic dorsal arch + heel spur
+        (wx + 0.46, wy + 0.93),   # long sweeping horizontal-outward spine
+        (wx + 0.68, wy + 0.81),   # gradual graceful reaping bend
+        (wx + 0.85, wy + 0.61),   # tapering razor belly
+        (wx + 0.96, wy + 0.36),   # lethal extended needle-sharp war-scythe tip!
     ]
     inner_pts = [
-        (wx + 0.04, wy + 0.79), (wx + 0.22, wy + 0.80), (wx + 0.39, wy + 0.70),
-        (wx + 0.52, wy + 0.50), (wx + 0.59, wy + 0.24), (wx + 0.59, wy - 0.02), (wx + 0.55, wy - 0.22),
+        (wx + 0.07, wy + 0.76),   # deep broad gothic heel throat
+        (wx + 0.25, wy + 0.81),   # concave inner scythe sweep
+        (wx + 0.45, wy + 0.78),   # broad gleaming silver cutting bevel
+        (wx + 0.64, wy + 0.68),
+        (wx + 0.80, wy + 0.52),
+        (wx + 0.96, wy + 0.36),   # converges cleanly to razor point!
     ]
-    o_s = _catmull_rom(np.array(outer_pts, np.float32), samples_per_seg=5)
-    i_s = _catmull_rom(np.array(inner_pts, np.float32), samples_per_seg=5)
+    o_s = _catmull_rom(np.array(outer_pts, np.float32), samples_per_seg=6)
+    i_s = _catmull_rom(np.array(inner_pts, np.float32), samples_per_seg=6)
     n_b = len(o_s)
-    # 5 cross-section stations per blade slice: spine -> bevel_front -> sharp_edge -> bevel_back -> spine
-    gp = np.zeros((n_b, 5, 3), dtype=np.float32)
-    guv = np.zeros((n_b, 5, 2), dtype=np.float32)
+    # 7-station sculpted blade cross-section: dorsal ridge -> front spine -> front bevel -> razor edge -> back bevel -> back spine -> dorsal ridge
+    gp = np.zeros((n_b, 7, 3), dtype=np.float32)
+    guv = np.zeros((n_b, 7, 2), dtype=np.float32)
     for k in range(n_b):
         t = k / float(n_b - 1)
-        thk = 0.013 * (1.0 - 0.78 * (t ** 1.3))
+        thk_sp = 0.0165 * (1.0 - 0.82 * (t ** 1.35))
+        thk_bv = 0.0110 * (1.0 - 0.85 * (t ** 1.35))
         op, ip = o_s[k], i_s[k]
-        mid = op * 0.42 + ip * 0.58
+        p_sp = op * 0.76 + ip * 0.24
+        p_bv = op * 0.44 + ip * 0.56
         gp[k, 0] = [op[0], op[1], wz]
-        gp[k, 1] = [mid[0], mid[1], wz + thk]
-        gp[k, 2] = [ip[0], ip[1], wz]
-        gp[k, 3] = [mid[0], mid[1], wz - thk]
-        gp[k, 4] = [op[0], op[1], wz]
-        for ci, uu in enumerate([0.0, 0.50, 1.0, 0.50, 0.0]):
+        gp[k, 1] = [p_sp[0], p_sp[1], wz + thk_sp]
+        gp[k, 2] = [p_bv[0], p_bv[1], wz + thk_bv]
+        gp[k, 3] = [ip[0], ip[1], wz]
+        gp[k, 4] = [p_bv[0], p_bv[1], wz - thk_bv]
+        gp[k, 5] = [p_sp[0], p_sp[1], wz - thk_sp]
+        gp[k, 6] = [op[0], op[1], wz]
+        for ci, uu in enumerate([0.0, 0.28, 0.56, 1.0, 0.56, 0.28, 0.0]):
             guv[k, ci] = [uu, t]
     bv, bu, bt = _build_grid_mesh(gp, guv, cap_bottom=False, cap_top=False)
     bbi, bbw = _single_weights(len(bv), b_wr)
     parts.append(e3d.MeshPart("scythe_blade", bv, bu, bt, "scythe_blade", bbi, bbw))
 
-    # Sculpted Bronze Temple Bells (head + pommel, matching 1.png!)
-    for tag, bx, by, sc in [("head_bell", wx + 0.085, wy + 0.66, 1.0), ("pommel_bell", wx + 0.055, wy - 0.66, 0.82)]:
+    # Decorative Dorsal Gothic Spur Crest near blade heel (signature silhouette accent from concept/1.png!)
+    spur_2d = [
+        (wx + 0.18, wy + 0.93), (wx + 0.26, wy + 1.03), (wx + 0.30, wy + 0.94),
+        (wx + 0.22, wy + 0.91),
+    ]
+    spv, spu, spt = e3d.build_extruded_blade(spur_2d, spine_offset_z=wz, max_half_thick=0.012)
+    spbi, spbw = _single_weights(len(spv), b_wr)
+    parts.append(e3d.MeshPart("scythe_dorsal_spur", spv, spu, spt, "antique_gold", spbi, spbw))
+
+    # Sculpted Bronze Temple Bells hanging cleanly beneath the blade throat & pommel (matching 1.png!)
+    for tag, bx, by, sc in [("head_bell", wx + 0.115, wy + 0.64, 1.12), ("pommel_bell", wx + 0.068, wy - 0.65, 0.88)]:
         bell_v, bell_u, bell_t = e3d.build_lofted_tube([
-            (np.array([bx, by + 0.060 * sc, wz], np.float32), 0.008 * sc, 0.008 * sc, 0.0, 0.0),
-            (np.array([bx, by + 0.040 * sc, wz], np.float32), 0.022 * sc, 0.022 * sc, 0.3, 0.0),
-            (np.array([bx, by + 0.012 * sc, wz], np.float32), 0.030 * sc, 0.030 * sc, 0.7, 0.0),
-            (np.array([bx, by - 0.016 * sc, wz], np.float32), 0.042 * sc, 0.042 * sc, 1.0, 0.0),
+            (np.array([bx, by + 0.064 * sc, wz], np.float32), 0.008 * sc, 0.008 * sc, 0.0, 0.0),
+            (np.array([bx, by + 0.042 * sc, wz], np.float32), 0.024 * sc, 0.024 * sc, 0.3, 0.0),
+            (np.array([bx, by + 0.012 * sc, wz], np.float32), 0.032 * sc, 0.032 * sc, 0.7, 0.0),
+            (np.array([bx, by - 0.018 * sc, wz], np.float32), 0.045 * sc, 0.045 * sc, 1.0, 0.0),
         ], n_seg=20)
         bb_i, bb_w = _single_weights(len(bell_v), b_wt if "head" in tag else b_wr)
         parts.append(e3d.MeshPart(tag, bell_v, bell_u, bell_t, "antique_gold", bb_i, bb_w))
 
-    # Flowing Crimson Silk Tassels (3 rich ribbons at head + 2 at pommel)
-    for ti, (xo, zo, yl) in enumerate([(0.125, 0.012, 0.36), (0.142, -0.006, 0.42), (0.112, -0.016, 0.32)]):
+    # Flowing Crimson Silk Tassels (3 rich ribbons at head throat + 2 at pommel)
+    for ti, (xo, zo, yl) in enumerate([(0.165, 0.014, 0.38), (0.185, -0.006, 0.45), (0.150, -0.018, 0.34)]):
         tv, tu, tt = e3d.build_ribbon_strand(
-            [(wx + xo * 0.65, wy + 0.78, wz + zo * 0.4),
-             (wx + xo * 1.05, wy + 0.78 - yl * 0.48, wz + zo * 1.1),
-             (wx + xo * 1.18, wy + 0.78 - yl, wz + zo * 1.4)],
-            [0.014, 0.022, 0.005], normal_dir=(0, 0, 1), n_cross=6,
+            [(wx + xo * 0.62, wy + 0.77, wz + zo * 0.4),
+             (wx + xo * 1.02, wy + 0.77 - yl * 0.48, wz + zo * 1.1),
+             (wx + xo * 1.14, wy + 0.77 - yl, wz + zo * 1.4)],
+            [0.016, 0.026, 0.006], normal_dir=(0, 0, 1), n_cross=6,
         )
         tbi, tbw = _single_weights(len(tv), b_wt)
         parts.append(e3d.MeshPart(f"scythe_tassel_{ti}", tv, tu, tt, "crimson_silk", tbi, tbw))
 
     pv, pu, pt = e3d.build_ribbon_strand(
-        [(wx - 0.025, wy - 0.60, wz + 0.010), (wx - 0.055, wy - 0.78, wz + 0.018), (wx - 0.072, wy - 0.96, wz + 0.022)],
-        [0.015, 0.021, 0.005], normal_dir=(0, 0, 1), n_cross=5,
+        [(wx - 0.028, wy - 0.60, wz + 0.010), (wx - 0.062, wy - 0.78, wz + 0.018), (wx - 0.082, wy - 0.98, wz + 0.022)],
+        [0.017, 0.024, 0.006], normal_dir=(0, 0, 1), n_cross=5,
     )
     pbi, pbw = _single_weights(len(pv), b_wr)
     parts.append(e3d.MeshPart("pommel_ribbon", pv, pu, pt, "crimson_silk", pbi, pbw))
@@ -1655,44 +1770,44 @@ def _build_ornate_scythe(wx: float, wy: float, wz: float, skel: e3d.Skeleton) ->
 
 
 def _yoon_chest_front_z(x: float, y: float) -> float:
-    """Exact analytical match to mesh_subd.py Yoon blazer torso front Z surface for zero-clipping lapel/tie fit!"""
-    ty = np.array([0.838, 0.882, 0.930, 0.984, 1.050, 1.110, 1.162, 1.212, 1.258, 1.298, 1.338, 1.368, 1.406, 1.448], np.float32)
-    rx_a = np.array([0.142, 0.153, 0.150, 0.125, 0.088, 0.105, 0.119, 0.127, 0.131, 0.135, 0.130, 0.048, 0.0258, 0.0252], np.float32)
-    rz_a = np.array([0.090, 0.097, 0.097, 0.086, 0.067, 0.079, 0.087, 0.095, 0.091, 0.080, 0.061, 0.036, 0.0265, 0.0260], np.float32)
-    zc_a = np.array([-0.012, -0.014, -0.008, 0.004, 0.012, 0.008, 0.004, 0.002, 0.000, -0.003, -0.006, -0.009, -0.013, -0.018], np.float32)
+    """Exact analytical match to v6 mesh_subd.py Yoon blazer torso front Z surface (zero clipping!)."""
+    ty = np.array([0.838, 0.882, 0.930, 0.984, 1.050, 1.110, 1.162, 1.212, 1.258, 1.298, 1.338, 1.368, 1.412, 1.474], np.float32)
+    rx_a = np.array([0.170, 0.183, 0.178, 0.141, 0.103, 0.121, 0.137, 0.147, 0.153, 0.157, 0.145, 0.056, 0.0325, 0.0315], np.float32)
+    rz_a = np.array([0.109, 0.117, 0.116, 0.099, 0.080, 0.091, 0.101, 0.109, 0.104, 0.092, 0.071, 0.042, 0.0330, 0.0320], np.float32)
+    zc_a = np.array([-0.012, -0.014, -0.008, 0.004, 0.013, 0.009, 0.004, 0.002, 0.000, -0.003, -0.006, -0.009, -0.013, -0.018], np.float32)
     rx = float(np.interp(y, ty, rx_a))
     rz = float(np.interp(y, ty, rz_a))
     zc = float(np.interp(y, ty, zc_a))
     st = max(-0.98, min(0.98, x / max(1e-4, rx)))
     ct = math.sqrt(max(0.0, 1.0 - st * st))
     z = zc + ct * rz
-    if ct > 0.04 and 1.13 < y < 1.32:
-        by = (y - 1.222) / 0.048
-        lobe_l = math.exp(-(((x - 0.056) / 0.050) ** 2 + (by ** 2) * 1.10))
-        lobe_r = math.exp(-(((x + 0.056) / 0.050) ** 2 + (by ** 2) * 1.10))
-        drop = 1.0 + 0.28 * math.exp(-(((y - 1.198) / 0.025) ** 2))
-        z += (lobe_l + lobe_r) * 0.056 * 1.12 * drop * (ct ** 0.68)
-        z -= 0.012 * 1.12 * math.exp(-((x / 0.017) ** 2 + ((y - 1.224) / 0.040) ** 2))
+    if ct > 0.04 and 1.12 < y < 1.33:
+        by = (y - 1.220) / 0.052
+        lobe_l = math.exp(-(((x - 0.064) / 0.056) ** 2 + (by ** 2) * 1.06))
+        lobe_r = math.exp(-(((x + 0.064) / 0.056) ** 2 + (by ** 2) * 1.06))
+        drop = 1.0 + 0.30 * math.exp(-(((y - 1.196) / 0.028) ** 2))
+        z += (lobe_l + lobe_r) * 0.062 * 1.24 * drop * (ct ** 0.65)
+        z -= 0.014 * 1.24 * math.exp(-((x / 0.019) ** 2 + ((y - 1.222) / 0.042) ** 2))
     return z
 
 
 def _build_yoon_collar_lapels_tie_v5(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
     """
     Precision ZERO-CLIPPING 3D tailored collar, white dress-shirt V-placket, sculpted silk tie & knot,
-    and tailored charcoal peak lapels fitted exactly to Yoon's SubD bust/chest contour (concept/2.jpg!).
+    and tailored charcoal peak lapels fitted cleanly to v6 Yoon's fuller SubD bust/chest/neck (concept/2.jpg!).
     """
     parts = []
     b_ch = skel.name_to_idx["chest"]
     b_nk = skel.name_to_idx["neck"]
 
-    # 1. Crisp sculpted white standing shirt collar neatly encircling the slender neck
+    # 1. Crisp sculpted white standing shirt collar neatly encircling the v6 neck (+6mm proud -> ZERO jags!)
     nc_r, nc_c = 10, 36
     cgp = np.zeros((nc_r, nc_c + 1, 3), dtype=np.float32)
     cgu = np.zeros((nc_r, nc_c + 1, 2), dtype=np.float32)
     for ri in range(nc_r):
         t = ri / float(nc_r - 1)
-        y = 1.356 + t * 0.042
-        rad = 0.0325 + 0.0195 * ((1.0 - t) ** 1.40)
+        y = 1.356 + t * 0.046
+        rad = 0.041 + 0.024 * ((1.0 - t) ** 1.35)
         for ci in range(nc_c + 1):
             u = ci / float(nc_c)
             th = (u - 0.5) * 2.0 * math.pi
@@ -1796,12 +1911,13 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
 
     skin_rgb = (252, 232, 222)
 
+    face_norm = make_face_normal_map(512)
     for expr in EXPRESSIONS:
         albedo_f, ilm_f = paint_sai_pixiv_face(
             skin=skin_rgb,
             iris_dark=(78, 8, 22),
-            iris_main=(220, 24, 48),
-            iris_glow=(255, 134, 144),
+            iris_main=(228, 26, 52),
+            iris_glow=(255, 146, 156),
             brow_rgb=(44, 14, 22),
             lip_rgb=(218, 76, 92),
             lash_rgb=(26, 10, 18),
@@ -1812,147 +1928,150 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
         )
         mname = "face" if expr == "neutral" else f"face_{expr}"
         ch.add_material(e3d.MaterialSpec(
-            name=mname, shader_type=7, albedo_img=albedo_f, spec_img=ilm_f,
+            name=mname, shader_type=7, albedo_img=albedo_f, normal_img=face_norm, spec_img=ilm_f,
             shadow_tint=(0.89, 0.75, 0.78), spec_color=(1.0, 0.97, 0.96),
-            rim_color=(1.0, 0.80, 0.72), roughness=0.46, rim_strength=0.28,
-            normal_strength=0.0, outline_weight=0.38, outline_color=(0.38, 0.17, 0.20), mat_group=1,
+            rim_color=(1.0, 0.80, 0.72), roughness=0.46, rim_strength=0.30,
+            normal_strength=0.22, outline_weight=0.36, outline_color=(0.38, 0.17, 0.20), mat_group=1,
         ))
 
     ch.add_material(e3d.MaterialSpec(
         name="skin", shader_type=0,
         base_color=(skin_rgb[0] / 255.0, skin_rgb[1] / 255.0, skin_rgb[2] / 255.0, 1.0),
         shadow_tint=(0.87, 0.73, 0.77), spec_color=(1.0, 0.97, 0.95),
-        rim_color=(1.0, 0.78, 0.68), roughness=0.46, rim_strength=0.32,
+        rim_color=(1.0, 0.78, 0.68), roughness=0.46, rim_strength=0.36,
         normal_strength=0.0, outline_weight=0.42, outline_color=(0.38, 0.17, 0.20), mat_group=1,
     ))
 
-    fishnet_img = make_fishnet_skin_texture(skin_rgb, 512, 512, tiles=32)
+    fishnet_img = make_fishnet_skin_texture(skin_rgb, 512, 512, tiles=30)
     ch.add_material(e3d.MaterialSpec(
         name="fishnet_skin", shader_type=0, albedo_img=fishnet_img,
         shadow_tint=(0.84, 0.71, 0.75), spec_color=(1.0, 0.96, 0.94),
-        rim_color=(1.0, 0.74, 0.64), roughness=0.50, rim_strength=0.32,
+        rim_color=(1.0, 0.74, 0.64), roughness=0.50, rim_strength=0.36,
         normal_strength=0.0, outline_weight=0.44, outline_color=(0.24, 0.12, 0.16), mat_group=2,
     ))
 
-    hb_alb, hb_spec = make_sai_hair_texture((24, 18, 32), (104, 86, 138), (10, 7, 16), tip_rgb=(54, 38, 68), seed=11)
-    hr_alb, hr_spec = make_sai_hair_texture((140, 20, 38), (242, 86, 102), (58, 7, 18), tip_rgb=(196, 48, 68), seed=17)
+    hb_alb, hb_spec, hb_norm = make_sai_hair_texture((38, 28, 52), (124, 102, 164), (16, 11, 26), tip_rgb=(72, 50, 94), seed=11)
+    hr_alb, hr_spec, hr_norm = make_sai_hair_texture((158, 24, 44), (248, 96, 114), (68, 9, 22), tip_rgb=(212, 56, 76), seed=17)
     ch.add_material(e3d.MaterialSpec(
-        name="hair_black", shader_type=1, albedo_img=hb_alb, spec_img=hb_spec,
-        shadow_tint=(0.50, 0.42, 0.66), spec_color=(0.88, 0.84, 1.0),
-        rim_color=(0.68, 0.34, 0.50), roughness=0.24, rim_strength=0.36,
-        normal_strength=0.0, outline_weight=0.54, outline_color=(0.08, 0.04, 0.12), mat_group=3,
+        name="hair_black", shader_type=1, albedo_img=hb_alb, normal_img=hb_norm, spec_img=hb_spec,
+        shadow_tint=(0.52, 0.44, 0.70), spec_color=(0.90, 0.86, 1.0),
+        rim_color=(0.82, 0.46, 0.68), roughness=0.22, rim_strength=0.48,
+        normal_strength=0.42, outline_weight=0.52, outline_color=(0.08, 0.04, 0.12), mat_group=3,
     ))
     ch.add_material(e3d.MaterialSpec(
-        name="hair_crimson", shader_type=1, albedo_img=hr_alb, spec_img=hr_spec,
-        shadow_tint=(0.54, 0.26, 0.42), spec_color=(1.0, 0.84, 0.82),
-        rim_color=(1.0, 0.70, 0.58), roughness=0.24, rim_strength=0.48,
-        normal_strength=0.0, outline_weight=0.54, outline_color=(0.26, 0.05, 0.09), mat_group=3,
+        name="hair_crimson", shader_type=1, albedo_img=hr_alb, normal_img=hr_norm, spec_img=hr_spec,
+        shadow_tint=(0.56, 0.28, 0.44), spec_color=(1.0, 0.86, 0.84),
+        rim_color=(1.0, 0.74, 0.62), roughness=0.22, rim_strength=0.54,
+        normal_strength=0.42, outline_weight=0.52, outline_color=(0.26, 0.05, 0.09), mat_group=3,
     ))
 
-    corset_alb, corset_norm, corset_spec = make_baek_corset_texture()
+    corset_alb, corset_norm, corset_spec, corset_disp = make_baek_corset_texture()
     ch.add_material(e3d.MaterialSpec(
         name="crimson_corset", shader_type=2, albedo_img=corset_alb, normal_img=corset_norm, spec_img=corset_spec,
-        shadow_tint=(0.54, 0.22, 0.36), spec_color=(1.0, 0.86, 0.84),
-        rim_color=(1.0, 0.68, 0.52), roughness=0.34, rim_strength=0.44,
-        normal_strength=0.18, outline_weight=0.56, outline_color=(0.22, 0.04, 0.08), mat_group=4,
+        shadow_tint=(0.54, 0.22, 0.36), spec_color=(1.0, 0.88, 0.86),
+        rim_color=(1.0, 0.72, 0.56), roughness=0.30, rim_strength=0.56,
+        normal_strength=0.72, outline_weight=0.56, outline_color=(0.22, 0.04, 0.08), mat_group=4,
     ))
 
-    _, cloth_norm = e3d.make_fabric_maps(256, 256, fold_freq=5.0, weave_amp=0.02, seed=11)
+    _, cloth_norm = e3d.make_fabric_maps(256, 256, fold_freq=4.0, weave_amp=0.0, seed=11)
+    pat_norm, pat_disp = make_patent_leather_maps(512, 512)
     ch.add_material(e3d.MaterialSpec(
         name="black_velvet", shader_type=2, normal_img=cloth_norm,
-        base_color=(0.10, 0.095, 0.135, 1.0), shadow_tint=(0.46, 0.40, 0.60),
-        spec_color=(0.66, 0.62, 0.78), rim_color=(0.98, 0.58, 0.52),
-        roughness=0.62, rim_strength=0.44, normal_strength=0.12,
+        base_color=(0.155, 0.145, 0.205, 1.0), shadow_tint=(0.48, 0.42, 0.64),
+        spec_color=(0.76, 0.72, 0.90), rim_color=(1.0, 0.66, 0.58),
+        roughness=0.54, rim_strength=0.60, normal_strength=0.34,
         outline_weight=0.56, outline_color=(0.06, 0.04, 0.09), mat_group=5,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="puff_sleeve", shader_type=2, normal_img=cloth_norm,
-        base_color=(0.115, 0.108, 0.148, 1.0), shadow_tint=(0.46, 0.40, 0.60),
-        spec_color=(0.84, 0.80, 0.96), rim_color=(1.0, 0.60, 0.54),
-        roughness=0.44, rim_strength=0.46, normal_strength=0.14,
+        base_color=(0.175, 0.162, 0.225, 1.0), shadow_tint=(0.48, 0.42, 0.64),
+        spec_color=(0.88, 0.84, 0.98), rim_color=(1.0, 0.68, 0.60),
+        roughness=0.38, rim_strength=0.62, normal_strength=0.38,
         outline_weight=0.56, outline_color=(0.06, 0.04, 0.09), mat_group=5,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="crimson_silk", shader_type=2, normal_img=cloth_norm,
-        base_color=(0.74, 0.09, 0.16, 1.0), shadow_tint=(0.52, 0.22, 0.38),
-        spec_color=(1.0, 0.80, 0.78), rim_color=(1.0, 0.68, 0.50),
-        roughness=0.30, rim_strength=0.48, normal_strength=0.12,
+        base_color=(0.80, 0.11, 0.18, 1.0), shadow_tint=(0.54, 0.22, 0.38),
+        spec_color=(1.0, 0.84, 0.82), rim_color=(1.0, 0.72, 0.54),
+        roughness=0.28, rim_strength=0.56, normal_strength=0.48,
         outline_weight=0.54, outline_color=(0.24, 0.04, 0.08), mat_group=6,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="crimson_train", shader_type=2, albedo_img=make_tattered_crimson_train_texture(), normal_img=cloth_norm,
-        shadow_tint=(0.52, 0.22, 0.38), spec_color=(1.0, 0.80, 0.78),
-        rim_color=(1.0, 0.68, 0.50), roughness=0.30, rim_strength=0.48, normal_strength=0.12,
+        shadow_tint=(0.54, 0.22, 0.38), spec_color=(1.0, 0.84, 0.82),
+        rim_color=(1.0, 0.72, 0.54), roughness=0.28, rim_strength=0.56, normal_strength=0.54,
         outline_weight=0.54, outline_color=(0.24, 0.04, 0.08), mat_group=6,
     ))
     ch.add_material(e3d.MaterialSpec(
-        name="patent_leather", shader_type=3,
-        base_color=(0.085, 0.078, 0.122, 1.0), shadow_tint=(0.42, 0.36, 0.58),
-        spec_color=(0.98, 0.96, 1.0), rim_color=(0.96, 0.64, 0.60),
-        roughness=0.11, rim_strength=0.56, normal_strength=0.0,
+        name="patent_leather", shader_type=3, normal_img=pat_norm,
+        base_color=(0.145, 0.135, 0.198, 1.0), shadow_tint=(0.46, 0.40, 0.64),
+        spec_color=(0.98, 0.96, 1.0), rim_color=(1.0, 0.68, 0.64),
+        roughness=0.10, rim_strength=0.72, normal_strength=0.30,
         outline_weight=0.58, outline_color=(0.05, 0.04, 0.08), mat_group=7,
     ))
+    scythe_alb, scythe_norm = make_blade_texture("scythe")
     ch.add_material(e3d.MaterialSpec(
-        name="scythe_shaft", shader_type=4,
-        base_color=(0.14, 0.13, 0.18, 1.0), shadow_tint=(0.42, 0.36, 0.56),
-        spec_color=(0.90, 0.88, 1.0), rim_color=(0.98, 0.62, 0.48),
-        roughness=0.24, metallic=0.65, rim_strength=0.46, normal_strength=0.0,
+        name="scythe_shaft", shader_type=4, normal_img=cloth_norm,
+        base_color=(0.19, 0.18, 0.25, 1.0), shadow_tint=(0.44, 0.38, 0.60),
+        spec_color=(0.92, 0.90, 1.0), rim_color=(1.0, 0.68, 0.52),
+        roughness=0.22, metallic=0.68, rim_strength=0.58, normal_strength=0.30,
         outline_weight=0.58, outline_color=(0.06, 0.04, 0.09), mat_group=8,
     ))
     ch.add_material(e3d.MaterialSpec(
-        name="scythe_blade", shader_type=4, albedo_img=make_blade_texture("scythe"),
-        shadow_tint=(0.50, 0.48, 0.66), spec_color=(1.0, 0.98, 1.0),
-        rim_color=(1.0, 0.72, 0.56), roughness=0.12, metallic=0.90, rim_strength=0.58,
-        normal_strength=0.0, outline_weight=0.60, outline_color=(0.06, 0.05, 0.10), mat_group=8,
+        name="scythe_blade", shader_type=4, albedo_img=scythe_alb, normal_img=scythe_norm,
+        shadow_tint=(0.52, 0.50, 0.68), spec_color=(1.0, 0.98, 1.0),
+        rim_color=(1.0, 0.76, 0.60), roughness=0.11, metallic=0.92, rim_strength=0.68,
+        normal_strength=0.75, outline_weight=0.60, outline_color=(0.06, 0.05, 0.10), mat_group=8,
     ))
     ch.add_material(e3d.MaterialSpec(
-        name="antique_gold", shader_type=4,
-        base_color=(0.86, 0.66, 0.26, 1.0), shadow_tint=(0.54, 0.34, 0.24),
-        spec_color=(1.0, 0.96, 0.78), rim_color=(1.0, 0.84, 0.50),
-        roughness=0.18, metallic=0.92, rim_strength=0.54, normal_strength=0.0,
+        name="antique_gold", shader_type=4, normal_img=scythe_norm,
+        base_color=(0.90, 0.70, 0.28, 1.0), shadow_tint=(0.56, 0.36, 0.24),
+        spec_color=(1.0, 0.96, 0.80), rim_color=(1.0, 0.86, 0.54),
+        roughness=0.16, metallic=0.94, rim_strength=0.62, normal_strength=0.32,
         outline_weight=0.56, outline_color=(0.24, 0.14, 0.04), mat_group=8,
     ))
 
-    # 1. Unified Watertight Catmull-Clark SubD Body (torso + neck + welded arms/hands + welded legs/boots!)
-    for p in mesh_subd.build_unified_anime_body(skel, style="baek", subdiv_levels=2):
+    # 1. Unified Watertight Catmull-Clark SubD Body WITH real 3D Vertex Displacement Maps!
+    baek_disp = {"crimson_corset": (corset_disp, 0.0046), "patent_leather": (pat_disp, 0.0028)}
+    for p in mesh_subd.build_unified_anime_body(skel, style="baek", subdiv_levels=2, disp_maps=baek_disp):
         ch.add_part(p)
 
-    # 2. Exact face-stylization-template.png Head + Sculpted Ears + Hair
+    # 2. Exact face-stylization-template.png Head + Sculpted Ears + Lush Scaled Hair
     for p in build_pixiv_head_v5(skel, "face", "skin", mat_earring="crimson_silk"):
         ch.add_part(p)
-    for p in build_baek_hair_v5(skel):
+    for p in _scale_hair_parts_for_head(build_baek_hair_v5(skel)):
         ch.add_part(p)
 
-    # 3. Bustier Straps, Choker & Sculpted Right Victorian Puff Sleeve
+    # 3. Bustier Straps, Choker & Sculpted Right Victorian Puff Sleeve (fitted cleanly to v6 torso/neck/arm!)
     b_ch = skel.name_to_idx["chest"]
     for side in (-1.0, 1.0):
         sp_v, sp_u, sp_t = e3d.build_ribbon_strand(
-            [(side * 0.080, 1.248, 0.092), (side * 0.084, 1.298, 0.078),
-             (side * 0.086, 1.340, 0.044), (side * 0.084, 1.352, -0.006), (side * 0.080, 1.265, -0.074)],
-            [0.0052, 0.0052, 0.0052, 0.0052, 0.0052], normal_dir=(0, 0.4, 0.9), n_cross=4,
+            [(side * 0.090, 1.248, 0.106), (side * 0.094, 1.298, 0.092),
+             (side * 0.096, 1.340, 0.054), (side * 0.094, 1.352, -0.006), (side * 0.090, 1.265, -0.084)],
+            [0.0068, 0.0068, 0.0068, 0.0068, 0.0068], normal_dir=(0, 0.4, 0.9), n_cross=4,
         )
         spbi, spbw = _single_weights(len(sp_v), b_ch)
         ch.add_part(e3d.MeshPart(f"bustier_strap_{int(side)}", sp_v, sp_u, sp_t, "black_velvet", spbi, spbw))
 
     b_nk = skel.name_to_idx["neck"]
     chk_v, chk_u, chk_t = e3d.build_lofted_tube([
-        (np.array([0.0, 1.392, -0.013], np.float32), 0.0298, 0.0308, 0.0, 0.0),
-        (np.array([0.0, 1.410, -0.013], np.float32), 0.0292, 0.0302, 1.0, 0.0),
+        (np.array([0.0, 1.390, -0.013], np.float32), 0.0365, 0.0378, 0.0, 0.0),
+        (np.array([0.0, 1.410, -0.013], np.float32), 0.0358, 0.0372, 1.0, 0.0),
     ], n_seg=28)
     cbi, cbw = _single_weights(len(chk_v), b_nk)
     ch.add_part(e3d.MeshPart("choker", chk_v, chk_u, chk_t, "patent_leather", cbi, cbw))
-    st_v, st_u, st_t = e3d.build_uv_sphere((0.0, 1.401, 0.019), 0.0038, 0.0038, 0.0036, 10, 8)
+    st_v, st_u, st_t = e3d.build_uv_sphere((0.0, 1.400, 0.026), 0.0048, 0.0048, 0.0042, 10, 8)
     sbi, sbw = _single_weights(len(st_v), b_nk)
     ch.add_part(e3d.MeshPart("choker_stud", st_v, st_u, st_t, "antique_gold", sbi, sbw))
 
     ch.add_part(_build_baek_puff_sleeve(skel))
     for p in _build_sculpted_ribbon_bow(
-        skel, "sleeve_bow_r", (-0.214, 1.158, 0.032), "upper_arm_r", "crimson_silk",
-        scale=0.86, facing=(-0.45, 0.0, 0.89), tail_len=0.066,
+        skel, "sleeve_bow_r", (-0.228, 1.158, 0.044), "upper_arm_r", "crimson_silk",
+        scale=1.02, facing=(-0.45, 0.0, 0.89), tail_len=0.074,
     ):
         ch.add_part(p)
 
-    # 4. Softly Draped Asymmetric Black Skirt (high-res organic drapery folds — ZERO stiff trapezoid!)
+    # 4. Softly Draped Asymmetric Black Skirt (full KoF 13 silhouette volume fitted over v6 hips!)
     b_pel = skel.name_to_idx["pelvis"]
     b_sf, b_sb = skel.name_to_idx["skirt_f"], skel.name_to_idx["skirt_b"]
     b_thr, b_thl = skel.name_to_idx["thigh_r"], skel.name_to_idx["thigh_l"]
@@ -1967,12 +2086,11 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
             u = ci / float(n_sc)
             th = (u - 0.5) * 2.0 * math.pi
             st, ct = math.sin(th), math.cos(th)
-            # Graceful asymmetric sweep: higher slit on left hip revealing thigh & bow, sweeping longer on right (1.png!)
-            hem_y = 0.678 + 0.068 * (max(0.0, st) ** 1.1) - 0.026 * max(0.0, -st)
+            hem_y = 0.674 + 0.072 * (max(0.0, st) ** 1.1) - 0.028 * max(0.0, -st)
             y = 0.935 * (1.0 - t) + hem_y * t
-            rx = 0.150 + 0.068 * (t ** 0.92)
-            rz = 0.114 + 0.056 * (t ** 0.92)
-            fold = 1.0 + 0.048 * (t ** 1.15) * (0.65 * math.sin(th * 7.0 + 0.4) + 0.35 * math.cos(th * 13.0))
+            rx = 0.174 + 0.082 * (t ** 0.92)
+            rz = 0.132 + 0.068 * (t ** 0.92)
+            fold = 1.0 + 0.056 * (t ** 1.12) * (0.65 * math.sin(th * 7.0 + 0.4) + 0.35 * math.cos(th * 13.0))
             sgp[ri, ci] = [st * rx * fold, y, -0.008 + ct * rz * fold]
             sgu[ri, ci] = [u, t]
     sv, su, str_ = _build_grid_mesh(sgp, sgu, cap_bottom=False, cap_top=False)
@@ -2009,8 +2127,8 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
                 sa, ca = math.sin(ang), math.cos(ang)
                 y_end = y_hem + 0.14 * (1.0 - math.sin(u * math.pi))
                 y = 0.916 * (1.0 - t) + y_end * t
-                rx = (0.152 + r_off) + (0.132 + r_off * 1.1) * (t ** 1.12)
-                rz = (0.118 + r_off) + (0.115 + r_off * 1.1) * (t ** 1.12)
+                rx = (0.176 + r_off) + (0.145 + r_off * 1.1) * (t ** 1.12)
+                rz = (0.136 + r_off) + (0.128 + r_off * 1.1) * (t ** 1.12)
                 ruff = 1.0 + amp_ruff * (t ** 0.95) * math.sin(u * 7.5 * math.pi + layer_i * 1.6)
                 tgp[ri, ci] = [ca * rx * ruff, y, -0.015 - sa * rz * ruff]
                 tgu[ri, ci] = [u, t]
@@ -2021,23 +2139,23 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
                                  sim_role="cloth_tail", sim_grid_shape=(nr_t, nc_t)))
 
     for p in _build_sculpted_ribbon_bow(
-        skel, "hip_bow", (0.158, 0.900, 0.044), "pelvis", "crimson_silk",
-        scale=1.32, facing=(0.76, 0.08, 0.64), tail_len=0.145, sim_role="cloth_tail",
+        skel, "hip_bow", (0.184, 0.900, 0.056), "pelvis", "crimson_silk",
+        scale=1.48, facing=(0.76, 0.08, 0.64), tail_len=0.165, sim_role="cloth_tail",
     ):
         ch.add_part(p)
 
-    # Boot cuff bows & garter straps
+    # Boot cuff bows & garter straps (fitted cleanly to fuller v6 thighs!)
     for side in (-1.0, 1.0):
         sname = "r" if side < 0 else "l"
         b_th = skel.name_to_idx[f"thigh_{sname}"]
         for p in _build_sculpted_ribbon_bow(
-            skel, f"boot_bow_{sname}", (side * 0.088, 0.638, 0.068), f"thigh_{sname}", "crimson_silk",
-            scale=0.80, facing=(side * 0.14, 0.05, 0.98), tail_len=0.064,
+            skel, f"boot_bow_{sname}", (side * 0.092, 0.638, 0.084), f"thigh_{sname}", "crimson_silk",
+            scale=0.94, facing=(side * 0.14, 0.05, 0.98), tail_len=0.072,
         ):
             ch.add_part(p)
         gs_v, gs_u, gs_t = e3d.build_ribbon_strand(
-            [(side * 0.088, 0.642, 0.066), (side * 0.086, 0.720, 0.072), (side * 0.082, 0.795, 0.074)],
-            [0.0068, 0.0068, 0.0068], normal_dir=(0, 0, 1), n_cross=4,
+            [(side * 0.092, 0.642, 0.082), (side * 0.090, 0.720, 0.090), (side * 0.086, 0.795, 0.092)],
+            [0.0082, 0.0082, 0.0082], normal_dir=(0, 0, 1), n_cross=4,
         )
         gsbi, gsbw = _single_weights(len(gs_v), b_th)
         ch.add_part(e3d.MeshPart(f"garter_strap_{sname}", gs_v, gs_u, gs_t, "patent_leather", gsbi, gsbw))
@@ -2060,12 +2178,13 @@ def build_yoon_seolrin_v5() -> e3d.RiggedCharacter3D:
 
     skin_rgb = (252, 234, 226)
 
+    face_norm = make_face_normal_map(512)
     for expr in EXPRESSIONS:
         albedo_f, ilm_f = paint_sai_pixiv_face(
             skin=skin_rgb,
             iris_dark=(74, 34, 8),
-            iris_main=(222, 146, 26),
-            iris_glow=(255, 234, 128),
+            iris_main=(232, 154, 28),
+            iris_glow=(255, 240, 142),
             brow_rgb=(24, 18, 32),
             lip_rgb=(210, 104, 114),
             lash_rgb=(20, 14, 26),
@@ -2076,119 +2195,123 @@ def build_yoon_seolrin_v5() -> e3d.RiggedCharacter3D:
         )
         mname = "face" if expr == "neutral" else f"face_{expr}"
         ch.add_material(e3d.MaterialSpec(
-            name=mname, shader_type=7, albedo_img=albedo_f, spec_img=ilm_f,
+            name=mname, shader_type=7, albedo_img=albedo_f, normal_img=face_norm, spec_img=ilm_f,
             shadow_tint=(0.89, 0.76, 0.81), spec_color=(1.0, 0.98, 0.96),
-            rim_color=(0.84, 0.91, 1.0), roughness=0.46, rim_strength=0.28,
-            normal_strength=0.0, outline_weight=0.38, outline_color=(0.34, 0.18, 0.24), mat_group=1,
+            rim_color=(0.84, 0.91, 1.0), roughness=0.46, rim_strength=0.30,
+            normal_strength=0.22, outline_weight=0.36, outline_color=(0.34, 0.18, 0.24), mat_group=1,
         ))
 
     ch.add_material(e3d.MaterialSpec(
         name="skin", shader_type=0,
         base_color=(skin_rgb[0] / 255.0, skin_rgb[1] / 255.0, skin_rgb[2] / 255.0, 1.0),
         shadow_tint=(0.87, 0.74, 0.79), spec_color=(1.0, 0.98, 0.96),
-        rim_color=(0.84, 0.91, 1.0), roughness=0.46, rim_strength=0.32,
+        rim_color=(0.84, 0.91, 1.0), roughness=0.46, rim_strength=0.36,
         normal_strength=0.0, outline_weight=0.42, outline_color=(0.34, 0.18, 0.24), mat_group=1,
     ))
 
-    hj_alb, hj_spec = make_sai_hair_texture((22, 22, 36), (92, 108, 158), (9, 9, 18), tip_rgb=(50, 56, 86), seed=29)
+    hj_alb, hj_spec, hj_norm = make_sai_hair_texture((34, 36, 58), (114, 134, 192), (14, 14, 28), tip_rgb=(66, 74, 114), seed=29)
     ch.add_material(e3d.MaterialSpec(
-        name="hair_jet", shader_type=1, albedo_img=hj_alb, spec_img=hj_spec,
-        shadow_tint=(0.48, 0.46, 0.70), spec_color=(0.88, 0.94, 1.0),
-        rim_color=(0.52, 0.66, 0.92), roughness=0.22, rim_strength=0.34,
-        normal_strength=0.0, outline_weight=0.54, outline_color=(0.06, 0.06, 0.12), mat_group=2,
+        name="hair_jet", shader_type=1, albedo_img=hj_alb, normal_img=hj_norm, spec_img=hj_spec,
+        shadow_tint=(0.50, 0.48, 0.74), spec_color=(0.90, 0.95, 1.0),
+        rim_color=(0.64, 0.78, 1.0), roughness=0.22, rim_strength=0.48,
+        normal_strength=0.42, outline_weight=0.52, outline_color=(0.06, 0.06, 0.12), mat_group=2,
     ))
 
-    blazer_alb, blazer_norm = make_yoon_blazer_texture()
+    blazer_alb, blazer_norm, blazer_disp = make_yoon_blazer_texture()
+    pat_norm, _ = make_patent_leather_maps(512, 512)
     ch.add_material(e3d.MaterialSpec(
         name="gothic_blazer", shader_type=2, albedo_img=blazer_alb, normal_img=blazer_norm,
-        shadow_tint=(0.48, 0.46, 0.66), spec_color=(0.82, 0.86, 0.98),
-        rim_color=(0.78, 0.88, 1.0), roughness=0.62, rim_strength=0.42,
-        normal_strength=0.10, outline_weight=0.56, outline_color=(0.06, 0.06, 0.12), mat_group=3,
+        shadow_tint=(0.50, 0.48, 0.70), spec_color=(0.84, 0.88, 1.0),
+        rim_color=(0.82, 0.90, 1.0), roughness=0.54, rim_strength=0.58,
+        normal_strength=0.38, outline_weight=0.56, outline_color=(0.06, 0.06, 0.12), mat_group=3,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="blazer_sleeve", shader_type=2, normal_img=blazer_norm,
-        base_color=(0.140, 0.145, 0.188, 1.0), shadow_tint=(0.48, 0.46, 0.66),
-        spec_color=(0.82, 0.86, 0.98), rim_color=(0.78, 0.88, 1.0),
-        roughness=0.52, rim_strength=0.42, normal_strength=0.10,
+        base_color=(0.195, 0.205, 0.265, 1.0), shadow_tint=(0.50, 0.48, 0.70),
+        spec_color=(0.84, 0.88, 1.0), rim_color=(0.82, 0.90, 1.0),
+        roughness=0.48, rim_strength=0.58, normal_strength=0.34,
         outline_weight=0.56, outline_color=(0.06, 0.06, 0.12), mat_group=3,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="silk_tie", shader_type=2,
-        base_color=(0.075, 0.078, 0.115, 1.0), shadow_tint=(0.42, 0.40, 0.62),
-        spec_color=(0.88, 0.90, 1.0), rim_color=(0.76, 0.86, 1.0),
-        roughness=0.28, rim_strength=0.44, normal_strength=0.0,
+        base_color=(0.115, 0.120, 0.175, 1.0), shadow_tint=(0.44, 0.42, 0.66),
+        spec_color=(0.90, 0.92, 1.0), rim_color=(0.80, 0.88, 1.0),
+        roughness=0.26, rim_strength=0.52, normal_strength=0.0,
         outline_weight=0.52, outline_color=(0.04, 0.04, 0.08), mat_group=4,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="white_collar", shader_type=2,
-        base_color=(0.905, 0.915, 0.955, 1.0), shadow_tint=(0.72, 0.74, 0.86),
-        spec_color=(1.0, 1.0, 1.0), rim_color=(0.88, 0.92, 1.0),
-        roughness=0.62, rim_strength=0.22, normal_strength=0.0,
-        outline_weight=0.68, outline_color=(0.14, 0.15, 0.24), mat_group=4,
+        base_color=(0.92, 0.93, 0.97, 1.0), shadow_tint=(0.74, 0.76, 0.88),
+        spec_color=(1.0, 1.0, 1.0), rim_color=(0.90, 0.94, 1.0),
+        roughness=0.58, rim_strength=0.26, normal_strength=0.0,
+        outline_weight=0.56, outline_color=(0.14, 0.15, 0.24), mat_group=4,
     ))
+    skirt_alb, skirt_norm = make_pleated_skirt_texture()
     ch.add_material(e3d.MaterialSpec(
-        name="pleated_skirt", shader_type=2, albedo_img=make_pleated_skirt_texture(),
-        shadow_tint=(0.76, 0.72, 0.84), spec_color=(1.0, 0.98, 0.96),
-        rim_color=(0.90, 0.94, 1.0), roughness=0.50, rim_strength=0.36,
-        normal_strength=0.0, outline_weight=0.50, outline_color=(0.24, 0.20, 0.26), mat_group=5,
+        name="pleated_skirt", shader_type=2, albedo_img=skirt_alb, normal_img=skirt_norm,
+        shadow_tint=(0.76, 0.72, 0.86), spec_color=(1.0, 0.98, 0.96),
+        rim_color=(0.92, 0.96, 1.0), roughness=0.46, rim_strength=0.46,
+        normal_strength=0.68, outline_weight=0.50, outline_color=(0.24, 0.20, 0.26), mat_group=5,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="sheer_stocking", shader_type=8,
-        base_color=(0.13, 0.12, 0.17, 1.0), shadow_tint=(0.46, 0.42, 0.62),
-        spec_color=(0.90, 0.90, 1.0), rim_color=(0.78, 0.88, 1.0),
-        roughness=0.28, rim_strength=0.48, normal_strength=0.0,
+        base_color=(0.18, 0.17, 0.24, 1.0), shadow_tint=(0.48, 0.44, 0.66),
+        spec_color=(0.92, 0.92, 1.0), rim_color=(0.84, 0.92, 1.0),
+        roughness=0.26, rim_strength=0.60, normal_strength=0.0,
         outline_weight=0.50, outline_color=(0.06, 0.06, 0.10), mat_group=6,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="stocking_band", shader_type=2,
-        base_color=(0.08, 0.08, 0.12, 1.0), shadow_tint=(0.42, 0.40, 0.58),
-        spec_color=(0.80, 0.82, 0.94), rim_color=(0.76, 0.86, 1.0),
-        roughness=0.38, rim_strength=0.42, normal_strength=0.0,
+        base_color=(0.13, 0.13, 0.19, 1.0), shadow_tint=(0.44, 0.42, 0.62),
+        spec_color=(0.82, 0.84, 0.96), rim_color=(0.80, 0.88, 1.0),
+        roughness=0.34, rim_strength=0.52, normal_strength=0.0,
         outline_weight=0.50, outline_color=(0.05, 0.05, 0.09), mat_group=6,
     ))
     ch.add_material(e3d.MaterialSpec(
-        name="leather_loafer", shader_type=3,
-        base_color=(0.09, 0.09, 0.14, 1.0), shadow_tint=(0.42, 0.40, 0.58),
-        spec_color=(0.96, 0.98, 1.0), rim_color=(0.82, 0.90, 1.0),
-        roughness=0.14, rim_strength=0.54, normal_strength=0.0,
+        name="leather_loafer", shader_type=3, normal_img=pat_norm,
+        base_color=(0.14, 0.14, 0.21, 1.0), shadow_tint=(0.46, 0.44, 0.64),
+        spec_color=(0.98, 0.98, 1.0), rim_color=(0.86, 0.94, 1.0),
+        roughness=0.12, rim_strength=0.68, normal_strength=0.42,
         outline_weight=0.56, outline_color=(0.05, 0.05, 0.09), mat_group=7,
     ))
     ch.add_material(e3d.MaterialSpec(
         name="crimson_tassel", shader_type=2,
-        base_color=(0.76, 0.10, 0.16, 1.0), shadow_tint=(0.50, 0.20, 0.34),
-        spec_color=(1.0, 0.78, 0.78), rim_color=(1.0, 0.68, 0.52),
-        roughness=0.34, rim_strength=0.46, normal_strength=0.0,
+        base_color=(0.80, 0.11, 0.18, 1.0), shadow_tint=(0.52, 0.20, 0.36),
+        spec_color=(1.0, 0.82, 0.82), rim_color=(1.0, 0.72, 0.56),
+        roughness=0.32, rim_strength=0.54, normal_strength=0.0,
         outline_weight=0.54, outline_color=(0.24, 0.05, 0.08), mat_group=8,
     ))
+    nag_alb, nag_norm = make_blade_texture("naginata")
     ch.add_material(e3d.MaterialSpec(
-        name="naginata_shaft", shader_type=4,
-        base_color=(0.14, 0.14, 0.19, 1.0), shadow_tint=(0.44, 0.42, 0.60),
-        spec_color=(0.88, 0.92, 1.0), rim_color=(0.78, 0.88, 1.0),
-        roughness=0.24, metallic=0.64, rim_strength=0.46, normal_strength=0.0,
+        name="naginata_shaft", shader_type=4, normal_img=blazer_norm,
+        base_color=(0.20, 0.20, 0.28, 1.0), shadow_tint=(0.46, 0.44, 0.64),
+        spec_color=(0.90, 0.94, 1.0), rim_color=(0.82, 0.92, 1.0),
+        roughness=0.22, metallic=0.68, rim_strength=0.56, normal_strength=0.26,
         outline_weight=0.58, outline_color=(0.06, 0.06, 0.10), mat_group=9,
     ))
     ch.add_material(e3d.MaterialSpec(
-        name="naginata_blade", shader_type=4, albedo_img=make_blade_texture("naginata"),
-        shadow_tint=(0.52, 0.56, 0.74), spec_color=(1.0, 1.0, 1.0),
-        rim_color=(0.84, 0.94, 1.0), roughness=0.11, metallic=0.92, rim_strength=0.58,
-        normal_strength=0.0, outline_weight=0.60, outline_color=(0.08, 0.09, 0.14), mat_group=9,
+        name="naginata_blade", shader_type=4, albedo_img=nag_alb, normal_img=nag_norm,
+        shadow_tint=(0.54, 0.58, 0.78), spec_color=(1.0, 1.0, 1.0),
+        rim_color=(0.88, 0.96, 1.0), roughness=0.10, metallic=0.94, rim_strength=0.68,
+        normal_strength=0.72, outline_weight=0.60, outline_color=(0.08, 0.09, 0.14), mat_group=9,
     ))
 
-    # 1. Unified Watertight Catmull-Clark SubD Body (seamless blazer torso + sleeves + thighs + sheer stockings + loafers!)
-    for p in mesh_subd.build_unified_anime_body(skel, style="yoon", subdiv_levels=2):
+    # 1. Unified Watertight Catmull-Clark SubD Body WITH real 3D Vertex Displacement Maps!
+    yoon_disp = {"gothic_blazer": (blazer_disp, 0.0032)}
+    for p in mesh_subd.build_unified_anime_body(skel, style="yoon", subdiv_levels=2, disp_maps=yoon_disp):
         ch.add_part(p)
 
-    # 2. Exact face-stylization-template.png Head + Sculpted Ears + Silky Hime-Cut Hair
+    # 2. Exact face-stylization-template.png Head + Sculpted Ears + Lush Scaled Silky Hime-Cut Hair
     for p in build_pixiv_head_v5(skel, "face", "skin"):
         ch.add_part(p)
-    for p in build_yoon_hair_v5(skel):
+    for p in _scale_hair_parts_for_head(build_yoon_hair_v5(skel)):
         ch.add_part(p)
 
     # 3. Precision Zero-Z-Fight 3D Collar, White Shirt V-Placket, Peak Lapels & Silk Tie
     for p in _build_yoon_collar_lapels_tie_v5(skel):
         ch.add_part(p)
 
-    # 4. High-Poly 20-Pleat Crisp Ivory Knife-Pleated Skirt (2.jpg)
+    # 4. High-Poly 20-Pleat Crisp Ivory Knife-Pleated Skirt fitted cleanly to v6 hips (2.jpg)
     b_pel = skel.name_to_idx["pelvis"]
     b_sf, b_sb = skel.name_to_idx["skirt_f"], skel.name_to_idx["skirt_b"]
     b_thr, b_thl = skel.name_to_idx["thigh_r"], skel.name_to_idx["thigh_l"]
@@ -2198,9 +2321,9 @@ def build_yoon_seolrin_v5() -> e3d.RiggedCharacter3D:
     sgu = np.zeros((n_sr, n_sc + 1, 2), dtype=np.float32)
     for ri in range(n_sr):
         t = ri / float(n_sr - 1)
-        y = 0.902 * (1.0 - t) + 0.674 * t
-        rx = 0.150 + 0.068 * (t ** 0.92)
-        rz = 0.112 + 0.056 * (t ** 0.92)
+        y = 0.902 * (1.0 - t) + 0.670 * t
+        rx = 0.174 + 0.082 * (t ** 0.92)
+        rz = 0.132 + 0.068 * (t ** 0.92)
         for ci in range(n_sc + 1):
             u = ci / float(n_sc)
             th = (u - 0.5) * 2.0 * math.pi
@@ -2245,8 +2368,8 @@ def build_yoon_seolrin_v5() -> e3d.RiggedCharacter3D:
                 ang = math.radians(10.0 + 74.0 * u)
                 sa, ca = math.sin(ang), math.cos(ang)
                 tip_taper = 1.0 - 0.24 * (t ** 1.55) * abs(u - 0.54)
-                rx = (0.152 + 0.088 * (t ** 1.04)) * tip_taper
-                rz = (0.114 + 0.092 * (t ** 1.04)) * tip_taper
+                rx = (0.176 + 0.096 * (t ** 1.04)) * tip_taper
+                rz = (0.134 + 0.100 * (t ** 1.04)) * tip_taper
                 cgp[ri, ci] = [side * ca * rx, y, -0.014 - sa * rz]
                 cgu[ri, ci] = [u, t]
         cv, cu, ct = _build_grid_mesh(cgp, cgu, cap_bottom=False, cap_top=False, flip_winding=(side < 0))

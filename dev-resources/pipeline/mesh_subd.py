@@ -203,6 +203,21 @@ def catmull_clark_step(
     return out_verts, out_faces, out_uvs, out_face_uvs, out_face_mats, out_bi, out_bw, out_ao, new_creases
 
 
+def _sample_height_bilinear(hf: np.ndarray, u_coord: float, v_coord: float) -> float:
+    h, w = hf.shape
+    uu = (u_coord % 1.0) * (w - 1)
+    vv = (1.0 - (v_coord % 1.0)) * (h - 1)
+    x0 = int(math.floor(uu)) % w
+    y0 = int(math.floor(vv)) % h
+    x1 = (x0 + 1) % w
+    y1 = (y0 + 1) % h
+    fx = uu - math.floor(uu)
+    fy = vv - math.floor(vv)
+    v00 = float(hf[y0, x0]) * (1.0 - fx) + float(hf[y0, x1]) * fx
+    v10 = float(hf[y1, x0]) * (1.0 - fx) + float(hf[y1, x1]) * fx
+    return v00 * (1.0 - fy) + v10 * fy
+
+
 def subdivide_and_split_parts(
     verts: np.ndarray,
     faces: List[List[int]],
@@ -215,19 +230,48 @@ def subdivide_and_split_parts(
     levels: int = 2,
     crease_edges: Optional[Set[Tuple[int, int]]] = None,
     part_prefix: str = "body",
+    disp_maps: Optional[Dict[str, Tuple[np.ndarray, float]]] = None,
 ) -> List[e3d.MeshPart]:
     v, f, u, fu, fm, bi, bw, a, cr = verts, faces, uvs, face_uvs, face_mats, bone_indices, bone_weights, ao, crease_edges
     for _ in range(levels):
         v, f, u, fu, fm, bi, bw, a, cr = catmull_clark_step(v, f, u, fu, fm, bi, bw, a, cr)
 
-    # Unified continuous vertex normals BEFORE material split -> ZERO shading seams!
-    v_norm = np.zeros_like(v, dtype=np.float32)
-    for q in f:
-        p0, p1, p2, p3 = v[q[0]], v[q[1]], v[q[2]], v[q[3]]
-        fn = np.cross(p1 - p0, p2 - p0) + np.cross(p2 - p0, p3 - p0)
-        for vi in q:
-            v_norm[vi] += fn
-    v_norm /= (np.linalg.norm(v_norm, axis=1, keepdims=True) + 1e-8)
+    def _compute_unified_normals(pos_arr):
+        vn = np.zeros_like(pos_arr, dtype=np.float32)
+        for q in f:
+            p0, p1, p2, p3 = pos_arr[q[0]], pos_arr[q[1]], pos_arr[q[2]], pos_arr[q[3]]
+            fn = np.cross(p1 - p0, p2 - p0) + np.cross(p2 - p0, p3 - p0)
+            for vi in q:
+                vn[vi] += fn
+        vn /= (np.linalg.norm(vn, axis=1, keepdims=True) + 1e-8)
+        return vn
+
+    # Unified continuous vertex normals BEFORE displacement & material split -> ZERO shading seams!
+    v_norm = _compute_unified_normals(v)
+
+    # Real 3D UV-sampled Vertex Displacement Pass (sculpts corset boning, blazer darts, boot cuffs, armor!)
+    if disp_maps:
+        v_disp_acc = np.zeros((len(v),), dtype=np.float32)
+        v_disp_cnt = np.zeros((len(v),), dtype=np.float32)
+        for fi, m in enumerate(fm):
+            dm = disp_maps.get(m)
+            if dm is None:
+                continue
+            hf, amp = dm
+            if amp == 0.0:
+                continue
+            q = f[fi]
+            qu = fu[fi]
+            for vi, ui in zip(q, qu):
+                h_val = _sample_height_bilinear(hf, float(u[ui, 0]), float(u[ui, 1]))
+                v_disp_acc[vi] += (h_val - 0.5) * 2.0 * float(amp)
+                v_disp_cnt[vi] += 1.0
+        mask_d = v_disp_cnt > 0.0
+        if np.any(mask_d):
+            disp_mag = np.zeros((len(v),), dtype=np.float32)
+            disp_mag[mask_d] = v_disp_acc[mask_d] / v_disp_cnt[mask_d]
+            v = v + v_norm * disp_mag[:, None]
+            v_norm = _compute_unified_normals(v)
 
     by_mat: Dict[str, List[int]] = defaultdict(list)
     for fi, m in enumerate(fm):
@@ -360,14 +404,19 @@ def build_unified_anime_body(
     skel: e3d.Skeleton,
     style: str = "baek",
     subdiv_levels: int = 2,
+    disp_maps: Optional[Dict[str, Tuple[np.ndarray, float]]] = None,
+    body_cfg: Optional[Dict] = None,
 ) -> List[e3d.MeshPart]:
     """
-    Build a 100% WATERTIGHT, SINGLE-MESH CONTINUOUS FEMALE ANIME HEROINE BODY:
-      * Idealized 7-head anime heroine proportions (matching 1.png & 2.jpg)
+    Build a 100% WATERTIGHT, SINGLE-MESH CONTINUOUS FEMALE ANIME HEROINE BODY (v6):
+      * KoF 13 / BlazBlue / Dead or Alive hyperbolized anime silhouette & athletic-feminine volume
       * Seamless neck -> clavicles -> shoulders -> twist-free bridged arms -> palms -> 5 curved fingers
-      * Sculpted feminine bust, slender hourglass waist, natural gluteal S-curve, full sculpted thighs -> knees -> calves -> arched footwear
+      * Sculpted feminine bust, hourglass waist, gluteal S-curve, full sculpted thighs -> knees -> calves -> arched heels
+      * Supports UV-sampled vertex displacement maps (`disp_maps`) and custom `body_cfg` for all roster fighters!
     """
+    cfg = body_cfg or {}
     is_baek = (style == "baek")
+    is_yoon = (style == "yoon")
 
     verts_l: List[np.ndarray] = []
     uvs_l: List[np.ndarray] = []
@@ -408,33 +457,40 @@ def build_unified_anime_body(
     # ------------------------------------------------------------------
     N_CIRC = 16
     if is_baek:
-        waist_c = 0.90
-        bust_s = 1.32
-        r_add_torso = [0.002, 0.003, 0.004, 0.005, 0.005, 0.005, 0.005, 0.004, 0.002, 0.001, 0.001, 0.0, 0.0, 0.0]
+        waist_c = cfg.get("waist_c", 0.92)
+        bust_s = cfg.get("bust_s", 1.46)
+        hip_s = cfg.get("hip_s", 1.08)
+        r_add_torso = [0.004, 0.005, 0.006, 0.006, 0.006, 0.006, 0.006, 0.005, 0.003, 0.002, 0.001, 0.0, 0.0, 0.0]
+    elif is_yoon:
+        waist_c = cfg.get("waist_c", 0.96)
+        bust_s = cfg.get("bust_s", 1.24)
+        hip_s = cfg.get("hip_s", 1.05)
+        r_add_torso = [0.006, 0.007, 0.008, 0.009, 0.009, 0.009, 0.009, 0.009, 0.009, 0.009, 0.007, 0.002, 0.0, 0.0]
     else:
-        waist_c = 0.94
-        bust_s = 1.12
-        r_add_torso = [0.004, 0.005, 0.006, 0.007, 0.007, 0.007, 0.007, 0.007, 0.007, 0.007, 0.006, 0.002, 0.0, 0.0]
+        waist_c = cfg.get("waist_c", 0.94)
+        bust_s = cfg.get("bust_s", 1.38)
+        hip_s = cfg.get("hip_s", 1.08)
+        r_add_torso = cfg.get("r_add_torso", [0.004, 0.005, 0.006, 0.006, 0.006, 0.006, 0.006, 0.005, 0.004, 0.003, 0.002, 0.0, 0.0, 0.0])
 
     torso_y = np.array([
         0.838, 0.882, 0.930, 0.984, 1.050, 1.110, 1.162, 1.212,
         1.258, 1.298, 1.338, 1.368, 1.412, 1.474,
     ], dtype=np.float32)
+    # Fuller sculptural hips, defined hourglass waist, broader graceful shoulders, healthy feminine neck!
     torso_rx = np.array([
-        0.138, 0.148, 0.144, 0.118, 0.086 * waist_c, 0.098, 0.112, 0.120,
-        0.124, 0.128, 0.122, 0.046, 0.0258, 0.0252,
+        0.156 * hip_s, 0.168 * hip_s, 0.162 * hip_s, 0.132, 0.098 * waist_c, 0.112, 0.128, 0.138,
+        0.144, 0.148, 0.138, 0.054, 0.0325, 0.0315,
     ], dtype=np.float32)
     torso_rzf = np.array([
-        0.086, 0.092, 0.091, 0.079, 0.064 * waist_c, 0.072, 0.080, 0.088,
-        0.084, 0.073, 0.055, 0.034, 0.0265, 0.0260,
+        0.098 * hip_s, 0.105 * hip_s, 0.103 * hip_s, 0.090, 0.074 * waist_c, 0.082, 0.092, 0.100,
+        0.095, 0.083, 0.064, 0.040, 0.0330, 0.0320,
     ], dtype=np.float32)
     torso_rzb = np.array([
-        0.098, 0.114, 0.106, 0.084, 0.063 * waist_c, 0.070, 0.078, 0.083,
-        0.082, 0.077, 0.060, 0.036, 0.0272, 0.0268,
+        0.112 * hip_s, 0.130 * hip_s, 0.120 * hip_s, 0.096, 0.072 * waist_c, 0.080, 0.088, 0.094,
+        0.093, 0.086, 0.068, 0.042, 0.0338, 0.0330,
     ], dtype=np.float32)
-    # Graceful feminine S-curve spinal alignment (subtle lordotic lower back & proud chest!)
     torso_zc = np.array([
-        -0.012, -0.014, -0.008, 0.004, 0.012, 0.008, 0.004, 0.002,
+        -0.012, -0.014, -0.008, 0.004, 0.013, 0.009, 0.004, 0.002,
         0.000, -0.003, -0.006, -0.009, -0.013, -0.018,
     ], dtype=np.float32)
 
@@ -458,29 +514,29 @@ def build_unified_anime_body(
             y = y0
             ao_val = 0.94 + 0.06 * tv
 
-            # Sculpt natural feminine anime bust (soft rounded teardrop fullness!)
-            if ct > 0.04 and 1.13 < y < 1.32 and bust_s > 0.01:
-                by = (y - 1.222) / 0.048
-                lobe_l = math.exp(-(((x - 0.056) / 0.050) ** 2 + (by ** 2) * 1.10))
-                lobe_r = math.exp(-(((x + 0.056) / 0.050) ** 2 + (by ** 2) * 1.10))
-                drop = 1.0 + 0.28 * math.exp(-(((y - 1.198) / 0.025) ** 2))
-                z += (lobe_l + lobe_r) * 0.056 * bust_s * drop * (ct ** 0.68)
-                z -= 0.012 * bust_s * math.exp(-((x / 0.017) ** 2 + ((y - 1.224) / 0.040) ** 2))
-                ao_val -= math.exp(-(((y - 1.170) / 0.018) ** 2)) * (lobe_l + lobe_r) * 0.16 * bust_s
-                ao_val -= math.exp(-((x / 0.015) ** 2 + ((y - 1.224) / 0.034) ** 2)) * 0.13 * bust_s
+            # Sculpt lush feminine anime bust (voluptuous teardrop fullness & crisp under-bust AO!)
+            if ct > 0.04 and 1.12 < y < 1.33 and bust_s > 0.01:
+                by = (y - 1.220) / 0.052
+                lobe_l = math.exp(-(((x - 0.064) / 0.056) ** 2 + (by ** 2) * 1.06))
+                lobe_r = math.exp(-(((x + 0.064) / 0.056) ** 2 + (by ** 2) * 1.06))
+                drop = 1.0 + 0.30 * math.exp(-(((y - 1.196) / 0.028) ** 2))
+                z += (lobe_l + lobe_r) * 0.062 * bust_s * drop * (ct ** 0.65)
+                z -= 0.014 * bust_s * math.exp(-((x / 0.019) ** 2 + ((y - 1.222) / 0.042) ** 2))
+                ao_val -= math.exp(-(((y - 1.166) / 0.020) ** 2)) * (lobe_l + lobe_r) * 0.18 * bust_s
+                ao_val -= math.exp(-((x / 0.017) ** 2 + ((y - 1.222) / 0.036) ** 2)) * 0.15 * bust_s
 
-            # Sculpt rounded natural gluteal curve
-            if ct < -0.08 and 0.82 < y < 0.96:
-                gy = (y - 0.888) / 0.048
-                gl = math.exp(-(((x - 0.060) / 0.058) ** 2 + gy * gy))
-                gr = math.exp(-(((x + 0.060) / 0.058) ** 2 + gy * gy))
-                z -= (gl + gr) * 0.028 * ((-ct) ** 0.78)
+            # Sculpt rounded athletic-feminine gluteal curve
+            if ct < -0.08 and 0.81 < y < 0.97:
+                gy = (y - 0.888) / 0.050
+                gl = math.exp(-(((x - 0.068) / 0.066) ** 2 + gy * gy))
+                gr = math.exp(-(((x + 0.068) / 0.066) ** 2 + gy * gy))
+                z -= (gl + gr) * 0.034 * hip_s * ((-ct) ** 0.76)
 
-            # Collarbone & suprasternal notch
-            if ct > 0.25 and 1.31 < y < 1.36:
-                clav = math.exp(-(((y - 1.338) / 0.009) ** 2)) * math.exp(-(((abs(x) - 0.054) / 0.036) ** 2))
-                notch = -math.exp(-((x / 0.014) ** 2 + ((y - 1.342) / 0.011) ** 2)) * 0.0036
-                z += clav * 0.0045 + notch
+            # Collarbone & suprasternal notch (clean readable anatomical highlight!)
+            if ct > 0.25 and 1.30 < y < 1.365:
+                clav = math.exp(-(((y - 1.338) / 0.010) ** 2)) * math.exp(-(((abs(x) - 0.060) / 0.042) ** 2))
+                notch = -math.exp(-((x / 0.016) ** 2 + ((y - 1.342) / 0.012) ** 2)) * 0.0046
+                z += clav * 0.0062 + notch
 
             # Iconic PaintTool SAI curved V-shaped chin cast shadow on upper neck (100% smooth, zero texel jags!)
             if y > 1.385:
@@ -516,7 +572,11 @@ def build_unified_anime_body(
 
             torso_vid[ri, ci] = add_v(p, max(0.66, min(1.0, ao_val)), bi[0], bw[0])
 
+    torso_mat_fn = cfg.get("torso_mat_fn")
+
     def torso_quad_mat(ri: int, ci: int) -> str:
+        if torso_mat_fn is not None:
+            return torso_mat_fn(ri, ci)
         if is_baek:
             if ri >= 11:
                 return "skin"
@@ -609,8 +669,8 @@ def build_unified_anime_body(
         sock_c = sock_pts.mean(axis=0)
         # Exact ball-and-socket shoulder pivot alignment -> zero valley/kink in T-pose OR overhead swings!
         arm_ctrl = np.array([
-            p_sh + np.array([-side * 0.012, -0.004, -0.002], dtype=np.float32),
-            p_sh + np.array([side * 0.006, -0.012, 0.0], dtype=np.float32),
+            p_sh + np.array([side * 0.006, -0.003, -0.001], dtype=np.float32),
+            p_sh + np.array([side * 0.022, -0.010, 0.0], dtype=np.float32),
             p_sh * 0.65 + p_el * 0.35,
             p_sh * 0.30 + p_el * 0.70,
             p_el,
@@ -621,10 +681,14 @@ def build_unified_anime_body(
         n_ar = len(arm_spine)
         ts_a = np.linspace(0.0, 1.0, n_ar, dtype=np.float32)
 
-        if not is_baek:
-            r_stops = np.array([0.043, 0.038, 0.034, 0.031, 0.032, 0.029, 0.026], dtype=np.float32)
+        if "arm_r_stops" in cfg:
+            r_stops = np.array(cfg["arm_r_stops"], dtype=np.float32)
+        elif is_yoon:
+            # Tailored blazer sleeve with full readable KoF 13 silhouette volume
+            r_stops = np.array([0.054, 0.048, 0.044, 0.040, 0.041, 0.038, 0.034], dtype=np.float32)
         else:
-            r_stops = np.array([0.039, 0.033, 0.029, 0.026, 0.027, 0.0225, 0.0172], dtype=np.float32)
+            # Sculpted feminine anime arm/glove (compensating for SubD shrinkage — ZERO stick arms!)
+            r_stops = np.array([0.050, 0.044, 0.039, 0.035, 0.036, 0.031, 0.0245], dtype=np.float32)
         r_arm = np.interp(ts_a, np.linspace(0.0, 1.0, len(r_stops)), r_stops)
 
         # EXACT ZERO-TWIST FRAME ALIGNMENT:
@@ -704,10 +768,13 @@ def build_unified_anime_body(
                 ring_vids.append(add_v(ring_pts_arr[j], ao_a, r_bi[j], r_bw[j]))
             arm_rings.append(ring_vids)
 
+        arm_mat_fn = cfg.get("arm_mat_fn")
         n_ar_all = len(arm_rings)
         for ri in range(n_ar_all - 1):
             t_mid = ri / float(max(1, n_ar_all - 2))
-            if is_baek:
+            if arm_mat_fn is not None:
+                amat = arm_mat_fn(side, ri, n_ar_all, t_mid)
+            elif is_baek:
                 if side < 0:
                     amat = "skin" if t_mid < 0.72 else "patent_leather"
                 else:
@@ -733,7 +800,8 @@ def build_unified_anime_body(
                          amat)
 
         # Sculpted Feminine Hand bridged seamlessly onto wrist loop
-        hand_mat = "patent_leather" if is_baek else "skin"
+        hand_mat_fn = cfg.get("hand_mat_fn")
+        hand_mat = hand_mat_fn(side) if hand_mat_fn is not None else ("patent_leather" if is_baek else "skin")
         h_dir = p_ha - p_wr
         h_len = float(np.linalg.norm(h_dir)) + 1e-6
         h_ax = h_dir / h_len
@@ -852,19 +920,20 @@ def build_unified_anime_body(
     leg_y = np.array([
         0.790, 0.735, 0.672, 0.635, 0.602, 0.545, 0.490, 0.435, 0.362, 0.292, 0.212, 0.140, 0.095,
     ], dtype=np.float32)
-    # Full feminine thighs tapering gently inward to sleek ankles aligned to skeleton feet!
+    # Lush KoF 13 / BlazBlue / Dead or Alive feminine thighs -> sculpted knees -> shapely calves -> sleek ankles!
+    leg_scale = float(cfg.get("leg_scale", 1.0))
     leg_cx = np.array([
-        0.076, 0.080, 0.084, 0.086, 0.088, 0.090, 0.092, 0.093, 0.095, 0.095, 0.094, 0.094, 0.094,
+        0.085, 0.088, 0.090, 0.091, 0.092, 0.093, 0.094, 0.094, 0.095, 0.095, 0.094, 0.094, 0.094,
     ], dtype=np.float32)
     leg_cz = np.array([
-        -0.005, -0.001, 0.004, 0.006, 0.007, 0.009, 0.008, -0.004, -0.017, -0.022, -0.020, -0.018, -0.018,
+        -0.005, -0.001, 0.004, 0.007, 0.008, 0.010, 0.009, -0.004, -0.018, -0.023, -0.020, -0.018, -0.018,
     ], dtype=np.float32)
     leg_rx = np.array([
-        0.071, 0.069, 0.064, 0.061, 0.057, 0.049, 0.042, 0.040, 0.046, 0.044, 0.034, 0.026, 0.023,
-    ], dtype=np.float32)
+        0.087, 0.084, 0.078, 0.074, 0.069, 0.060, 0.051, 0.049, 0.057, 0.054, 0.042, 0.033, 0.030,
+    ], dtype=np.float32) * leg_scale
     leg_rz = np.array([
-        0.076, 0.073, 0.067, 0.064, 0.060, 0.053, 0.047, 0.044, 0.049, 0.048, 0.038, 0.030, 0.027,
-    ], dtype=np.float32)
+        0.093, 0.089, 0.082, 0.078, 0.073, 0.064, 0.057, 0.053, 0.061, 0.058, 0.046, 0.037, 0.033,
+    ], dtype=np.float32) * leg_scale
 
     for side in (-1.0, 1.0):
         sname = "r" if side < 0 else "l"
@@ -931,11 +1000,14 @@ def build_unified_anime_body(
                 ring_v.append(add_v(pt, float(ao_l_v), bi[0], bw[0]))
             leg_rings.append(ring_v)
 
+        leg_mat_fn = cfg.get("leg_mat_fn")
         for ri in range(len(leg_rings) - 1):
             y_hi = float(leg_y[ri - 1]) if ri > 0 else 0.838
             y_lo = float(leg_y[ri])
             y_mid = 0.5 * (y_hi + y_lo)
-            if is_baek:
+            if leg_mat_fn is not None:
+                lmat = leg_mat_fn(side, y_mid)
+            elif is_baek:
                 lmat = "fishnet_skin" if y_mid > 0.635 else "patent_leather"
             else:
                 if y_mid > 0.635:
@@ -961,7 +1033,7 @@ def build_unified_anime_body(
                     creases.add((min(v01, v11), max(v01, v11)))
 
         # Continuous Sculpted High-Heel Foot bridged onto ankle ring
-        foot_mat = "patent_leather" if is_baek else "leather_loafer"
+        foot_mat = cfg.get("foot_mat", "patent_leather" if is_baek else "leather_loafer")
         fx = side * 0.094
         if is_baek:
             f_specs = [
@@ -1014,36 +1086,39 @@ def build_unified_anime_body(
     parts = subdivide_and_split_parts(
         verts_arr, faces, uvs_arr, face_uvs, face_mats, bi_arr, bw_arr, ao_arr,
         levels=subdiv_levels, crease_edges=creases, part_prefix=f"{style}_unified_body",
+        disp_maps=disp_maps,
     )
 
     for side in (-1.0, 1.0):
         sname = "r" if side < 0 else "l"
         b_ft = skel.name_to_idx[f"foot_{sname}"]
         fx = side * 0.094
-        fmat = "patent_leather" if is_baek else "leather_loafer"
-        heel_h = 0.078 if is_baek else 0.055
+        fmat = cfg.get("foot_mat", "patent_leather" if is_baek else "leather_loafer")
+        is_platform = cfg.get("is_platform", is_baek)
+        heel_h = cfg.get("heel_h", 0.082 if is_platform else 0.060)
+        heel_r = 0.019 if is_platform else 0.013
         hv, hu, ht = e3d.build_lofted_tube([
-            (np.array([fx, 0.000, -0.022], np.float32), 0.017, 0.021, 0.0, 0.0),
-            (np.array([fx, heel_h * 0.45, -0.020], np.float32), 0.020, 0.024, 0.5, 0.0),
-            (np.array([fx, heel_h, -0.016], np.float32), 0.025, 0.028, 1.0, 0.0),
+            (np.array([fx, 0.000, -0.022], np.float32), heel_r, heel_r * 1.15, 0.0, 0.0),
+            (np.array([fx, heel_h * 0.45, -0.020], np.float32), heel_r * 1.15, heel_r * 1.25, 0.5, 0.0),
+            (np.array([fx, heel_h, -0.016], np.float32), 0.027, 0.030, 1.0, 0.0),
         ], n_seg=18)
         hbi = np.zeros((len(hv), 4), dtype=np.int32); hbi[:, 0] = b_ft
         hbw = np.zeros((len(hv), 4), dtype=np.float32); hbw[:, 0] = 1.0
         parts.append(e3d.MeshPart(f"shoe_heel_{sname}", hv, hu, ht, fmat, hbi, hbw, ao=np.full((len(hv),), 0.80, np.float32)))
 
-        sole_h = 0.028 if is_baek else 0.012
+        sole_h = 0.030 if is_platform else 0.013
         sv, su, st_ = e3d.build_lofted_tube([
-            (np.array([fx, 0.000, 0.084], np.float32), 0.032, 0.050, 0.0, 0.0),
-            (np.array([fx, sole_h, 0.084], np.float32), 0.033, 0.052, 1.0, 0.0),
+            (np.array([fx, 0.000, 0.084], np.float32), 0.036, 0.054, 0.0, 0.0),
+            (np.array([fx, sole_h, 0.084], np.float32), 0.037, 0.056, 1.0, 0.0),
         ], n_seg=20)
         sbi = np.zeros((len(sv), 4), dtype=np.int32); sbi[:, 0] = b_ft
         sbw = np.zeros((len(sv), 4), dtype=np.float32); sbw[:, 0] = 1.0
         parts.append(e3d.MeshPart(f"shoe_sole_{sname}", sv, su, st_, fmat, sbi, sbw, ao=np.full((len(sv),), 0.78, np.float32)))
 
-        if not is_baek:
+        if is_yoon:
             str_v, str_u, str_t = e3d.build_ribbon_strand(
-                [(fx - 0.030, 0.042, 0.054), (fx, 0.057, 0.060), (fx + 0.030, 0.042, 0.054)],
-                [0.010, 0.012, 0.010], normal_dir=(0, 0.8, 0.6), n_cross=4,
+                [(fx - 0.034, 0.044, 0.054), (fx, 0.059, 0.060), (fx + 0.034, 0.044, 0.054)],
+                [0.011, 0.013, 0.011], normal_dir=(0, 0.8, 0.6), n_cross=4,
             )
             stbi = np.zeros((len(str_v), 4), dtype=np.int32); stbi[:, 0] = b_ft
             stbw = np.zeros((len(str_v), 4), dtype=np.float32); stbw[:, 0] = 1.0

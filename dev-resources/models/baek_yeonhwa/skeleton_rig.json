@@ -468,6 +468,7 @@
       ],
       "textures": {
         "albedo": "textures/face_albedo.png",
+        "normal": "textures/face_normal.png",
         "spec": "textures/face_roughspec.png"
       }
     },
@@ -483,6 +484,7 @@
       ],
       "textures": {
         "albedo": "textures/face_attack_albedo.png",
+        "normal": "textures/face_attack_normal.png",
         "spec": "textures/face_attack_roughspec.png"
       }
     },
@@ -498,6 +500,7 @@
       ],
       "textures": {
         "albedo": "textures/face_hurt_albedo.png",
+        "normal": "textures/face_hurt_normal.png",
         "spec": "textures/face_hurt_roughspec.png"
       }
     },
@@ -513,6 +516,7 @@
       ],
       "textures": {
         "albedo": "textures/face_victory_albedo.png",
+        "normal": "textures/face_victory_normal.png",
         "spec": "textures/face_victory_roughspec.png"
       }
     },
@@ -528,6 +532,7 @@
       ],
       "textures": {
         "albedo": "textures/face_smirk_albedo.png",
+        "normal": "textures/face_smirk_normal.png",
         "spec": "textures/face_smirk_roughspec.png"
       }
     },
@@ -543,6 +548,7 @@
       ],
       "textures": {
         "albedo": "textures/face_fierce_albedo.png",
+        "normal": "textures/face_fierce_normal.png",
         "spec": "textures/face_fierce_roughspec.png"
       }
     },
@@ -558,6 +564,7 @@
       ],
       "textures": {
         "albedo": "textures/face_blink_albedo.png",
+        "normal": "textures/face_blink_normal.png",
         "spec": "textures/face_blink_roughspec.png"
       }
     },
@@ -589,7 +596,7 @@
     },
     "hair_black": {
       "shader_type": 1,
-      "roughness": 0.24,
+      "roughness": 0.22,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -599,12 +606,13 @@
       ],
       "textures": {
         "albedo": "textures/hair_black_albedo.png",
+        "normal": "textures/hair_black_normal.png",
         "spec": "textures/hair_black_roughspec.png"
       }
     },
     "hair_crimson": {
       "shader_type": 1,
-      "roughness": 0.24,
+      "roughness": 0.22,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -614,12 +622,13 @@
       ],
       "textures": {
         "albedo": "textures/hair_crimson_albedo.png",
+        "normal": "textures/hair_crimson_normal.png",
         "spec": "textures/hair_crimson_roughspec.png"
       }
     },
     "crimson_corset": {
       "shader_type": 2,
-      "roughness": 0.34,
+      "roughness": 0.3,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -635,12 +644,12 @@
     },
     "black_velvet": {
       "shader_type": 2,
-      "roughness": 0.62,
+      "roughness": 0.54,
       "metallic": 0.0,
       "base_color": [
-        0.1,
-        0.095,
-        0.135,
+        0.155,
+        0.145,
+        0.205,
         1.0
       ],
       "textures": {
@@ -649,12 +658,12 @@
     },
     "puff_sleeve": {
       "shader_type": 2,
-      "roughness": 0.44,
+      "roughness": 0.38,
       "metallic": 0.0,
       "base_color": [
-        0.115,
-        0.108,
-        0.148,
+        0.175,
+        0.162,
+        0.225,
         1.0
       ],
       "textures": {
@@ -663,12 +672,12 @@
     },
     "crimson_silk": {
       "shader_type": 2,
-      "roughness": 0.3,
+      "roughness": 0.28,
       "metallic": 0.0,
       "base_color": [
-        0.74,
-        0.09,
-        0.16,
+        0.8,
+        0.11,
+        0.18,
         1.0
       ],
       "textures": {
@@ -677,7 +686,7 @@
     },
     "crimson_train": {
       "shader_type": 2,
-      "roughness": 0.3,
+      "roughness": 0.28,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -692,32 +701,36 @@
     },
     "patent_leather": {
       "shader_type": 3,
-      "roughness": 0.11,
+      "roughness": 0.1,
       "metallic": 0.0,
       "base_color": [
-        0.085,
-        0.078,
-        0.122,
+        0.145,
+        0.135,
+        0.198,
         1.0
       ],
-      "textures": {}
+      "textures": {
+        "normal": "textures/patent_leather_normal.png"
+      }
     },
     "scythe_shaft": {
       "shader_type": 4,
-      "roughness": 0.24,
-      "metallic": 0.65,
+      "roughness": 0.22,
+      "metallic": 0.68,
       "base_color": [
-        0.14,
-        0.13,
+        0.19,
         0.18,
+        0.25,
         1.0
       ],
-      "textures": {}
+      "textures": {
+        "normal": "textures/scythe_shaft_normal.png"
+      }
     },
     "scythe_blade": {
       "shader_type": 4,
-      "roughness": 0.12,
-      "metallic": 0.9,
+      "roughness": 0.11,
+      "metallic": 0.92,
       "base_color": [
         1.0,
         1.0,
@@ -725,20 +738,23 @@
         1.0
       ],
       "textures": {
-        "albedo": "textures/scythe_blade_albedo.png"
+        "albedo": "textures/scythe_blade_albedo.png",
+        "normal": "textures/scythe_blade_normal.png"
       }
     },
     "antique_gold": {
       "shader_type": 4,
-      "roughness": 0.18,
-      "metallic": 0.92,
+      "roughness": 0.16,
+      "metallic": 0.94,
       "base_color": [
-        0.86,
-        0.66,
-        0.26,
+        0.9,
+        0.7,
+        0.28,
         1.0
       ],
-      "textures": {}
+      "textures": {
+        "normal": "textures/antique_gold_normal.png"
+      }
     }
   }
 }

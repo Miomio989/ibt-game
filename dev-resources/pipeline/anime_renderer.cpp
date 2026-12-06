@@ -586,19 +586,19 @@ inline void shadeAnimeFragment(
     }
     else if (mat.shaderType == 1) {
         // =====================================================================
-        // SHADER 1: PAINTTOOL SAI / PIXIV SILKY ANIME HAIR
-        // * Saturated 2-tone cel shading with rich chromatic shadows
-        // * Crisp unified comb-tooth Angel-Ring ribbon halo (uses smooth dome normals!)
-        // * Translucent backlit tip glow (classic Pixiv/SAI hair polish!)
+        // SHADER 1: PAINTTOOL SAI / PIXIV SILKY ANIME HAIR (KoF 13 / BlazBlue grade)
+        // * Saturated 3-tone cel shading with rich chromatic cool/warm shadows (never muddy black)
+        // * Normal-mapped hair-lock dimensional depth + unified Angel-Ring ribbon halo
+        // * Translucent backlit tip glow & crisp rim edge separation
         // =====================================================================
-        float band1 = smoothstep(0.34f, 0.44f, litVal);
-        float band2 = smoothstep(0.68f, 0.79f, litVal);
-        Vec3 shCol = albedo * shadowTint * 0.78f;
-        Vec3 midCol = albedo * 1.04f;
-        Vec3 hiCol = albedo * 1.18f + Vec3(0.025f, 0.022f, 0.032f);
+        float band1 = smoothstep(0.32f, 0.43f, litVal);
+        float band2 = smoothstep(0.66f, 0.78f, litVal);
+        Vec3 shCol = albedo * shadowTint * 0.84f + Vec3(0.022f, 0.018f, 0.042f);
+        Vec3 midCol = albedo * 1.12f + Vec3(0.018f, 0.016f, 0.030f);
+        Vec3 hiCol = albedo * 1.28f + Vec3(0.045f, 0.040f, 0.056f);
 
         Vec3 base = mix3(shCol, midCol, band1);
-        base = mix3(base, hiCol, band2 * 0.34f);
+        base = mix3(base, hiCol, band2 * 0.42f);
 
         // Clean PaintTool SAI Graphic Scalloped Angel-Ring Halo (1.png / 2.jpg / Pixiv style!)
         // Smooth cohesive ribbon across upper forehead/crown with subtle graceful comb-teeth (NO noisy tinsel!).
@@ -628,24 +628,27 @@ inline void shadeAnimeFragment(
     }
     else if (mat.shaderType == 3) {
         // =====================================================================
-        // SHADER 3: GRAPHIC ANIME PATENT LEATHER (1.png boots, gloves, loafers)
-        // Deep ink-black cel + razor-crisp graphic PaintTool SAI white/lavender
-        // specular slash ribbons (ZERO blurry soft plastic circles!)
+        // SHADER 3: GRAPHIC ANIME PATENT LEATHER (KoF 13 / Azur Lane / 1.png boots & gloves)
+        // Rich indigo-obsidian cel + crisp normal-mapped creases + bold specular slash ribbons
+        // (Readable sculpted volume even against dark gothic stages!)
         // =====================================================================
-        float cel1 = smoothstep(0.34f, 0.43f, litVal);
-        Vec3 shCol = albedo * shadowTint * 0.55f;
-        Vec3 litCol = albedo * 1.22f + Vec3(0.020f, 0.018f, 0.030f);
+        float cel1 = smoothstep(0.32f, 0.42f, litVal);
+        float cel2 = smoothstep(0.68f, 0.78f, litVal);
+        Vec3 shCol = albedo * shadowTint * 0.78f + Vec3(0.024f, 0.020f, 0.044f);
+        Vec3 litCol = albedo * 1.48f + Vec3(0.046f, 0.042f, 0.068f);
+        Vec3 hiCol = litCol * 1.24f + Vec3(0.032f, 0.030f, 0.048f);
         Vec3 base = mix3(shCol, litCol, cel1);
+        base = mix3(base, hiCol, cel2 * 0.36f);
 
-        // Razor-crisp graphic anime specular slash ribbon
-        float spSharp = std::pow(ndh, 48.0f);
-        float slash1 = smoothstep(0.38f, 0.45f, spSharp) * 0.78f;
-        float slash2 = smoothstep(0.62f, 0.68f, std::pow(ndh, 22.0f)) * 0.18f;
+        // Razor-crisp graphic anime specular slash ribbon + secondary crease sheen
+        float spSharp = std::pow(ndh, 36.0f);
+        float slash1 = smoothstep(0.36f, 0.44f, spSharp) * 0.88f;
+        float slash2 = smoothstep(0.56f, 0.64f, std::pow(ndh, 16.0f)) * 0.24f;
         // Grazing silhouette sheen ribbon (iconic 1.png glossy boot edge!)
-        float edgeSheen = smoothstep(0.56f, 0.68f, std::pow(1.0f - ndv, 2.2f)) * 0.24f * cel1;
-        float rawFres = std::pow(1.0f - ndv, 2.4f) * smoothstep(-0.20f, 0.75f, dot(N, RL));
-        float stepRim = smoothstep(0.24f, 0.48f, rawFres);
-        finalCol = base + specCol * ((slash1 + slash2 + edgeSheen) * specMask) + rimCol * (stepRim * mat.rimStrength * 0.76f);
+        float edgeSheen = smoothstep(0.46f, 0.62f, std::pow(1.0f - ndv, 2.0f)) * 0.34f;
+        float rawFres = std::pow(1.0f - ndv, 2.1f) * smoothstep(-0.25f, 0.70f, dot(N, RL));
+        float stepRim = smoothstep(0.20f, 0.44f, rawFres);
+        finalCol = base + specCol * ((slash1 + slash2 + edgeSheen) * specMask) + rimCol * (stepRim * mat.rimStrength * 0.92f);
     }
     else if (mat.shaderType == 4) {
         // =====================================================================
@@ -688,25 +691,28 @@ inline void shadeAnimeFragment(
     }
     else {
         // =====================================================================
-        // SHADER 2: PAINTTOOL SAI ANIME CLOTH / FABRIC (corset, blazer, skirt, silk)
-        // Clean crisp 2-step cel + cool/warm chromatic shadow + crisp fold separation
+        // SHADER 2: KoF 13 / BLAZBLUE / PAINTTOOL SAI ANIME CLOTH & FABRIC
+        // Crisp 3-step normal-driven cel + chromatic bounce + vivid fold & rim separation
+        // (Dark fabrics stay rich slate/plum/indigo with readable sculpted folds!)
         // =====================================================================
-        float effLit = litVal * (1.0f - genCastSh * 0.32f);
-        float band1 = smoothstep(0.34f, 0.43f, effLit);
-        float band2 = smoothstep(0.72f, 0.82f, effLit);
-        Vec3 shCol = albedo * shadowTint * 0.76f;
-        Vec3 litCol = albedo * mix3(Vec3(1.01f, 1.00f, 1.00f), clamp3(cfg.keyColor, 0.90f, 1.05f), 0.14f);
-        Vec3 hiCol = albedo * 1.14f + Vec3(0.022f, 0.020f, 0.026f);
+        float effLit = litVal * (1.0f - genCastSh * 0.30f);
+        float band1 = smoothstep(0.32f, 0.42f, effLit);
+        float band2 = smoothstep(0.68f, 0.78f, effLit);
+        float darkBoost = smoothstep(0.32f, 0.08f, (albedo.x + albedo.y + albedo.z) * 0.333f);
+        Vec3 shCol = albedo * shadowTint * 0.80f + Vec3(0.020f, 0.018f, 0.036f) * darkBoost;
+        Vec3 litCol = albedo * mix3(Vec3(1.03f, 1.01f, 1.01f), clamp3(cfg.keyColor, 0.92f, 1.06f), 0.16f)
+                    + Vec3(0.028f, 0.026f, 0.044f) * darkBoost;
+        Vec3 hiCol = litCol * 1.18f + Vec3(0.034f, 0.030f, 0.042f);
 
         Vec3 base = mix3(shCol, litCol, band1);
-        base = mix3(base, hiCol, band2 * 0.28f);
+        base = mix3(base, hiCol, band2 * 0.38f);
 
-        Vec3 amb = mix3(cfg.groundFill, cfg.skyFill, N.y * 0.5f + 0.5f) * albedo * 0.12f;
-        float satinMask = smoothstep(0.42f, 0.26f, rough);
-        float satin = smoothstep(0.68f, 0.84f, std::pow(ndh, 48.0f)) * 0.14f * satinMask * specMask * band1;
-        float rawFres = std::pow(1.0f - ndv, 2.7f) * smoothstep(-0.15f, 0.72f, dot(N, RL));
-        float stepRim = smoothstep(0.28f, 0.56f, rawFres);
-        finalCol = base + amb + specCol * satin + rimCol * (stepRim * mat.rimStrength * 0.68f);
+        Vec3 amb = mix3(cfg.groundFill, cfg.skyFill, N.y * 0.5f + 0.5f) * (albedo + Vec3(0.04f, 0.04f, 0.06f) * darkBoost) * 0.16f;
+        float satinMask = smoothstep(0.55f, 0.24f, rough);
+        float satin = smoothstep(0.58f, 0.76f, std::pow(ndh, 34.0f)) * 0.22f * satinMask * specMask * band1;
+        float rawFres = std::pow(1.0f - ndv, 2.3f) * smoothstep(-0.20f, 0.72f, dot(N, RL));
+        float stepRim = smoothstep(0.24f, 0.50f, rawFres);
+        finalCol = base + amb + specCol * satin + rimCol * (stepRim * mat.rimStrength * 0.88f);
     }
 
     outRGBA[0] = clampf(finalCol.x, 0.0f, 1.0f);

@@ -14,12 +14,31 @@ Usage: python3 bake_v2.py --char baek_yeonhwa|yoon_seolrin|all [--portraits-only
 """
 import argparse
 import dataclasses
+import gc
 import json
 import math
 import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+
+RIM_COLORS = {
+    "baek_yeonhwa": (0.98, 0.68, 0.52),
+    "yoon_seolrin": (0.80, 0.88, 1.00),
+    "han_chaeryeon": (0.58, 1.00, 0.78),
+    "ryu_seolah": (1.00, 0.90, 0.78),
+    "kang_yeseul": (0.86, 0.72, 1.00),
+    "shin_ahrin": (0.94, 0.66, 1.00),
+}
+
+TPOSE_FRAMING = {
+    "baek_yeonhwa": (2.92, 1.24, -0.02),
+    "yoon_seolrin": (3.16, 1.32, -0.10),
+    "han_chaeryeon": (2.26, 0.92, 0.00),
+    "ryu_seolah": (2.42, 0.94, -0.08),
+    "kang_yeseul": (2.78, 1.08, -0.04),
+    "shin_ahrin": (2.34, 0.92, 0.00),
+}
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -73,9 +92,9 @@ def render_canvas(char, pose, roff, yaw, expr, motion_vec=(0.0, 0.0, 0.0)):
         cam_pos=(0.0, CAM_Y, 4.8), cam_target=(0.0, CAM_Y, 0.0), ortho_height=ORTHO_H,
         key_dir=(key_x, 0.56, 0.52), key_color=(1.01, 0.97, 0.94),
         rim_dir=(-key_x * 1.15, 0.44, -0.74),
-        rim_color=(0.98, 0.68, 0.52) if char.char_id == "baek_yeonhwa" else (0.80, 0.88, 1.0),
-        sky_fill=(0.30, 0.28, 0.44), ground_fill=(0.38, 0.22, 0.18),
-        outline_scale=0.58, render_mode=0, mat_overrides=mat_ov, motion_vec=motion_vec,
+        rim_color=RIM_COLORS.get(char.char_id, (0.86, 0.88, 1.0)),
+        sky_fill=(0.34, 0.32, 0.48), ground_fill=(0.40, 0.26, 0.22),
+        outline_scale=0.54, render_mode=0, mat_overrides=mat_ov, motion_vec=motion_vec,
     )
 
 
@@ -237,8 +256,8 @@ def render_portrait(char, which, w, h, out_path, bg):
         fov_deg=sp["fov"], ortho_height=None,
         key_dir=(0.74 if sp["yaw"] > 0 else -0.74, 0.36, 0.56), key_color=(1.01, 0.97, 0.94),
         rim_dir=(-0.82 if sp["yaw"] > 0 else 0.82, 0.34, -0.52),
-        rim_color=(1.0, 0.62, 0.48) if char.char_id == "baek_yeonhwa" else (0.78, 0.86, 1.0),
-        sky_fill=(0.34, 0.30, 0.46), ground_fill=(0.38, 0.22, 0.20), outline_scale=0.56, mat_overrides=ov,
+        rim_color=RIM_COLORS.get(char.char_id, (0.86, 0.88, 1.0)),
+        sky_fill=(0.36, 0.32, 0.48), ground_fill=(0.40, 0.25, 0.22), outline_scale=0.52, mat_overrides=ov,
     )
     im = finish(im)
     comp = bg.copy()
@@ -275,15 +294,14 @@ def bake_tpose_preview(char):
     gr = np.array(bg).astype(np.float32)
     gr[..., :3] = gr[..., :3] * (0.82 + 0.42 * (1 - yy))
     bg = Image.fromarray(np.clip(gr, 0, 255).astype(np.uint8), "RGBA")
-    oh = 3.16 if char.char_id == "yoon_seolrin" else 2.80
-    cy = 1.32 if char.char_id == "yoon_seolrin" else 1.18
-    im = char.render(pose, width=1200, height=1200, ssaa=3, global_yaw_deg=0.0,
-                     cam_pos=(-0.10, cy, 6.0), cam_target=(-0.10, cy, 0.0),
+    oh, cy, cx = TPOSE_FRAMING.get(char.char_id, (2.60, 1.05, 0.0))
+    im = char.render(pose, width=1200, height=1200, ssaa=2, global_yaw_deg=0.0,
+                     cam_pos=(cx, cy, 6.0), cam_target=(cx, cy, 0.0),
                      ortho_height=oh, key_dir=(0.58, 0.50, 0.64), key_color=(1.01, 0.97, 0.94),
                      rim_dir=(-0.6, 0.45, -0.7),
-                     rim_color=(0.98, 0.68, 0.50) if char.char_id == "baek_yeonhwa" else (0.80, 0.88, 1.0),
-                     sky_fill=(0.30, 0.28, 0.44), ground_fill=(0.34, 0.22, 0.20),
-                     outline_scale=0.52)
+                     rim_color=RIM_COLORS.get(char.char_id, (0.86, 0.88, 1.0)),
+                     sky_fill=(0.34, 0.32, 0.48), ground_fill=(0.38, 0.25, 0.22),
+                     outline_scale=0.50)
     bg.alpha_composite(finish(im))
     ImageDraw.Draw(bg).text((22, 18), f"{char.display_name} - T-pose, textured, in-game shading", fill=(232, 186, 98, 255))
     bg.convert("RGB").save(os.path.join(PREVIEW, f"{char.char_id}_tpose.png"), optimize=True)
@@ -411,9 +429,9 @@ def main():
     ap.add_argument("--portraits-only", action="store_true")
     ap.add_argument("--preview-only", action="store_true")
     ap.add_argument("--no-export", action="store_true")
-    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--workers", type=int, default=2)
     a = ap.parse_args()
-    ids = ["baek_yeonhwa", "yoon_seolrin"] if a.char == "all" else [a.char]
+    ids = list(PORTRAIT_SPECS.keys()) if a.char == "all" else [a.char]
     for cid in ids:
         char = getattr(cm, "build_" + cid)()
         if not a.preview_only and not a.portraits_only and not a.no_export:
@@ -423,6 +441,8 @@ def main():
         bake_portraits(char)
         if not a.portraits_only and not a.preview_only:
             bake_sprites(char, workers=a.workers)
+        del char
+        gc.collect()
 
 
 if __name__ == "__main__":

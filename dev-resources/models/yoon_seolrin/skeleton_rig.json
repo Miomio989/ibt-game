@@ -468,6 +468,7 @@
       ],
       "textures": {
         "albedo": "textures/face_albedo.png",
+        "normal": "textures/face_normal.png",
         "spec": "textures/face_roughspec.png"
       }
     },
@@ -483,6 +484,7 @@
       ],
       "textures": {
         "albedo": "textures/face_attack_albedo.png",
+        "normal": "textures/face_attack_normal.png",
         "spec": "textures/face_attack_roughspec.png"
       }
     },
@@ -498,6 +500,7 @@
       ],
       "textures": {
         "albedo": "textures/face_hurt_albedo.png",
+        "normal": "textures/face_hurt_normal.png",
         "spec": "textures/face_hurt_roughspec.png"
       }
     },
@@ -513,6 +516,7 @@
       ],
       "textures": {
         "albedo": "textures/face_victory_albedo.png",
+        "normal": "textures/face_victory_normal.png",
         "spec": "textures/face_victory_roughspec.png"
       }
     },
@@ -528,6 +532,7 @@
       ],
       "textures": {
         "albedo": "textures/face_smirk_albedo.png",
+        "normal": "textures/face_smirk_normal.png",
         "spec": "textures/face_smirk_roughspec.png"
       }
     },
@@ -543,6 +548,7 @@
       ],
       "textures": {
         "albedo": "textures/face_fierce_albedo.png",
+        "normal": "textures/face_fierce_normal.png",
         "spec": "textures/face_fierce_roughspec.png"
       }
     },
@@ -558,6 +564,7 @@
       ],
       "textures": {
         "albedo": "textures/face_blink_albedo.png",
+        "normal": "textures/face_blink_normal.png",
         "spec": "textures/face_blink_roughspec.png"
       }
     },
@@ -585,12 +592,13 @@
       ],
       "textures": {
         "albedo": "textures/hair_jet_albedo.png",
+        "normal": "textures/hair_jet_normal.png",
         "spec": "textures/hair_jet_roughspec.png"
       }
     },
     "gothic_blazer": {
       "shader_type": 2,
-      "roughness": 0.62,
+      "roughness": 0.54,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -605,12 +613,12 @@
     },
     "blazer_sleeve": {
       "shader_type": 2,
-      "roughness": 0.52,
+      "roughness": 0.48,
       "metallic": 0.0,
       "base_color": [
-        0.14,
-        0.145,
-        0.188,
+        0.195,
+        0.205,
+        0.265,
         1.0
       ],
       "textures": {
@@ -619,31 +627,31 @@
     },
     "silk_tie": {
       "shader_type": 2,
-      "roughness": 0.28,
+      "roughness": 0.26,
       "metallic": 0.0,
       "base_color": [
-        0.075,
-        0.078,
         0.115,
+        0.12,
+        0.175,
         1.0
       ],
       "textures": {}
     },
     "white_collar": {
       "shader_type": 2,
-      "roughness": 0.62,
+      "roughness": 0.58,
       "metallic": 0.0,
       "base_color": [
-        0.905,
-        0.915,
-        0.955,
+        0.92,
+        0.93,
+        0.97,
         1.0
       ],
       "textures": {}
     },
     "pleated_skirt": {
       "shader_type": 2,
-      "roughness": 0.5,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -652,73 +660,78 @@
         1.0
       ],
       "textures": {
-        "albedo": "textures/pleated_skirt_albedo.png"
+        "albedo": "textures/pleated_skirt_albedo.png",
+        "normal": "textures/pleated_skirt_normal.png"
       }
     },
     "sheer_stocking": {
       "shader_type": 8,
-      "roughness": 0.28,
+      "roughness": 0.26,
       "metallic": 0.0,
       "base_color": [
-        0.13,
-        0.12,
+        0.18,
         0.17,
+        0.24,
         1.0
       ],
       "textures": {}
     },
     "stocking_band": {
       "shader_type": 2,
-      "roughness": 0.38,
+      "roughness": 0.34,
       "metallic": 0.0,
       "base_color": [
-        0.08,
-        0.08,
-        0.12,
+        0.13,
+        0.13,
+        0.19,
         1.0
       ],
       "textures": {}
     },
     "leather_loafer": {
       "shader_type": 3,
-      "roughness": 0.14,
+      "roughness": 0.12,
       "metallic": 0.0,
       "base_color": [
-        0.09,
-        0.09,
         0.14,
+        0.14,
+        0.21,
         1.0
       ],
-      "textures": {}
+      "textures": {
+        "normal": "textures/leather_loafer_normal.png"
+      }
     },
     "crimson_tassel": {
       "shader_type": 2,
-      "roughness": 0.34,
+      "roughness": 0.32,
       "metallic": 0.0,
       "base_color": [
-        0.76,
-        0.1,
-        0.16,
+        0.8,
+        0.11,
+        0.18,
         1.0
       ],
       "textures": {}
     },
     "naginata_shaft": {
       "shader_type": 4,
-      "roughness": 0.24,
-      "metallic": 0.64,
+      "roughness": 0.22,
+      "metallic": 0.68,
       "base_color": [
-        0.14,
-        0.14,
-        0.19,
+        0.2,
+        0.2,
+        0.28,
         1.0
       ],
-      "textures": {}
+      "textures": {
+        "normal": "textures/naginata_shaft_normal.png"
+      }
     },
     "naginata_blade": {
       "shader_type": 4,
-      "roughness": 0.11,
-      "metallic": 0.92,
+      "roughness": 0.1,
+      "metallic": 0.94,
       "base_color": [
         1.0,
         1.0,
@@ -726,7 +739,8 @@
         1.0
       ],
       "textures": {
-        "albedo": "textures/naginata_blade_albedo.png"
+        "albedo": "textures/naginata_blade_albedo.png",
+        "normal": "textures/naginata_blade_normal.png"
       }
     }
   }

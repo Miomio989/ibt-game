@@ -5,42 +5,49 @@ Kd 1.0000 1.0000 1.0000
 Ks 1.0000 0.9700 0.9600
 d 1.0000
 map_Kd textures/face_albedo.png
+map_Bump textures/face_normal.png
 
 newmtl face_attack
 Kd 1.0000 1.0000 1.0000
 Ks 1.0000 0.9700 0.9600
 d 1.0000
 map_Kd textures/face_attack_albedo.png
+map_Bump textures/face_attack_normal.png
 
 newmtl face_hurt
 Kd 1.0000 1.0000 1.0000
 Ks 1.0000 0.9700 0.9600
 d 1.0000
 map_Kd textures/face_hurt_albedo.png
+map_Bump textures/face_hurt_normal.png
 
 newmtl face_victory
 Kd 1.0000 1.0000 1.0000
 Ks 1.0000 0.9700 0.9600
 d 1.0000
 map_Kd textures/face_victory_albedo.png
+map_Bump textures/face_victory_normal.png
 
 newmtl face_smirk
 Kd 1.0000 1.0000 1.0000
 Ks 1.0000 0.9700 0.9600
 d 1.0000
 map_Kd textures/face_smirk_albedo.png
+map_Bump textures/face_smirk_normal.png
 
 newmtl face_fierce
 Kd 1.0000 1.0000 1.0000
 Ks 1.0000 0.9700 0.9600
 d 1.0000
 map_Kd textures/face_fierce_albedo.png
+map_Bump textures/face_fierce_normal.png
 
 newmtl face_blink
 Kd 1.0000 1.0000 1.0000
 Ks 1.0000 0.9700 0.9600
 d 1.0000
 map_Kd textures/face_blink_albedo.png
+map_Bump textures/face_blink_normal.png
 
 newmtl skin
 Kd 0.9882 0.9098 0.8706
@@ -55,65 +62,71 @@ map_Kd textures/fishnet_skin_albedo.png
 
 newmtl hair_black
 Kd 1.0000 1.0000 1.0000
-Ks 0.8800 0.8400 1.0000
+Ks 0.9000 0.8600 1.0000
 d 1.0000
 map_Kd textures/hair_black_albedo.png
+map_Bump textures/hair_black_normal.png
 
 newmtl hair_crimson
 Kd 1.0000 1.0000 1.0000
-Ks 1.0000 0.8400 0.8200
+Ks 1.0000 0.8600 0.8400
 d 1.0000
 map_Kd textures/hair_crimson_albedo.png
+map_Bump textures/hair_crimson_normal.png
 
 newmtl crimson_corset
 Kd 1.0000 1.0000 1.0000
-Ks 1.0000 0.8600 0.8400
+Ks 1.0000 0.8800 0.8600
 d 1.0000
 map_Kd textures/crimson_corset_albedo.png
 map_Bump textures/crimson_corset_normal.png
 
 newmtl black_velvet
-Kd 0.1000 0.0950 0.1350
-Ks 0.6600 0.6200 0.7800
+Kd 0.1550 0.1450 0.2050
+Ks 0.7600 0.7200 0.9000
 d 1.0000
 map_Bump textures/black_velvet_normal.png
 
 newmtl puff_sleeve
-Kd 0.1150 0.1080 0.1480
-Ks 0.8400 0.8000 0.9600
+Kd 0.1750 0.1620 0.2250
+Ks 0.8800 0.8400 0.9800
 d 1.0000
 map_Bump textures/puff_sleeve_normal.png
 
 newmtl crimson_silk
-Kd 0.7400 0.0900 0.1600
-Ks 1.0000 0.8000 0.7800
+Kd 0.8000 0.1100 0.1800
+Ks 1.0000 0.8400 0.8200
 d 1.0000
 map_Bump textures/crimson_silk_normal.png
 
 newmtl crimson_train
 Kd 1.0000 1.0000 1.0000
-Ks 1.0000 0.8000 0.7800
+Ks 1.0000 0.8400 0.8200
 d 1.0000
 map_Kd textures/crimson_train_albedo.png
 map_Bump textures/crimson_train_normal.png
 
 newmtl patent_leather
-Kd 0.0850 0.0780 0.1220
+Kd 0.1450 0.1350 0.1980
 Ks 0.9800 0.9600 1.0000
 d 1.0000
+map_Bump textures/patent_leather_normal.png
 
 newmtl scythe_shaft
-Kd 0.1400 0.1300 0.1800
-Ks 0.9000 0.8800 1.0000
+Kd 0.1900 0.1800 0.2500
+Ks 0.9200 0.9000 1.0000
 d 1.0000
+map_Bump textures/scythe_shaft_normal.png
 
 newmtl scythe_blade
 Kd 1.0000 1.0000 1.0000
 Ks 1.0000 0.9800 1.0000
 d 1.0000
 map_Kd textures/scythe_blade_albedo.png
+map_Bump textures/scythe_blade_normal.png
 
 newmtl antique_gold
-Kd 0.8600 0.6600 0.2600
-Ks 1.0000 0.9600 0.7800
+Kd 0.9000 0.7000 0.2800
+Ks 1.0000 0.9600 0.8000
 d 1.0000
+map_Bump textures/antique_gold_normal.png
