@@ -1,0 +1,196 @@
+{
+ "id": "ember_rib_sanctum",
+ "name": "Ribcage of the Ember Colossus",
+ "order": 2,
+ "stage_width": 2300,
+ "ground_y": 670,
+ "horizon_y": 468,
+ "layers": [
+  {
+   "id": "sky",
+   "file": "layer_sky.jpg",
+   "parallax": 0.04,
+   "y": 0,
+   "opaque": true
+  },
+  {
+   "id": "far",
+   "file": "layer_far.png",
+   "parallax": 0.12,
+   "y": 0
+  },
+  {
+   "id": "heat_glow",
+   "anim": "pulse",
+   "parallax": 0.12,
+   "blend": "add",
+   "x": 0,
+   "y": 60,
+   "premult": true,
+   "scale": 3.849,
+   "alpha": 0.8
+  },
+  {
+   "id": "floor",
+   "file": "layer_floor.jpg",
+   "parallax": 1.0,
+   "y": 492,
+   "opaque": true
+  },
+  {
+   "id": "mid",
+   "file": "layer_mid.png",
+   "parallax": 0.34,
+   "y": 0
+  },
+  {
+   "id": "row",
+   "file": "layer_row.png",
+   "parallax": 0.68,
+   "y": 0
+  },
+  {
+   "id": "smoke",
+   "anim": "smoke",
+   "parallax": 0.5,
+   "blend": "alpha",
+   "x": 0,
+   "y": 0,
+   "premult": true,
+   "scale": 4.773,
+   "alpha": 0.55
+  }
+ ],
+ "animated": {
+  "pulse": {
+   "file": "anim_pulse.png",
+   "frames": 6,
+   "cols": 3,
+   "rows": 2,
+   "fps": 3
+  },
+  "flames": {
+   "file": "anim_flames.png",
+   "frames": 8,
+   "cols": 8,
+   "rows": 1,
+   "fps": 12
+  },
+  "smoke": {
+   "file": "anim_smoke.png",
+   "frames": 6,
+   "cols": 3,
+   "rows": 2,
+   "fps": 3
+  }
+ },
+ "emitters": [
+  {
+   "anim": "flames",
+   "layer_parallax": 0.68,
+   "x": 0.438,
+   "y": 479,
+   "scale": 1.25,
+   "after": "row"
+  },
+  {
+   "anim": "flames",
+   "layer_parallax": 0.68,
+   "x": 0.562,
+   "y": 479,
+   "scale": 1.25,
+   "after": "row"
+  },
+  {
+   "anim": "flames",
+   "layer_parallax": 0.68,
+   "x": 0.3969,
+   "y": 473,
+   "scale": 1.25,
+   "after": "row"
+  },
+  {
+   "anim": "flames",
+   "layer_parallax": 0.68,
+   "x": 0.6085,
+   "y": 472,
+   "scale": 1.25,
+   "after": "row"
+  }
+ ],
+ "particles": [
+  {
+   "kind": "ember",
+   "count": 80,
+   "colors": [
+    [
+     255,
+     168,
+     70
+    ],
+    [
+     255,
+     110,
+     60
+    ],
+    [
+     255,
+     70,
+     40
+    ]
+   ],
+   "speed": [
+    25,
+    85
+   ],
+   "size": [
+    1.0,
+    3.4
+   ],
+   "sway": 34
+  },
+  {
+   "kind": "ash",
+   "count": 36,
+   "colors": [
+    [
+     96,
+     80,
+     80
+    ],
+    [
+     70,
+     60,
+     62
+    ]
+   ],
+   "speed": [
+    12,
+    30
+   ],
+   "size": [
+    1.0,
+    2.4
+   ],
+   "sway": 18
+  }
+ ],
+ "foreground": {
+  "id": "fg",
+  "file": "layer_fg.png",
+  "parallax": 1.38,
+  "y": 0
+ },
+ "label": "RIBCAGE OF THE EMBER COLOSSUS",
+ "accent": [
+  255,
+  120,
+  40
+ ],
+ "shadow": [
+  8,
+  3,
+  4
+ ],
+ "music_hint": "black_lotus"
+}
