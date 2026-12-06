@@ -31,26 +31,52 @@ class StageAndVFX:
         self.shake_mag = 0.0
         self.super_dim = 0.0  # Darkens stage dramatically during Overdrive Super flash!
         self.vfx_list: List[ActiveVFX] = []
-        meta = assets.stage_meta
         self._rng_range = STAGE_W - SCREEN_W
-        # Pre-scale animated sheets once (god-rays are stored half-res)
-        self._godrays = []
-        gl = [L for L in assets.stage_layers if L.get("id") == "godrays"][0]
-        self._godray_cfg = gl
-        for fr in assets.stage_anims["godrays"]:
-            sc = gl.get("scale", 2.4)
-            self._godrays.append(pygame.transform.smoothscale(fr, (int(fr.get_width() * sc), int(fr.get_height() * sc))))
-        self._flame_cache = {}
-        for bz in meta["braziers"]:
-            sc = round(float(bz["scale"]), 2)
-            if sc not in self._flame_cache:
-                self._flame_cache[sc] = [pygame.transform.smoothscale(fr, (int(fr.get_width() * sc), int(fr.get_height() * sc)))
-                                         for fr in assets.stage_anims["flames"]]
-        # drifting embers / lotus petals: simple deterministic particle field (cheap on low-end GPUs)
+        self.sid = None
+        self._pfx = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
+        self.set_stage()
+
+    def set_stage(self):
+        """(Re)build every per-stage cache from assets.stage_meta: overlay sheets, emitters (flames/candles), particles."""
         import random
+        meta = self.assets.stage_meta
+        self.sid = self.assets.stage_id
+        self.cam_x = (STAGE_W - SCREEN_W) * 0.5
+        self._overlays = {}
+        for L in self.assets.stage_layers:
+            if L.get("anim") and L["anim"] in self.assets.stage_anims:
+                sc = L.get("scale", 2.4)
+                add = bool(L.get("premult")) and L.get("blend") == "add"
+                out = []
+                for fr in self.assets.stage_anims[L["anim"]]:
+                    sf = pygame.transform.smoothscale(fr, (int(fr.get_width() * sc), int(fr.get_height() * sc)))
+                    if add:                      # premultiplied light sheet -> additive RGB, intensity baked in
+                        if pygame.display.get_surface() is not None:
+                            sf = sf.convert()
+                        k = int(255 * L.get("alpha", 0.7))
+                        sf.fill((k, k, k), special_flags=pygame.BLEND_RGB_MULT)
+                    out.append(sf)
+                self._overlays[L["id"]] = (out, add)
+        emitters = list(meta.get("emitters", []))
+        for b in meta.get("braziers", []):   # stage format v1
+            emitters.append(dict(anim="flames", layer_parallax=b["layer_parallax"], x=b["x"], y=b["y"], scale=b["scale"], after="row"))
+        self._emitters = emitters
+        self._flame_cache = {}
+        for e in emitters:
+            key = (e["anim"], round(float(e["scale"]), 2))
+            if key not in self._flame_cache and e["anim"] in self.assets.stage_anims:
+                self._flame_cache[key] = [pygame.transform.smoothscale(fr, (max(1, int(fr.get_width() * key[1])), max(1, int(fr.get_height() * key[1]))))
+                                          for fr in self.assets.stage_anims[e["anim"]]]
+        cfgs = meta.get("particles") or [dict(kind="ember", count=46, colors=[[255, 168, 70], [255, 110, 70], [230, 60, 80]],
+                                              speed=[8, 26], size=[1.2, 3.2], sway=28)]
         r = random.Random(7)
-        self._embers = [(r.uniform(0, SCREEN_W), r.uniform(0, SCREEN_H), r.uniform(8, 26), r.uniform(0, 6.28), r.uniform(1.2, 3.2),
-                         r.choice(((255, 168, 70), (255, 110, 70), (230, 60, 80)))) for _ in range(46)]
+        self._parts = []
+        for cfg in cfgs:
+            for _ in range(int(cfg.get("count", 30))):
+                self._parts.append(dict(kind=cfg["kind"], x=r.uniform(0, SCREEN_W), y=r.uniform(0, SCREEN_H),
+                                        spd=r.uniform(*cfg.get("speed", [8, 24])), ph=r.uniform(0, 6.28),
+                                        sz=r.uniform(*cfg.get("size", [1, 3])), col=tuple(r.choice(cfg["colors"])),
+                                        sway=float(cfg.get("sway", 20))))
 
     def reset_vfx(self):
         self.vfx_list.clear()
@@ -103,31 +129,66 @@ class StageAndVFX:
         for L in self.assets.stage_layers:
             par = L["parallax"]
             if L.get("surf") is not None:
-                screen.blit(L["surf"], (int(-raw_cam * par) - (cx - int(raw_cam)) * 0, int(L.get("y", 0)) + cy))
-            elif L.get("id") == "godrays":
-                g = self._godrays[int(self.time * self.assets.stage_meta["animated"]["godrays"]["fps"]) % len(self._godrays)]
-                g.set_alpha(int(255 * L.get("alpha", 0.55)))
+                screen.blit(L["surf"], (int(-raw_cam * par), int(L.get("y", 0)) + cy))
+            elif L.get("anim") and L["id"] in self._overlays:
+                frames, add = self._overlays[L["id"]]
+                fps = self.assets.stage_meta["animated"][L["anim"]]["fps"]
+                g = frames[int(self.time * fps) % len(frames)]
                 x0 = int((self._rng_range / 2 - raw_cam) * par + (SCREEN_W - g.get_width()) / 2)
-                screen.blit(g, (x0, int(L.get("y", 0)) + cy), special_flags=pygame.BLEND_RGB_ADD if False else 0)
-            if L.get("id") == "row":
-                self._draw_flames(screen, raw_cam, cy)
-            if L.get("id") == "mid":
-                pass
+                if add:
+                    screen.blit(g, (x0, int(L.get("y", 0)) + cy), special_flags=pygame.BLEND_RGB_ADD)
+                else:
+                    g.set_alpha(int(255 * L.get("alpha", 0.55)))
+                    screen.blit(g, (x0, int(L.get("y", 0)) + cy))
+            self._draw_emitters(screen, raw_cam, cy, L["id"])
         if self.super_dim > 0.01:
             veil = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
             veil.fill((8, 4, 14, int(175 * min(1.0, self.super_dim))))
             screen.blit(veil, (0, 0))
 
-    def _draw_flames(self, screen, raw_cam, cy):
-        fps = self.assets.stage_meta["animated"]["flames"]["fps"]
-        for bi, bz in enumerate(self.assets.stage_meta["braziers"]):
-            sc = round(float(bz["scale"]), 2)
-            fl = self._flame_cache[sc]
+    def _draw_emitters(self, screen, raw_cam, cy, after_id):
+        """Animated sprites (brazier flames, candles, green spirit-fire ...) glued to a parallax layer."""
+        for bi, e in enumerate(self._emitters):
+            if e.get("after", "row") != after_id:
+                continue
+            fl = self._flame_cache.get((e["anim"], round(float(e["scale"]), 2)))
+            if not fl:
+                continue
+            fps = self.assets.stage_meta["animated"][e["anim"]]["fps"]
             fs = fl[(int(self.time * fps) + bi * 3) % len(fl)]
-            w_layer = SCREEN_W + self._rng_range * bz["layer_parallax"] + 2
-            x = int(bz["x"] * w_layer - raw_cam * bz["layer_parallax"]) - fs.get_width() // 2
+            w_layer = SCREEN_W + self._rng_range * e["layer_parallax"] + 2
+            x = int(e["x"] * w_layer - raw_cam * e["layer_parallax"]) - fs.get_width() // 2
             if -fs.get_width() < x < SCREEN_W:
-                screen.blit(fs, (x, int(bz["y"]) - fs.get_height() + 6 + cy))
+                screen.blit(fs, (x, int(e["y"]) - fs.get_height() + 6 + cy))
+
+    def _draw_particles(self, screen, cy):
+        """Per-stage ambient particles (embers, ash, fireflies, motes, rain, petals) on one alpha layer."""
+        t, cam = self.time, self.cam_x
+        pfx = self._pfx
+        pfx.fill((0, 0, 0, 0))
+        for p in self._parts:
+            k, col, sz, ph = p["kind"], p["col"], p["sz"], p["ph"]
+            if k == "rain":
+                x = (p["x"] - cam * 0.9 - t * 18) % (SCREEN_W + 60) - 30
+                y = (p["y"] + t * p["spd"]) % (SCREEN_H + 80) - 40
+                pygame.draw.line(pfx, (*col, 150), (int(x), int(y)), (int(x - 3), int(y + 10 + p["spd"] * 0.035)), 1)
+                continue
+            if k in ("ember", "spark"):
+                x = (p["x"] + math.sin(t * 0.7 + ph) * p["sway"] - cam * 0.9) % (SCREEN_W + 40) - 20
+                y = (p["y"] - t * p["spd"]) % SCREEN_H
+                a = int(120 + 100 * math.sin(t * 2.4 + ph))
+            elif k in ("ash", "petal"):
+                x = (p["x"] + math.sin(t * 0.6 + ph) * p["sway"] - cam * 0.9) % (SCREEN_W + 40) - 20
+                y = (p["y"] + t * p["spd"]) % SCREEN_H
+                a = 170
+            else:  # firefly / mote: slow wandering glow
+                x = (p["x"] + math.sin(t * 0.5 + ph) * p["sway"] * 1.6 + math.cos(t * 0.23 + ph * 2) * p["sway"] - cam * 0.6) % (SCREEN_W + 40) - 20
+                y = (p["y"] + math.cos(t * 0.41 + ph) * p["sway"] * 0.8 - t * p["spd"] * 0.15) % SCREEN_H
+                a = int(70 + 170 * (0.5 + 0.5 * math.sin(t * 1.7 + ph * 3))) if k == "firefly" else int(110 + 70 * math.sin(t * 1.1 + ph))
+            r_ = max(1, int(sz * 0.8))
+            pygame.draw.circle(pfx, (*col, int(a * 0.28)), (int(x), int(y) + cy), r_ * 3)
+            pygame.draw.circle(pfx, (*col, max(0, min(255, a))), (int(x), int(y) + cy), r_)
+        screen.blit(pfx, (0, 0))
 
     def draw_fighter_shadows(self, screen: pygame.Surface, fighters):
         cx, cy = self.get_camera_offset()
@@ -159,14 +220,9 @@ class StageAndVFX:
             # Standard RGBA alpha composite preserves true calligraphic silhouette with zero bounding-box artifacts!
             screen.blit(surf, (dx, dy))
 
-        # drifting incense embers & crimson lotus petals
-        t = self.time
-        for (ex, ey, spd, ph, sz, col) in self._embers:
-            x = (ex + math.sin(t * 0.7 + ph) * 28 - self.cam_x * 0.9) % (SCREEN_W + 40) - 20
-            y = (ey - t * spd) % SCREEN_H
-            a = int(90 + 80 * math.sin(t * 2.4 + ph))
-            pygame.draw.circle(screen, col, (int(x), int(y) + cy), max(1, int(sz * 0.7)))
+        self._draw_particles(screen, cy)
 
         # Foreground parallax frame: moves FASTER than the fighters, passing in front of them
         fgm = self.assets.stage_meta["foreground"]
-        screen.blit(self.assets.stage_fg, (int(-self.cam_x * fgm["parallax"]), cy))
+        if self.assets.stage_fg is not None:
+            screen.blit(self.assets.stage_fg, (int(-self.cam_x * fgm["parallax"]), cy))

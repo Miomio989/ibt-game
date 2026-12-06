@@ -11,7 +11,7 @@ import pygame
 from .constants import (
     SCREEN_W, SCREEN_H, FPS, TITLE, ROSTER_ORDER, ROUND_TIME_SEC, ROUNDS_TO_WIN, K, STAGE_W,
 )
-from .assets_loader import AssetBundle
+from .assets_loader import AssetBundle, DEFAULT_STAGE
 from .stage_vfx import StageAndVFX
 from .fighter import Fighter
 from .ui import GameUI
@@ -47,6 +47,8 @@ class ImmortalBladesEngine:
         self.assets.load_all()
         self.stage_vfx = StageAndVFX(self.assets)
         self.ui = GameUI(self.assets)
+        self.stage_idx = 0          # index into assets.stage_list; == len(list) means RANDOM
+        self.ui.stage_label = self.assets.stage_list[0]["label"] if self.assets.stage_list else ""
 
         # App State Machine: title -> select -> versus -> fight -> match_end
         self.app_state = "title"
@@ -73,7 +75,27 @@ class ImmortalBladesEngine:
 
         self.assets.audio.start_music()
 
+    # ------------------------------------------------------------ stage management
+    def _apply_stage(self, sid: str):
+        if sid != self.assets.stage_id:
+            self.assets.load_stage(sid)
+            self.stage_vfx.set_stage()
+        for st in self.assets.stage_list:
+            if st["id"] == sid:
+                self.ui.stage_label = st["label"]
+
+    def _preview_stage(self):
+        if self.stage_idx < len(self.assets.stage_list):
+            self._apply_stage(self.assets.stage_list[self.stage_idx]["id"])
+
+    def _choose_stage(self):
+        import random
+        n = len(self.assets.stage_list)
+        idx = self.stage_idx if self.stage_idx < n else random.randrange(n)
+        self._apply_stage(self.assets.stage_list[idx]["id"])
+
     def start_match(self):
+        self._choose_stage()
         c1 = ROSTER_ORDER[self.p1_select_idx]
         c2 = ROSTER_ORDER[self.p2_select_idx]
         p1_cpu = (self.mode == "cvc")
@@ -147,7 +169,21 @@ class ImmortalBladesEngine:
                 if not self.p1_locked:
                     self.p1_locked = True
                 else:
-                    self.start_match()
+                    self.app_state = "stage_select"
+                    self._preview_stage()
+
+        elif self.app_state == "stage_select":
+            n = len(self.assets.stage_list) + 1      # + RANDOM tile
+            if key in (pygame.K_LEFT, pygame.K_a, pygame.K_RIGHT, pygame.K_d):
+                self.stage_idx = (self.stage_idx + (-1 if key in (pygame.K_LEFT, pygame.K_a) else 1)) % n
+                self.assets.audio.play_sfx("menu_move")
+                self._preview_stage()
+            elif key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_z, pygame.K_j):
+                self.assets.audio.play_sfx("menu_confirm")
+                self.start_match()
+            elif key == pygame.K_ESCAPE:
+                self.assets.audio.play_sfx("menu_move")
+                self.app_state = "select"
 
         elif self.app_state == "versus":
             if key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_ESCAPE):
@@ -207,7 +243,9 @@ class ImmortalBladesEngine:
     def step_simulation(self, dt: float):
         self.elapsed += dt
 
-        if self.app_state in ("title", "select"):
+        if self.app_state in ("title", "select") and self.assets.stage_id != DEFAULT_STAGE:
+            self._apply_stage(DEFAULT_STAGE)
+        if self.app_state in ("title", "select", "stage_select"):
             self.stage_vfx.update(dt, STAGE_W * 0.5 - 180.0, STAGE_W * 0.5 + 180.0)
             return
 
@@ -284,6 +322,8 @@ class ImmortalBladesEngine:
             self.ui.draw_title_screen(self.screen, self.stage_vfx, self.menu_idx, self.show_controls, self.elapsed)
         elif self.app_state == "select":
             self.ui.draw_char_select(self.screen, self.stage_vfx, self.mode, self.p1_select_idx, self.p2_select_idx, self.p1_locked, self.elapsed)
+        elif self.app_state == "stage_select":
+            self.ui.draw_stage_select(self.screen, self.stage_vfx, self.assets.stage_list, self.stage_idx, self.elapsed)
         elif self.app_state == "versus":
             self.ui.draw_versus_splash(self.screen, self.p1.char_id, self.p2.char_id, self.versus_timer / 2.2)
         elif self.app_state == "fight":

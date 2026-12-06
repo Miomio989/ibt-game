@@ -147,6 +147,41 @@ class GameUI:
 
     # ---------- 2. CHARACTER SELECT SCREEN ----------
 
+    def draw_stage_select(self, screen: pygame.Surface, stage_vfx, stages, idx: int, t: float):
+        """Stage select: live parallax preview of the highlighted stage + thumbnail strip (+ RANDOM tile)."""
+        stage_vfx.draw_background(screen)
+        stage_vfx.draw_vfx_and_foreground(screen)
+        veil = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
+        pygame.draw.rect(veil, (6, 4, 10, 170), (0, 0, SCREEN_W, 88))
+        pygame.draw.rect(veil, (6, 4, 10, 205), (0, SCREEN_H - 214, SCREEN_W, 214))
+        screen.blit(veil, (0, 0))
+        draw_text_outlined(screen, self.f_menu, "S E L E C T   S T A G E", COL_GOLD_BRIGHT, (SCREEN_W // 2, 46), center=True, thickness=2)
+        n = len(stages) + 1
+        tw, th, gap = 128, 72, 12
+        x0 = (SCREEN_W - (n * tw + (n - 1) * gap)) // 2
+        y0 = SCREEN_H - 176
+        for i in range(n):
+            r = pygame.Rect(x0 + i * (tw + gap), y0, tw, th)
+            if i < len(stages) and stages[i]["thumb"] is not None:
+                screen.blit(pygame.transform.smoothscale(stages[i]["thumb"], (tw, th)), r)
+            else:
+                pygame.draw.rect(screen, (22, 16, 30), r)
+                draw_text_outlined(screen, self.f_menu, "?", COL_GOLD, r.center, center=True, thickness=2)
+            sel = (i == idx)
+            pulse = 0.5 + 0.5 * math.sin(t * 6.0)
+            col = COL_GOLD_BRIGHT if sel else (90, 78, 60)
+            pygame.draw.rect(screen, col, r.inflate(8 if sel else 2, 8 if sel else 2), 3 if sel else 1)
+            if sel:
+                pygame.draw.rect(screen, (255, int(190 + 50 * pulse), 90), r.inflate(14, 14), 1)
+        if idx < len(stages):
+            nm, accent = stages[idx]["label"], stages[idx]["accent"]
+            sub = "STAGE %02d / %02d" % (idx + 1, len(stages))
+        else:
+            nm, accent, sub = "RANDOM STAGE", COL_GOLD, "THE ARENA IS CHOSEN BY FATE"
+        draw_text_outlined(screen, self.f_title, nm, accent, (SCREEN_W // 2, y0 + 118), center=True, thickness=3)
+        draw_text_outlined(screen, self.f_small, sub, COL_SILVER, (SCREEN_W // 2, y0 + 92), center=True, thickness=1)
+        draw_text_outlined(screen, self.f_small, "LEFT / RIGHT: Choose Stage   |   ENTER / Z / J: Fight   |   ESC: Back", COL_GOLD, (SCREEN_W // 2, SCREEN_H - 24), center=True, thickness=1)
+
     def draw_char_select(self, screen: pygame.Surface, stage_vfx, mode: str, p1_idx: int, p2_idx: int, p1_locked: bool, t: float):
         stage_vfx.draw_background(screen)
         veil = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
@@ -226,7 +261,7 @@ class GameUI:
         draw_text_outlined(screen, self.f_title, ROSTER[p1_id]["name"].upper(), COL_GOLD_BRIGHT, (x1 + 20, 620), thickness=3)
         draw_text_outlined(screen, self.f_title, ROSTER[p2_id]["name"].upper(), COL_GOLD_BRIGHT, (x2 + 450, 620), right=True, thickness=3)
         draw_text_outlined(screen, self.f_huge, "VS", COL_CRIMSON, (SCREEN_W // 2, SCREEN_H // 2 - 12), center=True, thickness=4)
-        draw_text_outlined(screen, self.f_small, "STAGE: SANCTUM OF THE CRIMSON LOTUS ROSE", COL_GOLD, (SCREEN_W // 2, 42), center=True, thickness=2)
+        draw_text_outlined(screen, self.f_small, "STAGE: " + getattr(self, "stage_label", "SANCTUM OF THE CRIMSON LOTUS ROSE"), COL_GOLD, (SCREEN_W // 2, 42), center=True, thickness=2)
 
     # ---------- 4. IN-COMBAT AAA ORIENTAL-GOTHIC HUD ----------
 

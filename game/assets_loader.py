@@ -186,6 +186,9 @@ class AudioManager:
                 pass
 
 
+DEFAULT_STAGE = "lotus_rose_sanctum"
+
+
 class AssetBundle:
     def __init__(self):
         self.chars: Dict[str, CharacterAssets] = {}
@@ -195,21 +198,43 @@ class AssetBundle:
         self.stage_layers: list = []       # [{"surf", "parallax", "y"}...] back-to-front parallax layers
         self.stage_fg: Optional[pygame.Surface] = None
         self.stage_anims: Dict[str, List[pygame.Surface]] = {}
+        self.stage_list: list = []
+        self.stage_id: str = ""
         self.audio = AudioManager()
 
-    def load_all(self):
-        sdir = os.path.join(ASSETS_DIR, "stages", "lotus_rose_sanctum")
+    def scan_stages(self):
+        """Discover every stage folder (assets/stages/<id>/stage.json) -> ordered list with thumbnails."""
+        self.stage_list = []
+        root = os.path.join(ASSETS_DIR, "stages")
+        for sid in sorted(os.listdir(root)):
+            p = os.path.join(root, sid, "stage.json")
+            if not os.path.isfile(p):
+                continue
+            with open(p, "r", encoding="utf-8") as f:
+                m = json.load(f)
+            tp = os.path.join(root, sid, "thumb.jpg")
+            thumb = _load_surface(tp, alpha=False) if os.path.isfile(tp) else None
+            nm = m.get("name", sid)
+            self.stage_list.append(dict(id=sid, name=nm, label=m.get("label", nm.upper()), order=m.get("order", 1), thumb=thumb,
+                                        accent=tuple(m.get("accent", (255, 214, 120)))))
+        self.stage_list.sort(key=lambda d: (d["order"], d["id"]))
+
+    def load_stage(self, sid: str):
+        """(Re)load one stage: parallax layers, foreground, animated sheets - all described by its stage.json."""
+        sdir = os.path.join(ASSETS_DIR, "stages", sid)
         with open(os.path.join(sdir, "stage.json"), "r", encoding="utf-8") as f:
             self.stage_meta = json.load(f)
+        self.stage_layers, self.stage_anims, self.stage_fg = [], {}, None
         for L in self.stage_meta["layers"]:
             if "file" in L:
-                opaque = L["id"] in ("sky",)
+                opaque = bool(L.get("opaque")) or L["id"] == "sky"
                 self.stage_layers.append({"id": L["id"], "surf": _load_surface(os.path.join(sdir, L["file"]), alpha=not opaque),
                                           "parallax": L["parallax"], "y": L.get("y", 0)})
             else:
                 self.stage_layers.append(dict(L, surf=None))
-        fg = self.stage_meta["foreground"]
-        self.stage_fg = _load_surface(os.path.join(sdir, fg["file"]), alpha=True)
+        fg = self.stage_meta.get("foreground")
+        if fg:
+            self.stage_fg = _load_surface(os.path.join(sdir, fg["file"]), alpha=True)
         for aname, ainfo in self.stage_meta["animated"].items():
             sheet = _load_surface(os.path.join(sdir, ainfo["file"]), alpha=True)
             cols, rows, count = ainfo["cols"], ainfo["rows"], ainfo["frames"]
@@ -223,6 +248,11 @@ class AssetBundle:
                     sub = sub.convert_alpha()
                 frames.append(sub)
             self.stage_anims[aname] = frames
+        self.stage_id = sid
+
+    def load_all(self):
+        self.scan_stages()
+        self.load_stage(DEFAULT_STAGE)
 
         # Load VFX sheets
         vdir = os.path.join(ASSETS_DIR, "vfx")
