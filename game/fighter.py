@@ -333,7 +333,7 @@ class Fighter:
                 self.set_state("idle")
         elif self.state == "knockdown":
             self.vx *= max(0.0, 1.0 - 5.0 * dt)
-            if self.is_grounded and self.state_timer > 0.82 and self.hp > 0:
+            if self.is_grounded and self.state_timer > 0.98 and self.hp > 0:
                 self.invuln_timer = 0.35
                 self.set_state("idle")
         elif self.state == "guard":
@@ -347,15 +347,15 @@ class Fighter:
         elif can_act:
             self._handle_combat_actions(dt, opponent, inp, stage_vfx)
 
-        # Non-gliding Foot-Pinned Locomotion for walk_fwd / walk_back!
+        # Non-gliding Foot-Pinned Locomotion for walk_fwd / walk_back (0.0 px foot slide at 60 FPS!)
         if self.state in ("walk_fwd", "walk_back") and self.is_grounded:
             rdx_list = self.char_assets.root_dx_map.get(self.dir_key(), {}).get(self.state)
-            if rdx_list and cur_frame != self.prev_frame_idx:
-                self.x += rdx_list[cur_frame]
+            if rdx_list:
+                fps = self.char_assets.fps_map.get(self.state, 16.0)
+                self.x += rdx_list[cur_frame % len(rdx_list)] * fps * dt
             else:
-                # Smooth micro-step matching baked velocity
                 step_sign = self.facing if self.state == "walk_fwd" else -self.facing
-                self.x += step_sign * self.cfg["walk_speed"] * 0.35 * dt
+                self.x += step_sign * self.cfg["walk_speed"] * dt
         else:
             # Physics integration for dashes, jumps, lunges, knockback
             self.x += self.vx * dt

@@ -8,7 +8,7 @@ from typing import Dict, Tuple
 SCREEN_W = 1366
 SCREEN_H = 768
 FPS = 60
-TITLE = "IMMORTAL BLADES TOURNAMENT — v0.00.0.1"
+TITLE = "IMMORTAL BLADES TOURNAMENT — v0.00.0.6"
 
 K = 1.42            # world scale: SSF4-size sprites (standing height ~400 px at 1366x768)
 STAGE_W = 2300
@@ -67,7 +67,6 @@ ROSTER: Dict[str, dict] = {
     "baek_yeonhwa": {
         "id": "baek_yeonhwa",
         "name": "Baek Yeon-hwa",
-        "korean_name": "백연화",
         "title": "Crimson Bell Reaper",
         "weapon": "Hyeol-ryeong (Crescent Temple-Bell Scythe)",
         "archetype": "Heavy Sweeping Midrange / Pressure",
@@ -80,37 +79,37 @@ ROSTER: Dict[str, dict] = {
         "bio": "Wielder of the crimson-tasseled bronze bell scythe. Her devastating wide arcs control the sanctum nave and punish hesitation with echoing temple-bell shockwaves.",
         "moves": {
             "attack_light": MoveData(
-                "attack_light", "Scarlet Snap", (3, 5), 55, 8, 9.0, 0.0,
+                "attack_light", "Scarlet Snap", (4, 6), 55, 8, 9.0, 0.0,
                 0.28, 0.17, 0.055, 220.0, 0.0, False, 150.0,
                 (35, -185, 150, 95), ("attack_heavy", "attack_launcher", "special_1", "super_art"),
                 "slash_crimson", "hitspark_crimson", "swing_light", "hit_slash_light",
             ),
             "attack_heavy": MoveData(
-                "attack_heavy", "Guillotine Lotus", (7, 10), 115, 18, 15.0, 0.0,
+                "attack_heavy", "Guillotine Lotus", (10, 13), 115, 18, 15.0, 0.0,
                 0.42, 0.26, 0.095, 360.0, -140.0, False, 240.0,
                 (40, -220, 195, 145), ("attack_launcher", "special_1", "super_art"),
                 "slash_crimson", "hitspark_crimson", "swing_heavy", "hit_slash_heavy",
             ),
             "attack_launcher": MoveData(
-                "attack_launcher", "Crimson Ascension", (6, 9), 90, 12, 13.0, 0.0,
+                "attack_launcher", "Crimson Ascension", (8, 11), 90, 12, 13.0, 0.0,
                 0.58, 0.22, 0.085, 150.0, -640.0, False, 175.0,
                 (30, -255, 155, 175), ("jump", "special_1", "super_art"),
                 "slash_crimson", "hitspark_crimson", "swing_heavy", "hit_slash_heavy",
             ),
             "attack_air": MoveData(
-                "attack_air", "Reaper Dive Cleave", (3, 6), 80, 10, 11.0, 0.0,
+                "attack_air", "Reaper Dive Cleave", (4, 7), 80, 10, 11.0, 0.0,
                 0.38, 0.20, 0.075, 240.0, 180.0, False, 120.0,
                 (25, -175, 165, 130), (),
                 "slash_crimson", "hitspark_crimson", "swing_heavy", "hit_slash_light",
             ),
             "special_1": MoveData(
-                "special_1", "Crimson Bell Toll", (5, 13), 135, 24, 18.0, 0.0,
+                "special_1", "Crimson Bell Toll", (7, 17), 135, 24, 18.0, 0.0,
                 0.48, 0.28, 0.105, 420.0, -280.0, True, 340.0,
                 (20, -210, 215, 155), ("super_art",),
                 "bell_shockwave", "hitspark_crimson", "bell_toll", "hit_slash_heavy", multi_hit=2,
             ),
             "super_art": MoveData(
-                "super_art", "REQUIEM OF THE SCARLET LOTUS", (8, 19), 265, 46, 0.0, 50.0,
+                "super_art", "REQUIEM OF THE SCARLET LOTUS", (14, 24), 265, 46, 0.0, 50.0,
                 0.65, 0.34, 0.145, 520.0, -480.0, True, 440.0,
                 (25, -240, 250, 195), (),
                 "bell_shockwave", "hitspark_crimson", "bell_toll", "hit_slash_heavy",
@@ -121,7 +120,6 @@ ROSTER: Dict[str, dict] = {
     "yoon_seolrin": {
         "id": "yoon_seolrin",
         "name": "Yoon Seol-rin",
-        "korean_name": "윤설린",
         "title": "Obsidian Glaive Arbiter",
         "weapon": "Seol-woldo (Frost-Moon Steel Naginata)",
         "archetype": "Precision Footsies / Rapid Piercer",
@@ -140,31 +138,31 @@ ROSTER: Dict[str, dict] = {
                 "slash_frost", "hitspark_frost", "swing_light", "hit_slash_light",
             ),
             "attack_heavy": MoveData(
-                "attack_heavy", "Obsidian Crescent", (7, 10), 108, 16, 15.0, 0.0,
+                "attack_heavy", "Obsidian Crescent", (8, 11), 108, 16, 15.0, 0.0,
                 0.40, 0.25, 0.090, 340.0, -120.0, False, 260.0,
                 (45, -215, 210, 130), ("attack_launcher", "special_1", "super_art"),
                 "slash_frost", "hitspark_frost", "swing_heavy", "hit_slash_heavy",
             ),
             "attack_launcher": MoveData(
-                "attack_launcher", "Moonlit Vault", (6, 9), 86, 12, 13.0, 0.0,
+                "attack_launcher", "Moonlit Vault", (7, 10), 86, 12, 13.0, 0.0,
                 0.58, 0.21, 0.080, 140.0, -660.0, False, 195.0,
                 (35, -255, 165, 175), ("jump", "special_1", "super_art"),
                 "slash_frost", "hitspark_frost", "swing_heavy", "hit_slash_heavy",
             ),
             "attack_air": MoveData(
-                "attack_air", "Falling Icicle Glaive", (3, 6), 76, 10, 11.0, 0.0,
+                "attack_air", "Falling Icicle Glaive", (4, 7), 76, 10, 11.0, 0.0,
                 0.36, 0.19, 0.070, 230.0, 180.0, False, 145.0,
                 (30, -175, 185, 115), (),
                 "slash_frost", "hitspark_frost", "swing_light", "hit_slash_light",
             ),
             "special_1": MoveData(
-                "special_1", "Frost-Moon Piercer", (4, 13), 130, 24, 18.0, 0.0,
+                "special_1", "Frost-Moon Piercer", (6, 18), 130, 24, 18.0, 0.0,
                 0.46, 0.27, 0.095, 390.0, -220.0, True, 395.0,
                 (40, -195, 235, 120), ("super_art",),
                 "moon_pierce", "hitspark_frost", "frost_lance", "hit_slash_heavy", multi_hit=3,
             ),
             "super_art": MoveData(
-                "super_art", "JUDGMENT OF THE OBSIDIAN MOON", (8, 19), 260, 44, 0.0, 50.0,
+                "super_art", "JUDGMENT OF THE OBSIDIAN MOON", (15, 24), 260, 44, 0.0, 50.0,
                 0.65, 0.34, 0.140, 510.0, -490.0, True, 480.0,
                 (35, -230, 265, 180), (),
                 "moon_pierce", "hitspark_frost", "frost_lance", "hit_slash_heavy",
