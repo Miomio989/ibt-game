@@ -43,31 +43,36 @@ d 1.0000
 map_Kd textures/face_blink_albedo.png
 
 newmtl skin
-Kd 0.9804 0.9020 0.8549
+Kd 0.9882 0.9176 0.8863
 Ks 1.0000 0.9800 0.9600
 d 1.0000
 
 newmtl hair_jet
 Kd 1.0000 1.0000 1.0000
-Ks 0.8400 0.9000 1.0000
+Ks 0.8800 0.9400 1.0000
 d 1.0000
 map_Kd textures/hair_jet_albedo.png
 
 newmtl gothic_blazer
 Kd 1.0000 1.0000 1.0000
-Ks 0.8000 0.8400 0.9600
+Ks 0.8200 0.8600 0.9800
 d 1.0000
 map_Kd textures/gothic_blazer_albedo.png
 map_Bump textures/gothic_blazer_normal.png
 
 newmtl blazer_sleeve
-Kd 0.1600 0.1600 0.2100
-Ks 0.8000 0.8400 0.9600
+Kd 0.1400 0.1450 0.1880
+Ks 0.8200 0.8600 0.9800
 d 1.0000
 map_Bump textures/blazer_sleeve_normal.png
 
+newmtl silk_tie
+Kd 0.0750 0.0780 0.1150
+Ks 0.8800 0.9000 1.0000
+d 1.0000
+
 newmtl white_collar
-Kd 0.9300 0.9200 0.9500
+Kd 0.9050 0.9150 0.9550
 Ks 1.0000 1.0000 1.0000
 d 1.0000
 
@@ -78,23 +83,23 @@ d 1.0000
 map_Kd textures/pleated_skirt_albedo.png
 
 newmtl sheer_stocking
-Kd 0.1400 0.1300 0.1800
-Ks 0.8800 0.8800 0.9800
+Kd 0.1300 0.1200 0.1700
+Ks 0.9000 0.9000 1.0000
 d 1.0000
 
 newmtl stocking_band
-Kd 0.0900 0.0900 0.1300
+Kd 0.0800 0.0800 0.1200
 Ks 0.8000 0.8200 0.9400
 d 1.0000
 
 newmtl leather_loafer
-Kd 0.1000 0.1000 0.1400
-Ks 0.9400 0.9600 1.0000
+Kd 0.0900 0.0900 0.1400
+Ks 0.9600 0.9800 1.0000
 d 1.0000
 
 newmtl crimson_tassel
 Kd 0.7600 0.1000 0.1600
-Ks 1.0000 0.7600 0.7600
+Ks 1.0000 0.7800 0.7800
 d 1.0000
 
 newmtl naginata_shaft

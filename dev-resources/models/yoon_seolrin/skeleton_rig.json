@@ -458,7 +458,7 @@
   "materials": {
     "face": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -473,7 +473,7 @@
     },
     "face_attack": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -488,7 +488,7 @@
     },
     "face_hurt": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -503,7 +503,7 @@
     },
     "face_victory": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -518,7 +518,7 @@
     },
     "face_smirk": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -533,7 +533,7 @@
     },
     "face_fierce": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -548,7 +548,7 @@
     },
     "face_blink": {
       "shader_type": 7,
-      "roughness": 0.44,
+      "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -566,16 +566,16 @@
       "roughness": 0.46,
       "metallic": 0.0,
       "base_color": [
-        0.9803921568627451,
-        0.9019607843137255,
-        0.8549019607843137,
+        0.9882352941176471,
+        0.9176470588235294,
+        0.8862745098039215,
         1.0
       ],
       "textures": {}
     },
     "hair_jet": {
       "shader_type": 1,
-      "roughness": 0.24,
+      "roughness": 0.22,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -590,7 +590,7 @@
     },
     "gothic_blazer": {
       "shader_type": 2,
-      "roughness": 0.46,
+      "roughness": 0.62,
       "metallic": 0.0,
       "base_color": [
         1.0,
@@ -605,26 +605,38 @@
     },
     "blazer_sleeve": {
       "shader_type": 2,
-      "roughness": 0.46,
+      "roughness": 0.52,
       "metallic": 0.0,
       "base_color": [
-        0.16,
-        0.16,
-        0.21,
+        0.14,
+        0.145,
+        0.188,
         1.0
       ],
       "textures": {
         "normal": "textures/blazer_sleeve_normal.png"
       }
     },
-    "white_collar": {
+    "silk_tie": {
       "shader_type": 2,
-      "roughness": 0.52,
+      "roughness": 0.28,
       "metallic": 0.0,
       "base_color": [
-        0.93,
-        0.92,
-        0.95,
+        0.075,
+        0.078,
+        0.115,
+        1.0
+      ],
+      "textures": {}
+    },
+    "white_collar": {
+      "shader_type": 2,
+      "roughness": 0.62,
+      "metallic": 0.0,
+      "base_color": [
+        0.905,
+        0.915,
+        0.955,
         1.0
       ],
       "textures": {}
@@ -645,12 +657,12 @@
     },
     "sheer_stocking": {
       "shader_type": 8,
-      "roughness": 0.3,
+      "roughness": 0.28,
       "metallic": 0.0,
       "base_color": [
-        0.14,
         0.13,
-        0.18,
+        0.12,
+        0.17,
         1.0
       ],
       "textures": {}
@@ -660,20 +672,20 @@
       "roughness": 0.38,
       "metallic": 0.0,
       "base_color": [
-        0.09,
-        0.09,
-        0.13,
+        0.08,
+        0.08,
+        0.12,
         1.0
       ],
       "textures": {}
     },
     "leather_loafer": {
       "shader_type": 3,
-      "roughness": 0.16,
+      "roughness": 0.14,
       "metallic": 0.0,
       "base_color": [
-        0.1,
-        0.1,
+        0.09,
+        0.09,
         0.14,
         1.0
       ],
@@ -681,7 +693,7 @@
     },
     "crimson_tassel": {
       "shader_type": 2,
-      "roughness": 0.36,
+      "roughness": 0.34,
       "metallic": 0.0,
       "base_color": [
         0.76,
@@ -693,8 +705,8 @@
     },
     "naginata_shaft": {
       "shader_type": 4,
-      "roughness": 0.26,
-      "metallic": 0.6,
+      "roughness": 0.24,
+      "metallic": 0.64,
       "base_color": [
         0.14,
         0.14,
@@ -705,7 +717,7 @@
     },
     "naginata_blade": {
       "shader_type": 4,
-      "roughness": 0.12,
+      "roughness": 0.11,
       "metallic": 0.92,
       "base_color": [
         1.0,
