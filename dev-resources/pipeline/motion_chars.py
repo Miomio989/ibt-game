@@ -25,20 +25,45 @@ class Ch:
 def make_char(cid, solver):
     ch = Ch()
     ch.id = cid
-    yeon = cid == "baek_yeonhwa"
-    ch.yeon = yeon
-    if yeon:
+    ch.yeon = cid in ("baek_yeonhwa", "shin_ahrin")
+    ch.dual = cid in ("han_chaeryeon", "shin_ahrin", "kang_yeseul")
+    ch.lm_base = 0.0 if ch.dual else 1.0
+    if cid == "baek_yeonhwa":
         ch.fr, ch.fl = (-0.19, -0.12, -22.0), (0.14, 0.24, -5.0)
         ch.pel = (-0.02, 0.832, 0.05)
         ch.pr, ch.cr, ch.hr = (-24.0, 5.0, 0.0), (-14.0, 8.0, 2.0), (10.0, 4.0, -3.0)
         ch.wh, ch.hl = (-30.0, -66.0, 0.37), (-4.0, -20.0, 0.43)
         ch.roll = 0.0
-    else:
+    elif cid == "yoon_seolrin":
         ch.fr, ch.fl = (-0.17, -0.20, -28.0), (0.13, 0.28, -8.0)
         ch.pel = (-0.02, 0.84, 0.04)
         ch.pr, ch.cr, ch.hr = (-30.0, 3.0, 0.0), (-20.0, 4.0, 0.0), (14.0, 2.0, 0.0)
         ch.wh, ch.hl = (-34.0, -70.0, 0.37), (-10.0, -8.0, 0.45)
         ch.roll = 0.0
+    elif cid == "han_chaeryeon":
+        ch.fr, ch.fl = (-0.17, -0.18, -24.0), (0.13, 0.26, -6.0)
+        ch.pel = (-0.01, 0.818, 0.05)
+        ch.pr, ch.cr, ch.hr = (-26.0, 7.0, 0.0), (-16.0, 9.0, 1.0), (12.0, 3.0, -2.0)
+        ch.wh, ch.hl = (-20.0, -8.0, 0.42), (16.0, 6.0, 0.38)
+        ch.roll = 0.0
+    elif cid == "ryu_seolah":
+        ch.fr, ch.fl = (-0.20, -0.14, -20.0), (0.15, 0.22, -4.0)
+        ch.pel = (-0.02, 0.842, 0.04)
+        ch.pr, ch.cr, ch.hr = (-22.0, 3.0, 0.0), (-12.0, 4.0, 1.0), (10.0, 2.0, -1.0)
+        ch.wh, ch.hl = (-34.0, -56.0, 0.38), (-6.0, -16.0, 0.42)
+        ch.roll = 0.0
+    elif cid == "kang_yeseul":
+        ch.fr, ch.fl = (-0.16, -0.15, -20.0), (0.14, 0.24, -6.0)
+        ch.pel = (-0.01, 0.848, 0.04)
+        ch.pr, ch.cr, ch.hr = (-20.0, 2.0, 0.0), (-12.0, 3.0, -1.0), (10.0, 2.0, 2.0)
+        ch.wh, ch.hl = (-26.0, -22.0, 0.40), (22.0, 8.0, 0.36)
+        ch.roll = 0.0
+    else:  # shin_ahrin
+        ch.fr, ch.fl = (-0.20, -0.18, -28.0), (0.15, 0.28, -8.0)
+        ch.pel = (-0.02, 0.798, 0.06)
+        ch.pr, ch.cr, ch.hr = (-28.0, 10.0, 0.0), (-18.0, 12.0, 2.0), (14.0, 4.0, -3.0)
+        ch.wh, ch.hl = (-32.0, -24.0, 0.42), (24.0, 10.0, 0.38)
+        ch.roll = 18.0
     sh = solver.sh_chest
 
     def pv(p, side):
@@ -46,10 +71,17 @@ def make_char(cid, solver):
         v = np.array([math.sin(az * D2R) * math.cos(el * D2R), math.sin(el * D2R), math.cos(az * D2R) * math.cos(el * D2R)])
         return sh[side] + v * r
     d = pv(ch.hl, "l") - pv(ch.wh, "r")
-    ch.lg0 = float(np.linalg.norm(d))
-    ch.ax0 = (math.atan2(d[0], d[2]) * R2D, math.asin(d[1] / ch.lg0) * R2D)
+    ch.lg0 = max(0.24, float(np.linalg.norm(d)))
+    if cid == "kang_yeseul":
+        ch.ax0 = (-6.0, 74.0)
+    elif cid == "shin_ahrin":
+        ch.ax0 = (16.0, 14.0)
+    elif cid == "han_chaeryeon":
+        ch.ax0 = (0.0, 10.0)
+    else:
+        ch.ax0 = (math.atan2(d[0], d[2]) * R2D, math.asin(np.clip(d[1] / ch.lg0, -0.99, 0.99)) * R2D)
     ch.B = dict(pel=ch.pel, pr=ch.pr, cr=ch.cr, hr=ch.hr, wh=ch.wh, hl=ch.hl, wa=(ch.ax0[0], ch.ax0[1], ch.roll),
-                lg=(ch.lg0,), lm=(1.0,), hlf=(14.0, 0.0), wx=(0.0,))
+                lg=(ch.lg0,), lm=(ch.lm_base,), hlf=(14.0, 0.0), wx=(0.0,))
     return ch
 
 
@@ -58,9 +90,15 @@ def K(a, ch, f, **kw):
 
 
 def two(ch, **kw):
-    """two-hand mode override (axis from fists)"""
-    kw.setdefault("wa", (0.0, 0.0, ch.roll))
-    kw["wx"] = (1.0,)
+    """two-hand mode override (respects dual-wield/one-handed stances cleanly)"""
+    if ch.dual:
+        kw.setdefault("wa", (ch.ax0[0], ch.ax0[1], ch.roll))
+        kw["wx"] = (0.0,)
+        kw["lm"] = (0.0,)
+    else:
+        kw.setdefault("wa", (0.0, 0.0, ch.roll))
+        kw["wx"] = (1.0,)
+        kw["lm"] = (1.0,)
     return kw
 
 
@@ -116,7 +154,7 @@ def walk(ch, back=False):
     for f in range(0, n, 4):
         p = 2 * math.pi * f / n
         a.key(f, wh=(ch.wh[0] + 3 * S(p), ch.wh[1] + 2 * C(p), ch.wh[2]), hl=(ch.hl[0] + 2 * C(p), ch.hl[1] + 2 * S(p), ch.hl[2]),
-              wa=(0.0, 0.0, ch.roll), wx=(1.0,), lm=(1.0,), lg=(ch.lg0,), hlf=(14.0, 0.0))
+              wa=(ch.ax0[0], ch.ax0[1], ch.roll), wx=(0.0 if ch.dual else 1.0,), lm=(ch.lm_base,), lg=(ch.lg0,), hlf=(14.0, 0.0))
     a.expr = [(7, 7, "blink")] if not back else []
     return a
 
@@ -747,7 +785,405 @@ def seol_super(ch):
 
 
 BUILDERS_COMMON = [idle, lambda c: walk(c, False), lambda c: walk(c, True), dash, backstep, jump, crouch, guard, hitstun, knockdown, victory]
+
+
+# =================================================================== ATTACKS: HAN CHAE-RYEON (Jade Talon Arbiter)
+def han_light(ch):
+    n = 12
+    a = Anim("attack_light", n, 30)
+    a.active = (3, 5)
+    d = 0.22
+    a.plant("r", -2, 7.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.5, p_to=22.0, apex=0.07)
+    a.plant("r", 10.0, 30, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=10)
+    a.plant("l", -2, 1.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.8, p_to=24.0, apex=0.09)
+    a.plant("l", 3.5, 30, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=12)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        2: dict(pel=(P[0], 0.79, P[2] + 0.04), pr=(-34, 10, 0), cr=(-28, 12, 0), wh=(-44, -10, 0.30), hl=(24, 12, 0.36)),
+        4: dict(pel=(P[0], 0.77, P[2] + 0.22), pr=(14, 14, 0), cr=(28, 16, 0), hr=(-8, 4, 0), wh=(8, 8, 0.48), hl=(34, -14, 0.30)),
+        6: dict(pel=(P[0], 0.78, P[2] + 0.24), pr=(18, 13, 0), cr=(34, 15, 0), hr=(-10, 4, 0), wh=(14, 4, 0.46), hl=(16, 12, 0.40)),
+        11: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 2, "attack"), (3, 7, "fierce"), (8, 11, "attack")]
+    return a
+
+
+def han_heavy(ch):
+    n = 20
+    a = Anim("attack_heavy", n, 30)
+    a.active = (7, 11)
+    d = 0.42
+    a.plant("r", -2, 7.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.6, p_to=28.0, apex=0.11)
+    a.plant("r", 14.5, 40, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=12)
+    a.plant("l", -2, 3.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.8, p_to=26.0, apex=0.14)
+    a.plant("l", 7.0, 40, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=14)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        3: dict(pel=(P[0] - 0.02, 0.75, P[2] - 0.05), pr=(-24, 14, 0), cr=(-14, 18, 0), wh=(24, 18, 0.34), hl=(-22, 16, 0.34)),
+        7: dict(pel=(P[0], 0.73, P[2] + 0.36), pr=(2, 22, 0), cr=(4, 28, 0), hr=(4, 10, 0), wh=(-12, 12, 0.48), hl=(12, 12, 0.48)),
+        10: dict(pel=(P[0], 0.72, P[2] + 0.44), pr=(4, 24, 0), cr=(6, 30, 0), hr=(4, 14, 0), wh=(-62, -16, 0.46), hl=(62, -16, 0.46)),
+        14: dict(pel=(P[0], 0.77, P[2] + 0.43), pr=(-10, 14, 0), cr=(-4, 16, 0), wh=(-42, -14, 0.40), hl=(36, -6, 0.38)),
+        19: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 5, "attack"), (6, 13, "fierce"), (14, 19, "attack")]
+    return a
+
+
+def han_launcher(ch):
+    n = 18
+    a = Anim("attack_launcher", n, 30)
+    a.active = (6, 10)
+    d = 0.28
+    a.plant("r", -2, 4.5, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.3, apex=0.1)
+    a.plant("l", -2, 6.0, ch.fl[0], ch.fl[1] + 0.06, yaw=ch.fl[2], to=0.7, p_to=32.0, apex=0.1)
+    a.plant("l", 12.5, 40, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=14)
+    a.plant("r", 13.5, 40, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=14)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        3: dict(pel=(P[0], 0.58, P[2] + 0.02), pr=(-34, 24, 0), cr=(-26, 28, 0), wh=(-28, -56, 0.36), hl=(22, -52, 0.36)),
+        7: dict(pel=(P[0], 0.88, P[2] + 0.18), pr=(8, 4, 0), cr=(16, -6, 0), wh=(4, 48, 0.48), hl=(10, 38, 0.44)),
+        10: dict(pel=(P[0], 1.05, P[2] + 0.27), pr=(14, -8, 0), cr=(22, -16, 0), wh=(8, 78, 0.46), hl=(14, 70, 0.44)),
+        13: dict(pel=(P[0], 0.84, P[2] + 0.28), pr=(-8, 8, 0), cr=(-4, 8, 0), wh=(-12, 24, 0.42), hl=(14, 18, 0.40)),
+        17: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 4, "attack"), (5, 12, "fierce"), (13, 17, "attack")]
+    return a
+
+
+def han_air(ch):
+    n = 14
+    a = Anim("attack_air", n, 30, rel_height=True)
+    a.active = (4, 7)
+    fr, fl = ch.fr, ch.fl
+    a.plant("r", -3, -2, fr[0], fr[1], yaw=fr[2], apex=0.0,
+            keys=[(3, (fr[0], 0.46, fr[1] - 0.16), fr[2], 36), (8, (fr[0], 0.40, fr[1] - 0.34), fr[2], 34), (11, (fr[0], 0.28, fr[1] - 0.16), fr[2], 20)])
+    a.plant("l", -3, -2, fl[0], fl[1], yaw=fl[2], apex=0.0,
+            keys=[(3, (fl[0], 0.54, fl[1] + 0.12), fl[2], 26), (8, (fl[0], 0.36, fl[1] + 0.24), fl[2], 18), (11, (fl[0], 0.24, fl[1] + 0.14), fl[2], 12)])
+    a.plant("r", 13.5, 30, fr[0], fr[1], yaw=fr[2])
+    a.plant("l", 13.5, 30, fl[0], fl[1], yaw=fl[2])
+    P = ch.pel
+    ky = {
+        0: dict(pel=(P[0], 0.90, P[2]), wh=(-20, 42, 0.40), hl=(20, 42, 0.40)),
+        4: dict(pel=(P[0], 0.90, P[2] + 0.10), pr=(0, 32, 0), cr=(6, 38, 0), wh=(-14, -22, 0.48), hl=(14, -22, 0.48)),
+        7: dict(pel=(P[0], 0.90, P[2] + 0.12), pr=(6, 36, 0), cr=(10, 42, 0), wh=(-46, -42, 0.46), hl=(46, -42, 0.46)),
+        13: dict(pel=(P[0], 0.86, P[2])),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 3, "attack"), (4, 9, "fierce"), (10, 13, "attack")]
+    return a
+
+
+def han_special(ch):
+    n = 26
+    a = Anim("special_1", n, 30)
+    a.active = (5, 19)
+    d = 0.56
+    a.plant("l", -2, 2.5, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.7, p_to=26.0, apex=0.10)
+    a.plant("l", 6.0, 12.0, ch.fl[0], ch.fl[1] + 0.28, yaw=ch.fl[2], hs=0.3, to=0.7, apex=0.10)
+    a.plant("l", 16.0, 40, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=12)
+    a.plant("r", -2, 6.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.7, p_to=26.0, apex=0.10)
+    a.plant("r", 10.0, 16.0, ch.fr[0], ch.fr[1] + 0.28, yaw=ch.fr[2], hs=0.3, to=0.7, apex=0.10)
+    a.plant("r", 20.0, 40, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=12)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        3: dict(pel=(P[0], 0.76, P[2] + 0.04), pr=(-36, 16, 0), cr=(-30, 18, 0), wh=(-40, -10, 0.32), hl=(34, 6, 0.34)),
+        6: dict(pel=(P[0], 0.74, P[2] + 0.20), pr=(24, 18, 0), cr=(42, 20, 0), wh=(14, 12, 0.48), hl=(40, -16, 0.30)),
+        9: dict(pel=(P[0], 0.74, P[2] + 0.32), pr=(-28, 18, 0), cr=(-44, 20, 0), wh=(-46, -16, 0.30), hl=(-14, 14, 0.48)),
+        12: dict(pel=(P[0], 0.73, P[2] + 0.42), pr=(26, 20, 0), cr=(44, 22, 0), wh=(18, 6, 0.48), hl=(42, -14, 0.30)),
+        16: dict(pel=(P[0], 0.72, P[2] + 0.52), pr=(0, 24, 0), cr=(0, 28, 0), wh=(-8, 10, 0.49), hl=(8, 10, 0.49)),
+        19: dict(pel=(P[0], 0.73, P[2] + 0.58), pr=(0, 24, 0), cr=(0, 28, 0), wh=(-66, -12, 0.46), hl=(66, -12, 0.46)),
+        25: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 4, "attack"), (5, 20, "fierce"), (21, 25, "smirk")]
+    return a
+
+
+def han_super(ch):
+    n = 32
+    a = Anim("super_art", n, 30)
+    a.active = (12, 24)
+    d = 0.70
+    a.plant("l", -2, 6.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.7, apex=0.14)
+    a.plant("r", -2, 8.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.7, apex=0.14)
+    a.plant("l", 12.0, 22.0, ch.fl[0], ch.fl[1] + 0.42, yaw=ch.fl[2], hs=0.3, to=0.8, apex=0.12)
+    a.plant("r", 14.0, 23.0, ch.fr[0], ch.fr[1] + 0.42, yaw=ch.fr[2], hs=0.3, to=0.8, apex=0.12)
+    a.plant("l", 27.0, 44, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=14)
+    a.plant("r", 27.5, 44, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=14)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        5: dict(pel=(P[0], 0.62, P[2] - 0.08), pr=(-24, 24, 0), cr=(-18, 28, 0), wh=(24, 6, 0.34), hl=(-24, 6, 0.34)),
+        10: dict(pel=(P[0], 0.70, P[2] + 0.24), pr=(18, 28, 0), cr=(36, 32, 0), wh=(-30, 14, 0.48), hl=(30, -10, 0.44)),
+        14: dict(pel=(P[0], 0.72, P[2] + 0.44), pr=(-34, 24, 0), cr=(-54, 26, 0), wh=(-52, 8, 0.48), hl=(16, 18, 0.48)),
+        18: dict(pel=(P[0], 0.72, P[2] + 0.48), pr=(36, 22, 0), cr=(56, 24, 0), wh=(18, 18, 0.48), hl=(52, -8, 0.48)),
+        22: dict(pel=(P[0], 1.02, P[2] + 0.62), pr=(0, 14, 0), cr=(0, 20, 0), wh=(-12, 42, 0.48), hl=(12, 42, 0.48)),
+        25: dict(pel=(P[0], 0.78, P[2] + 0.70), pr=(0, 32, 0), cr=(0, 38, 0), wh=(-68, -28, 0.48), hl=(68, -28, 0.48)),
+        31: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 6, "smirk"), (7, 26, "fierce"), (27, 31, "smirk")]
+    return a
+
+
+# =================================================================== ATTACKS: RYU SEOL-AH (Porcelain Requiem Bell-Maiden)
+def ryu_light(ch):
+    n = 16
+    a = Anim("attack_light", n, 30)
+    a.active = (5, 8)
+    d = 0.20
+    a.plant("r", -2, 10.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.6, p_to=22.0, apex=0.07)
+    a.plant("r", 13.0, 32, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=10)
+    a.plant("l", -2, 2.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.9, p_to=24.0, apex=0.09)
+    a.plant("l", 5.0, 32, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=12)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        3: dict(pel=(P[0] - 0.03, 0.81, P[2] - 0.03), pr=(-40, 6, 2), cr=(-52, 8, 2), wh=(-58, -14, 0.36), hl=(-22, -16, 0.38), wa=(-48, 24, 0)),
+        6: dict(pel=(P[0], 0.78, P[2] + 0.20), pr=(14, 12, 0), cr=(28, 14, 0), wh=(8, -6, 0.45), hl=(24, -12, 0.40), wa=(26, 12, 0)),
+        8: dict(pel=(P[0], 0.78, P[2] + 0.23), pr=(22, 12, -2), cr=(38, 13, -2), wh=(24, -4, 0.44), hl=(36, -12, 0.38), wa=(52, 6, 0)),
+        15: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 4, "attack"), (5, 10, "fierce"), (11, 15, "neutral")]
+    return a
+
+
+def ryu_heavy(ch):
+    n = 26
+    a = Anim("attack_heavy", n, 30)
+    a.active = (11, 15)
+    d = 0.40
+    a.plant("r", -2, 9.5, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.7, p_to=28.0, apex=0.11)
+    a.plant("r", 19.0, 42, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=12)
+    a.plant("l", -2, 5.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.9, p_to=26.0, apex=0.15)
+    a.plant("l", 10.0, 42, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=14)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        6: dict(pel=(P[0] - 0.03, 0.85, P[2] - 0.09), pr=(-36, -8, 3), cr=(-30, -18, 4), wh=(-22, 66, 0.38), hl=(-2, 60, 0.42), wa=(-6, 118, 12)),
+        10: dict(pel=(P[0], 0.77, P[2] + 0.24), pr=(-12, 12, 0), cr=(-6, 18, 0), wh=(-12, 34, 0.44), hl=(-2, 26, 0.44), wa=(0, 52, 6)),
+        13: dict(pel=(P[0], 0.71, P[2] + 0.42), pr=(2, 30, 0), cr=(6, 38, 0), wh=(-8, -44, 0.46), hl=(-2, -48, 0.42), wa=(4, -46, 0)),
+        17: dict(pel=(P[0], 0.72, P[2] + 0.42), pr=(2, 28, 0), cr=(6, 34, 0), wh=(-8, -46, 0.46), hl=(-2, -50, 0.42), wa=(4, -48, 0)),
+        25: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 9, "attack"), (10, 18, "fierce"), (19, 25, "neutral")]
+    return a
+
+
+def ryu_launcher(ch):
+    n = 22
+    a = Anim("attack_launcher", n, 30)
+    a.active = (9, 13)
+    d = 0.26
+    a.plant("r", -2, 6.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.4, apex=0.09)
+    a.plant("l", -2, 8.0, ch.fl[0], ch.fl[1] + 0.04, yaw=ch.fl[2], to=0.7, p_to=30.0, apex=0.09)
+    a.plant("l", 15.0, 42, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.35, p_hs=14)
+    a.plant("r", 16.0, 42, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.35, p_hs=14)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        5: dict(pel=(P[0], 0.62, P[2] - 0.04), pr=(-38, 26, 3), cr=(-34, 24, 4), wh=(-46, -68, 0.36), hl=(-26, -64, 0.32), wa=(-24, -60, 0)),
+        9: dict(pel=(P[0], 0.84, P[2] + 0.14), pr=(-4, 6, 0), cr=(10, -2, 0), wh=(-8, 8, 0.44), hl=(-2, 2, 0.40), wa=(6, 22, 8)),
+        12: dict(pel=(P[0], 1.00, P[2] + 0.26), pr=(10, -10, 0), cr=(18, -18, 0), wh=(4, 72, 0.44), hl=(2, 66, 0.40), wa=(6, 102, 12)),
+        16: dict(pel=(P[0], 0.80, P[2] + 0.26), pr=(-10, 10, 0), cr=(-6, 10, 0), wh=(-18, 16, 0.42), hl=(-4, 8, 0.40), wa=(14, 42, 4)),
+        21: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 7, "attack"), (8, 15, "fierce"), (16, 21, "neutral")]
+    return a
+
+
+def ryu_air(ch):
+    return yeon_air(ch)
+
+
+def ryu_special(ch):
+    return yeon_special(ch)
+
+
+def ryu_super(ch):
+    return yeon_super(ch)
+
+
+# =================================================================== ATTACKS: KANG YE-SEUL (Crescent Talisman Exorcist)
+def kang_light(ch):
+    n = 13
+    a = Anim("attack_light", n, 30)
+    a.active = (4, 6)
+    d = 0.20
+    a.plant("r", -2, 8.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.5, p_to=22.0, apex=0.07)
+    a.plant("r", 11.0, 30, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=10)
+    a.plant("l", -2, 1.5, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.8, p_to=24.0, apex=0.09)
+    a.plant("l", 4.0, 30, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=12)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        2: dict(pel=(P[0], 0.82, P[2] - 0.03), pr=(-34, 6, 0), cr=(-36, 6, 0), wh=(-42, -16, 0.34), wa=(-18, 22, 0), hl=(26, 14, 0.36)),
+        5: dict(pel=(P[0], 0.80, P[2] + 0.20), pr=(10, 10, 0), cr=(20, 12, 0), wh=(4, 4, 0.48), wa=(8, 6, 0), hl=(34, 22, 0.34)),
+        8: dict(pel=(P[0], 0.82, P[2] + 0.21), pr=(6, 8, 0), cr=(14, 8, 0), wh=(-6, -6, 0.44), wa=(4, 28, 0), hl=(26, 16, 0.36)),
+        12: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 3, "smirk"), (4, 8, "attack"), (9, 12, "smirk")]
+    return a
+
+
+def kang_heavy(ch):
+    n = 22
+    a = Anim("attack_heavy", n, 30)
+    a.active = (8, 12)
+    d = 0.34
+    a.plant("r", -2, 8.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.7, p_to=26.0, apex=0.10)
+    a.plant("r", 16.0, 40, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=12)
+    a.plant("l", -2, 3.5, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.9, p_to=24.0, apex=0.14)
+    a.plant("l", 8.0, 40, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=14)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        4: dict(pel=(P[0], 0.82, P[2] - 0.06), pr=(-44, 4, 2), cr=(-56, 4, 3), wh=(-56, 20, 0.36), hl=(-18, 14, 0.40), wa=(-46, 56, 0), lm=(1.0,), wx=(1.0,)),
+        9: dict(pel=(P[0], 0.78, P[2] + 0.28), pr=(8, 12, 0), cr=(20, 14, 0), wh=(4, 6, 0.46), hl=(22, -4, 0.42), wa=(20, 10, 0), lm=(1.0,), wx=(1.0,)),
+        12: dict(pel=(P[0], 0.78, P[2] + 0.35), pr=(24, 14, -2), cr=(44, 14, -2), wh=(28, -14, 0.45), hl=(40, -24, 0.38), wa=(58, -14, 0), lm=(1.0,), wx=(1.0,)),
+        17: dict(pel=(P[0], 0.82, P[2] + 0.34), pr=(-6, 6, 0), cr=(2, 6, 0), wh=(-10, -14, 0.42), hl=(20, 4, 0.38), wa=(16, 44, 0), lm=(0.0,), wx=(0.0,)),
+        21: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 6, "attack"), (7, 15, "fierce"), (16, 21, "smirk")]
+    return a
+
+
+def kang_launcher(ch):
+    return yeon_launcher(ch)
+
+
+def kang_air(ch):
+    return seol_air(ch)
+
+
+def kang_special(ch):
+    """Lunar Ofuda Volley: priestess twirls staff & projects lunar talismans forward!"""
+    n = 24
+    a = Anim("special_1", n, 30)
+    a.active = (8, 14)
+    feet0(a, ch, -2, 36)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        4: dict(pel=(P[0] - 0.02, 0.82, P[2] - 0.06), pr=(-36, 2, 2), cr=(-42, 0, 3), wh=(-46, 16, 0.38), wa=(-24, 78, 0), hl=(-12, 22, 0.32)),
+        8: dict(pel=(P[0], 0.84, P[2] + 0.08), pr=(14, 6, -2), cr=(26, 8, -2), hr=(-6, 2, 0), wh=(-30, 26, 0.40), wa=(-8, 86, 0), hl=(8, 12, 0.49)),
+        12: dict(pel=(P[0], 0.85, P[2] + 0.10), pr=(18, 6, -2), cr=(32, 6, -2), hr=(-8, 2, 0), wh=(-28, 32, 0.40), wa=(-4, 90, 0), hl=(12, 16, 0.49)),
+        18: dict(pel=(P[0], 0.84, P[2] + 0.04), pr=(-6, 4, 0), cr=(-2, 4, 0), wh=(-26, 6, 0.40), wa=(-6, 78, 0), hl=(18, 10, 0.40)),
+        23: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 6, "smirk"), (7, 16, "fierce"), (17, 23, "smirk")]
+    return a
+
+
+def kang_super(ch):
+    """ECLIPSE TALISMAN BARRAGE: levitating moon-priestess invocation unleashing talisman storm!"""
+    n = 30
+    a = Anim("super_art", n, 30)
+    a.active = (12, 23)
+    a.plant("r", -2, 5.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.5, apex=0.1)
+    a.plant("l", -2, 5.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.5, apex=0.1)
+    a.plant("l", 24.0, 42, ch.fl[0], ch.fl[1], yaw=ch.fl[2], hs=0.3, p_hs=10)
+    a.plant("r", 24.5, 42, ch.fr[0], ch.fr[1], yaw=ch.fr[2], hs=0.3, p_hs=10)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        5: dict(pel=(P[0], 0.78, P[2] - 0.04), pr=(-24, 4, 0), cr=(-18, -4, 0), wh=(-26, 26, 0.40), wa=(-10, 84, 0), hl=(24, 24, 0.38)),
+        10: dict(pel=(P[0], 1.10, P[2] - 0.02), pr=(-12, -8, 0), cr=(-6, -12, 0), hr=(4, -6, 0), wh=(-38, 56, 0.42), wa=(-14, 94, 0), hl=(36, 52, 0.42)),
+        15: dict(pel=(P[0], 1.14, P[2] + 0.08), pr=(16, 8, -2), cr=(28, 12, -2), wh=(-12, 26, 0.46), wa=(10, 20, 0), hl=(12, 18, 0.49)),
+        21: dict(pel=(P[0], 1.08, P[2] + 0.12), pr=(22, 10, -2), cr=(36, 14, -2), wh=(10, 14, 0.48), wa=(22, 4, 0), hl=(16, 14, 0.49)),
+        25: dict(pel=(P[0], 0.82, P[2] + 0.02), pr=(-10, 6, 0), cr=(-6, 6, 0), wh=(-24, 0, 0.40), wa=(-6, 74, 0), hl=(20, 10, 0.38)),
+        29: dict(),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 8, "smirk"), (9, 24, "fierce"), (25, 29, "victory")]
+    return a
+
+
+# =================================================================== ATTACKS: SHIN AH-RIN (Violet Bell-Moon Assassin)
+def shin_light(ch):
+    return han_light(ch)
+
+
+def shin_heavy(ch):
+    return han_heavy(ch)
+
+
+def shin_launcher(ch):
+    return han_launcher(ch)
+
+
+def shin_air(ch):
+    return han_air(ch)
+
+
+def shin_special(ch):
+    n = 26
+    a = Anim("special_1", n, 30)
+    a.active = (6, 18)
+    d = 0.62
+    a.plant("l", -2, 16.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], yaw1=ch.fl[2] + 360.0, p_piv=14.0, piv_u0=0.25)
+    a.plant("l", 20.0, 40, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=12)
+    a.plant("r", -2, 3.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.8, p_to=28.0, apex=0.14)
+    a.plant("r", 20.5, 40, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=12)
+    P = ch.pel
+    for f in range(n):
+        if f <= 4:
+            t = smooth_(f / 4.0)
+            yaw, chy, pz = ch.pr[0] - 28 * t, ch.cr[0] - 40 * t, 0.0
+        elif f <= 18:
+            t = smooth_((f - 4) / 14.0)
+            yaw = ch.pr[0] - 28 + t * (360.0 + 28)
+            chy = ch.cr[0] - 40 + t * (360.0 + 40)
+            pz = d * 0.85 * t
+        else:
+            t = smooth_((f - 18) / 7.0)
+            yaw, chy = ch.pr[0] + 360.0, ch.cr[0] + 360.0
+            pz = d * 0.85 + d * 0.15 * t
+        arm = smooth_(min(1.0, max(0.0, (f - 2) / 4.0))) * (1.0 - smooth_(max(0.0, (f - 18) / 5.0)))
+        K(a, ch, f, pel=(P[0], 0.74 if 3 <= f <= 20 else P[1], P[2] + pz),
+          pr=(yaw, 14 * arm + ch.pr[1] * (1 - arm), 0), cr=(chy, 18 * arm + ch.cr[1] * (1 - arm), 0),
+          wh=(-68 * arm + ch.wh[0] * (1 - arm), 6 * arm + ch.wh[1] * (1 - arm), 0.47 * arm + ch.wh[2] * (1 - arm)),
+          hl=(68 * arm + ch.hl[0] * (1 - arm), 6 * arm + ch.hl[1] * (1 - arm), 0.47 * arm + ch.hl[2] * (1 - arm)),
+          wa=(40 * arm, 10, 35 * arm))
+    a.expr = [(0, 4, "smirk"), (5, 19, "fierce"), (20, 25, "smirk")]
+    return a
+
+
+def shin_super(ch):
+    return han_super(ch)
+
+
 BUILDERS = {
     "baek_yeonhwa": BUILDERS_COMMON + [yeon_light, yeon_heavy, yeon_launcher, yeon_air, yeon_special, yeon_super],
     "yoon_seolrin": BUILDERS_COMMON + [seol_light, seol_heavy, seol_launcher, seol_air, seol_special, seol_super],
+    "han_chaeryeon": BUILDERS_COMMON + [han_light, han_heavy, han_launcher, han_air, han_special, han_super],
+    "ryu_seolah": BUILDERS_COMMON + [ryu_light, ryu_heavy, ryu_launcher, ryu_air, ryu_special, ryu_super],
+    "kang_yeseul": BUILDERS_COMMON + [kang_light, kang_heavy, kang_launcher, kang_air, kang_special, kang_super],
+    "shin_ahrin": BUILDERS_COMMON + [shin_light, shin_heavy, shin_launcher, shin_air, shin_special, shin_super],
 }

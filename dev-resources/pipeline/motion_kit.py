@@ -323,7 +323,15 @@ def qc_anim(rig, a, frames):
 def weapon_tip(frames_i, char_id, rig):
     Rw, Pw = frames_i["Rw"], frames_i["Pw"]
     wi = rig.idx["weapon_root"]
-    loc = np.array([0.04, 1.49, 0.0]) if char_id == "yoon_seolrin" else np.array([0.60, 0.06, 0.0])
+    tips = {
+        "baek_yeonhwa": np.array([0.60, 0.06, 0.0]),
+        "yoon_seolrin": np.array([0.04, 1.49, 0.0]),
+        "han_chaeryeon": np.array([0.0, -0.18, 0.08]),
+        "ryu_seolah": np.array([0.0, 1.02, 0.0]),
+        "kang_yeseul": np.array([-0.04, 0.96, 0.0]),
+        "shin_ahrin": np.array([-0.24, 0.16, 0.0]),
+    }
+    loc = tips.get(char_id, np.array([0.0, 0.60, 0.0]))
     return Pw[wi] + Rw[wi] @ loc
 
 
