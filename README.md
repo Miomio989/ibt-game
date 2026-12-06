@@ -1,5 +1,13 @@
 v0.00.0.1:
-- ...
+- Initial playable demo build launched via `ibt.py` (Python 3.10+, PyGame, 1366x768 @ 60 FPS) supporting Player vs CPU and CPU vs CPU modes.
+- Restored intact `concept/characters.zip` archive from repository history.
+- Built custom C++ NPR anime cel-shading 3D renderer (`dev-resources/pipeline/anime_renderer.cpp`) and Python hi-poly 3D sculpting, skeletal rigging, normal/displacement/specular map baking, GLB/OBJ export, and dual-direction sprite-sheet pipeline.
+- Implemented playable fighter **Baek Yeon-hwa** (*Crimson Bell Reaper*, based on `concept/characters.zip -> 1.png`): 30-bone rigged 3D base model (`dev-resources/models/baek_yeonhwa/`), 17 choreographed combat animations rendered separately for both Right-facing and Left-facing 3D orientations (404 asymmetric sprites, non-gliding foot-pinned walk cycles, multi-expression anime faces), HUD/Versus portraits, and visual previews in `./visual-preview/`.
+- Implemented playable fighter **Yoon Seol-rin** (*Obsidian Glaive Arbiter*, based on `concept/characters.zip -> 2.jpg`): 30-bone rigged 3D base model (`dev-resources/models/yoon_seolrin/`), 17 choreographed combat animations rendered separately for both Right-facing and Left-facing 3D orientations (404 asymmetric sprites, non-gliding foot-pinned walk cycles, multi-expression anime faces), HUD/Versus portraits, and visual previews in `./visual-preview/`.
+- Implemented Stage 1 **Sanctum of the Crimson Lotus Rose** (based on `concept/stages.zip -> sheet-01.jpg`) using the 3-step art pipeline (3D base geometry OBJ/GLB -> SVG vector Gothic-Lotus rose window tracery -> digital painting brushwork & post-production) plus seamless animated background sheets (volumetric god-rays, sacred temple braziers, drifting incense embers & crimson petals) and 4-panel breakdown in `./visual-preview/`.
+- Created 8 Oriental-Gothic MMO-style combat VFX sprite sheets (crimson scythe & frost-moon calligraphic slash arcs, lotus/star hitsparks, Taoist/Buddhist sacred mandala guard shield, Crimson Bell Toll shockwave, Frost-Moon piercing lance, and Overdrive flame aura).
+- Composed, mixed, and mastered studio-quality seamless-loop soundtrack `assets/audio/ost_crimson_sanctum.wav` (*Sanctum of Immortal Blades — Crimson Pulse*, 44.1 kHz, 16-bit stereo, 138 BPM, 80 bars / ~2m19s, breakbeat/progressive/hard-techno with Korean modal & Baroque counterpoint and F-minor bridge modulation) plus 12 combat and UI SFX WAVs.
+- Implemented core 2D fighting engine (`game/`): hitboxes/hurtboxes, chain-cancel combos, air launchers, hitstop, screen shake, Sacred Mandala guard, Tension/Overdrive Super Arts with portrait cut-ins, multi-behavior fighting AI, Oriental-Gothic HUD, Title Screen, Character Select, Versus Splash, and Controls overlay.
 
 [Important: do NOT change anything below this line in the following document.]
 
