@@ -5,6 +5,7 @@ sheets into converted PyGame surfaces at startup for silky 60 FPS even on Mobile
 """
 import json
 import os
+import random
 from typing import Dict, List, Optional
 import pygame
 
@@ -95,23 +96,42 @@ class AudioManager:
                     except Exception:
                         pass
 
+        adir = os.path.join(ASSETS_DIR, "audio")
         self.tracks = {
-            "fight": os.path.join(ASSETS_DIR, "audio", "ost_crimson_sanctum.flac"),
-            "menu": os.path.join(ASSETS_DIR, "audio", "ost_obsidian_moonrise.flac"),
+            "crimson": os.path.join(adir, "ost_crimson_sanctum.flac"),    # Crimson Pulse      - 138 BPM breakbeat / hard techno
+            "obsidian": os.path.join(adir, "ost_obsidian_moonrise.flac"),  # Obsidian Moonrise  - 150 BPM techno-trance (menus)
+            "jade": os.path.join(adir, "ost_jade_serpent.flac"),           # Jade Serpent Breaks - 130 BPM breakbeat / rave
+            "lotus": os.path.join(adir, "ost_black_lotus.flac"),           # Black Lotus Descent - 160 BPM hard techno / rave
         }
+        self.menu_playlist = ["obsidian"]
+        self.fight_playlist = ["crimson", "jade", "lotus"]   # one per match, rotating
+        self.fight_idx = random.randrange(len(self.fight_playlist))
         self.current_track = None
         self.music_loaded = any(os.path.exists(p) for p in self.tracks.values())
 
-    def ensure_track(self, name: str):
-        """Menu screens play 'Obsidian Moonrise'; matches play 'Crimson Pulse'. Seamless loops."""
-        if not (self.enabled and self.music_loaded) or name == self.current_track:
+    def _resolve(self, kind: str) -> Optional[str]:
+        """Map a logical context ('menu' / 'fight') to an existing track name (skips missing files)."""
+        playlist = self.fight_playlist if kind == "fight" else self.menu_playlist
+        for k in range(len(playlist)):
+            name = playlist[(self.fight_idx + k) % len(playlist)] if kind == "fight" else playlist[k]
+            if os.path.exists(self.tracks.get(name, "")):
+                return name
+        return None
+
+    def next_fight_track(self):
+        """Advance the fight playlist (called when a new match starts)."""
+        self.fight_idx = (self.fight_idx + 1) % len(self.fight_playlist)
+
+    def ensure_track(self, kind: str):
+        """Menus play 'Obsidian Moonrise'; each match plays the next fight track. All are seamless loops."""
+        if not (self.enabled and self.music_loaded):
             return
-        path = self.tracks.get(name)
-        if not path or not os.path.exists(path):
+        name = self._resolve(kind)
+        if name is None or name == self.current_track:
             return
         try:
             pygame.mixer.music.fadeout(250) if self.current_track else None
-            pygame.mixer.music.load(path)
+            pygame.mixer.music.load(self.tracks[name])
             pygame.mixer.music.set_volume(self.music_volume)
             pygame.mixer.music.play(loops=-1, fade_ms=400)
             self.current_track = name

@@ -82,6 +82,7 @@ class ImmortalBladesEngine:
         self.round_num = 1
         self.match_winner = None
         self.match_menu_idx = 0
+        self.assets.audio.next_fight_track()   # rotate through the fight OST
         self._start_round()
         self.app_state = "versus"
         self.versus_timer = 0.0
