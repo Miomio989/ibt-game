@@ -418,24 +418,24 @@ def build_unified_anime_body(
 
     torso_y = np.array([
         0.838, 0.882, 0.930, 0.984, 1.050, 1.110, 1.162, 1.212,
-        1.258, 1.298, 1.338, 1.368, 1.406, 1.448,
+        1.258, 1.298, 1.338, 1.368, 1.412, 1.474,
     ], dtype=np.float32)
     torso_rx = np.array([
         0.138, 0.148, 0.144, 0.118, 0.086 * waist_c, 0.098, 0.112, 0.120,
-        0.124, 0.128, 0.124, 0.064, 0.0272, 0.0265,
+        0.124, 0.128, 0.122, 0.046, 0.0258, 0.0252,
     ], dtype=np.float32)
     torso_rzf = np.array([
         0.086, 0.092, 0.091, 0.079, 0.064 * waist_c, 0.072, 0.080, 0.088,
-        0.084, 0.073, 0.056, 0.040, 0.0280, 0.0275,
+        0.084, 0.073, 0.055, 0.034, 0.0265, 0.0260,
     ], dtype=np.float32)
     torso_rzb = np.array([
         0.098, 0.114, 0.106, 0.084, 0.063 * waist_c, 0.070, 0.078, 0.083,
-        0.082, 0.077, 0.062, 0.042, 0.0285, 0.0280,
+        0.082, 0.077, 0.060, 0.036, 0.0272, 0.0268,
     ], dtype=np.float32)
     # Graceful feminine S-curve spinal alignment (subtle lordotic lower back & proud chest!)
     torso_zc = np.array([
         -0.012, -0.014, -0.008, 0.004, 0.012, 0.008, 0.004, 0.002,
-        0.000, -0.003, -0.006, -0.008, -0.010, -0.011,
+        0.000, -0.003, -0.006, -0.009, -0.013, -0.018,
     ], dtype=np.float32)
 
     n_tr = len(torso_y)
@@ -482,9 +482,13 @@ def build_unified_anime_body(
                 notch = -math.exp(-((x / 0.014) ** 2 + ((y - 1.342) / 0.011) ** 2)) * 0.0036
                 z += clav * 0.0045 + notch
 
-            # Soft chin shadow AO on upper neck
+            # Iconic PaintTool SAI curved V-shaped chin cast shadow on upper neck (100% smooth, zero texel jags!)
             if y > 1.385:
-                ao_val -= math.exp(-(((y - 1.425) / 0.024) ** 2)) * (0.42 + 0.58 * max(0.0, ct)) * 0.20
+                chin_v = max(0.0, ct) ** 1.4
+                y_cut = 1.416 - 0.014 * chin_v
+                if y > y_cut - 0.015:
+                    sh_t = min(1.0, max(0.0, (y - (y_cut - 0.012)) / 0.024))
+                    ao_val -= sh_t * (0.18 + 0.16 * chin_v)
 
             # Garment contour shaping
             if is_baek and ri == 8 and ct > 0.1:
@@ -714,7 +718,7 @@ def build_unified_anime_body(
                     else:
                         amat = "patent_leather"
             else:
-                amat = "white_collar" if ri >= n_ar_all - 3 else "blazer_sleeve"
+                amat = "white_collar" if ri >= n_ar_all - 2 else "blazer_sleeve"
 
             va, vb = ri / float(n_ar_all - 1), (ri + 1) / float(n_ar_all - 1)
             if amat == "fishnet_skin":

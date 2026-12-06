@@ -748,7 +748,7 @@ def _solve_cloth_hair_collisions(
         th_l, sh_l, ft_l = joint_pos["thigh_l"], joint_pos["shin_l"], joint_pos["foot_l"]
         pel_fwd = bone_dir("pelvis", (0.0, 0.0, 1.0))
         pel_back = -pel_fwd
-        margin = 0.019 if sim_role == "cloth_tail" else 0.012
+        margin = 0.020 if sim_role == "cloth_tail" else 0.017
 
         th_r_top = th_r * 0.92 + sh_r * 0.08
         th_l_top = th_l * 0.92 + sh_l * 0.08
@@ -764,8 +764,8 @@ def _solve_cloth_hair_collisions(
             for a, b, ra, rb in caps:
                 pts = _push_out_tapered_capsule(
                     pts, a, b, ra, rb, flex,
-                    bias_dir=pel_back if sim_role == "cloth_tail" else None,
-                    bias_weight=0.42 if sim_role == "cloth_tail" else 0.0,
+                    bias_dir=pel_back if sim_role == "cloth_tail" else np.array([0.0, 0.25, 0.0], np.float32),
+                    bias_weight=0.42 if sim_role == "cloth_tail" else 0.14,
                 )
             if sim_grid_shape is not None:
                 pts = _relax_cloth_grid(pts, sim_grid_shape, iters=2, alpha=0.26, wrap_c=(sim_role == "skirt"))

@@ -239,18 +239,14 @@ struct ShadowMap {
                 int8_t ct = casterType[idx];
                 if (ct < 0) continue;
 
-                // Hair casting onto Face/Skin: razor-clean tiny bias so every bang casts its exact shape!
-                if (ct == 1 && (recvShader == 7 || recvShader == 0)) {
-                    if (smZ > lz + 0.0055f) {
+                // Hair casting onto Face: silky tight shadow hugging right beneath bangs!
+                if (ct == 1 && recvShader == 7) {
+                    float dz = smZ - lz;
+                    if (dz > 0.0045f && dz < 0.042f) {
                         hairHits += w;
                     }
                 }
-                // Head/Face casting chin shadow onto neck/body skin
-                else if (ct == 7 && recvShader == 0) {
-                    if (smZ > lz + 0.014f) {
-                        genHits += w;
-                    }
-                }
+                // Head-on-neck uses silky smooth analytical AO (zero coarse shadow-map texel serration!)
                 // Garment casting onto skin/stockings
                 else if ((ct == 2 || ct == 3) && (recvShader == 0 || recvShader == 8)) {
                     if (smZ > lz + 0.016f) {
@@ -292,7 +288,7 @@ inline void buildShadowMap(
 
     // Use a slightly elevated anime key-shadow direction (clean downward bang & chin shadows!)
     Vec3 k = normalize(cfg.keyDir);
-    Vec3 sDir = normalize(Vec3(k.x * 0.68f, std::max(0.46f, k.y * 0.92f), std::max(0.42f, k.z * 0.78f)));
+    Vec3 sDir = normalize(Vec3(k.x * 0.32f, 0.72f, 0.62f));
     Vec3 upRef = (std::fabs(sDir.y) > 0.95f) ? Vec3(0, 0, 1) : Vec3(0, 1, 0);
     sm.axisZ = sDir;
     sm.axisX = normalize(cross(upRef, sm.axisZ));
@@ -520,12 +516,13 @@ inline void shadeAnimeFragment(
         // Delicate warm peach-coral SSS warmth right along the shadow terminator
         shadedSkin = shadedSkin + Vec3(0.068f, 0.020f, 0.022f) * sssBand * (1.0f - ilmUnlitMask);
 
-        // Crisp translucent anime bang cast-shadow (PaintTool SAI multiply layer in warm rose-peach!)
-        Vec3 bangShCol = shadedSkin * Vec3(0.90f, 0.80f, 0.84f);
-        shadedSkin = mix3(shadedSkin, bangShCol, hairCastSh * 0.72f * (1.0f - ilmUnlitMask * 0.82f));
+        // Crisp translucent anime bang cast-shadow strictly on forehead/brow/temples (uv.y > 0.37)
+        float foreMask = smoothstep(0.35f, 0.44f, uv.y);
+        Vec3 bangShCol = shadedSkin * Vec3(0.90f, 0.79f, 0.83f);
+        shadedSkin = mix3(shadedSkin, bangShCol, hairCastSh * foreMask * 0.68f * (1.0f - ilmUnlitMask * 0.86f));
 
         // Ultra-delicate pinpoint lower-lip shimmer ONLY where ILM R marks lip gloss (0..0.72)
-        float lipSpec = smoothstep(0.68f, 0.90f, std::pow(ndh, 52.0f)) * specMask * 0.22f;
+        float lipSpec = smoothstep(0.78f, 0.94f, std::pow(ndh, 72.0f)) * specMask * 0.14f;
         // Soft luminous anime jawline rim bounce
         float rawFres = std::pow(1.0f - ndv, 3.6f) * smoothstep(-0.15f, 0.65f, dot(N, RL));
         float stepRim = smoothstep(0.28f, 0.60f, rawFres);
@@ -543,7 +540,9 @@ inline void shadeAnimeFragment(
         // Seamlessly matched to face porcelain + crisp chin/garment cast shadow!
         // =====================================================================
         float castSh = std::max(hairCastSh * 0.78f, genCastSh * 0.88f);
-        float effLit = litVal * (1.0f - castSh * 0.42f);
+        // Clean cel drop when anatomical chin AO dips below 0.86 (silky smooth iconic anime neck shadow!)
+        float aoShadow = smoothstep(0.87f, 0.75f, ao);
+        float effLit = litVal * (1.0f - castSh * 0.38f) * (1.0f - aoShadow * 0.48f);
         float mainCel = smoothstep(0.38f, 0.48f, effLit);
         float deepCel = smoothstep(0.18f, 0.28f, effLit);
         float sssBand = smoothstep(0.32f, 0.43f, effLit) * (1.0f - smoothstep(0.43f, 0.53f, effLit));
@@ -559,8 +558,7 @@ inline void shadeAnimeFragment(
         // Crisp translucent cast-shadow tint (clean chin shadow on neck!)
         base = mix3(base, base * Vec3(0.90f, 0.78f, 0.82f), castSh * 0.45f * mainCel);
 
-        float spPow = std::pow(ndh, 64.0f);
-        float spec = smoothstep(0.72f, 0.90f, spPow) * 0.07f * specMask * mainCel;
+        float spec = 0.0f; // PaintTool SAI skin is soft matte porcelain (never shiny plastic!)
         float rawFres = std::pow(1.0f - ndv, 3.0f) * smoothstep(-0.10f, 0.65f, dot(N, RL));
         float stepRim = smoothstep(0.30f, 0.58f, rawFres);
         finalCol = base + specCol * spec + rimCol * (stepRim * mat.rimStrength * 0.42f);
@@ -602,35 +600,31 @@ inline void shadeAnimeFragment(
         Vec3 base = mix3(shCol, midCol, band1);
         base = mix3(base, hiCol, band2 * 0.34f);
 
-        // Clean PaintTool SAI scalloped Angel-Ring halo band across upper crown/bangs!
-        // Driven by unified dome normal N.y + gentle strand zigzag so it stays sleek and cohesive.
-        float zigzag = 0.038f * std::sin(uv.x * 18.8495f + 0.5f) + 0.022f * std::cos(uv.x * 37.699f);
-        float ringCoord = (N.y * 0.72f + H.y * 0.28f) + zigzag;
-        float dRing1 = std::fabs(ringCoord - 0.36f);
-        float ringMain = smoothstep(0.095f, 0.032f, dRing1);
-        float ringCore = smoothstep(0.045f, 0.012f, dRing1);
-        // Delicate slender secondary lower shine ribbon
-        float ringSub  = smoothstep(0.048f, 0.015f, std::fabs(ringCoord - 0.16f)) * 0.30f;
+        // Clean PaintTool SAI Graphic Scalloped Angel-Ring Halo (1.png / 2.jpg / Pixiv style!)
+        // Smooth cohesive ribbon across upper forehead/crown with subtle graceful comb-teeth (NO noisy tinsel!).
+        float zigzag = 0.028f * std::sin(uv.x * 12.566f + 0.4f) + 0.014f * std::cos(uv.x * 25.132f);
+        float ringCoord = (N.y * 0.78f + H.y * 0.22f) + zigzag;
+        float dRing1 = std::fabs(ringCoord - 0.40f);
+        float ringMain = smoothstep(0.088f, 0.036f, dRing1);
+        float ringCore = smoothstep(0.038f, 0.014f, dRing1);
+        float ringSub  = smoothstep(0.042f, 0.016f, std::fabs(ringCoord - 0.19f)) * 0.24f;
 
-        // Crisp vertical PaintTool SAI comb-tooth gaps driven by hair fiber specMask & UV
-        float comb = 0.30f + 0.70f * smoothstep(0.28f, 0.72f, specMask);
-        float strandBreak = 0.45f + 0.55f * smoothstep(-0.20f, 0.35f, std::sin(uv.x * 31.4159f + 1.1f));
-        float frontFacing = smoothstep(0.18f, 0.55f, ndv);
-        // Restrict halo cleanly to upper-mid crown & bangs (uv.y < 0.78) so tips stay lush & crisp!
-        float crownMask = smoothstep(0.86f, 0.52f, uv.y) * smoothstep(0.02f, 0.14f, uv.y);
-        float haloMask = smoothstep(0.26f, 0.50f, litVal) * frontFacing * crownMask;
-        float halo = (ringMain * 0.24f + ringCore * 0.44f + ringSub) * comb * strandBreak * haloMask;
+        float comb = 0.45f + 0.55f * smoothstep(0.32f, 0.72f, specMask);
+        float frontFacing = smoothstep(0.22f, 0.58f, ndv);
+        float crownMask = smoothstep(0.76f, 0.44f, uv.y) * smoothstep(0.03f, 0.16f, uv.y);
+        float haloMask = smoothstep(0.28f, 0.52f, litVal) * frontFacing * crownMask;
+        float halo = (ringMain * 0.18f + ringCore * 0.34f + ringSub) * comb * haloMask;
 
         // Subtle PaintTool SAI translucent backlit tip glow near feathered hair ends
         float tipGlow = smoothstep(0.68f, 0.96f, uv.y) * (0.14f + 0.18f * std::pow(1.0f - ndv, 1.8f));
         Vec3 tipCol = mix3(albedo * 1.25f + Vec3(0.08f, 0.04f, 0.06f), rimCol, 0.45f);
 
-        // Crisp slender backlit rim separating hair locks from dark backgrounds
-        float rawFres = std::pow(1.0f - ndv, 2.7f) * smoothstep(-0.20f, 0.72f, dot(N, RL));
-        float stepRim = smoothstep(0.26f, 0.56f, rawFres);
+        // Razor-slender crisp anime backlit hair rim (ZERO wide hazy fog bands!)
+        float rawFres = std::pow(1.0f - ndv, 3.8f) * smoothstep(0.05f, 0.82f, dot(N, RL));
+        float stepRim = smoothstep(0.36f, 0.62f, rawFres);
 
-        Vec3 haloCol = mix3(albedo * 1.45f + Vec3(0.10f, 0.09f, 0.12f), specCol, 0.62f);
-        finalCol = base + haloCol * halo + tipCol * (tipGlow * 0.32f) + rimCol * (stepRim * mat.rimStrength * 0.62f);
+        Vec3 haloCol = mix3(albedo * 1.42f + Vec3(0.09f, 0.08f, 0.12f), specCol, 0.56f);
+        finalCol = base + haloCol * halo + tipCol * (tipGlow * 0.24f) + rimCol * (stepRim * mat.rimStrength * 0.48f);
     }
     else if (mat.shaderType == 3) {
         // =====================================================================
@@ -708,7 +702,8 @@ inline void shadeAnimeFragment(
         base = mix3(base, hiCol, band2 * 0.28f);
 
         Vec3 amb = mix3(cfg.groundFill, cfg.skyFill, N.y * 0.5f + 0.5f) * albedo * 0.12f;
-        float satin = smoothstep(0.64f, 0.80f, std::pow(ndh, std::max(28.0f, (1.0f - rough) * 68.0f))) * (0.14f * (1.0f - rough)) * specMask * band1;
+        float satinMask = smoothstep(0.42f, 0.26f, rough);
+        float satin = smoothstep(0.68f, 0.84f, std::pow(ndh, 48.0f)) * 0.14f * satinMask * specMask * band1;
         float rawFres = std::pow(1.0f - ndv, 2.7f) * smoothstep(-0.15f, 0.72f, dot(N, RL));
         float stepRim = smoothstep(0.28f, 0.56f, rawFres);
         finalCol = base + amb + specCol * satin + rimCol * (stepRim * mat.rimStrength * 0.68f);
