@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 import engine3d as e3d
 import mesh_subd
+import garment_kit as gk
 
 
 # ============================================================================
@@ -186,8 +187,15 @@ def _build_sculpted_ribbon_bow(
                 guv[ri, ci] = [ci / float(n_w - 1), t]
         v, u, tr = _build_grid_mesh(gp, guv, cap_bottom=False, cap_top=False)
         bi, bw = _single_weights(len(v), b_idx)
+        # Fold shading: dark pinched throat at the knot, lit crown of the loop, soft darker edges
+        loop_ao = np.zeros((n_s, n_w), np.float32)
+        for ri in range(n_s):
+            crown = math.sin(ri / float(n_s - 1) * math.pi) ** 0.8
+            for ci in range(n_w):
+                edge = 1.0 - 0.14 * abs(ci / float(n_w - 1) - 0.5) * 2.0
+                loop_ao[ri, ci] = (0.52 + 0.48 * crown) * edge
         parts.append(e3d.MeshPart(f"{name}_loop_{s_tag}", v, u, tr, mat_name, bi, bw,
-                                  ao=np.full((len(v),), 0.94, np.float32)))
+                                  ao=loop_ao.reshape(-1)))
 
     for s_sign, s_tag, len_m in ((-1.0, "r", 0.92), (1.0, "l", 1.06)):
         L = tail_len * len_m * scale
@@ -208,8 +216,11 @@ def _build_sculpted_ribbon_bow(
                 guv[ri, ci] = [ci / 4.0, t]
         v, u, tr = _build_grid_mesh(gp, guv, cap_bottom=False, cap_top=False)
         bi, bw = _single_weights(len(v), b_idx)
+        tail_ao = np.zeros((n_tr, 5), np.float32)
+        for ri in range(n_tr):
+            tail_ao[ri, :] = 0.60 + 0.40 * (ri / float(n_tr - 1)) ** 0.7
         parts.append(e3d.MeshPart(f"{name}_tail_{s_tag}", v, u, tr, mat_name, bi, bw,
-                                  ao=np.full((len(v),), 0.92, np.float32), sim_role=sim_role))
+                                  ao=tail_ao.reshape(-1), sim_role=sim_role))
     return parts
 
 
@@ -1997,6 +2008,13 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
         outline_weight=0.54, outline_color=(0.24, 0.04, 0.08), mat_group=6,
     ))
     ch.add_material(e3d.MaterialSpec(
+        name="crimson_bow", shader_type=2, normal_img=cloth_norm,
+        base_color=(0.58, 0.055, 0.12, 1.0), shadow_tint=(0.50, 0.18, 0.36),
+        spec_color=(1.0, 0.80, 0.78), rim_color=(1.0, 0.66, 0.50),
+        roughness=0.26, rim_strength=0.42, normal_strength=0.62,
+        outline_weight=0.54, outline_color=(0.20, 0.03, 0.07), mat_group=6,
+    ))
+    ch.add_material(e3d.MaterialSpec(
         name="crimson_train", shader_type=2, albedo_img=make_tattered_crimson_train_texture(), normal_img=cloth_norm,
         shadow_tint=(0.54, 0.22, 0.38), spec_color=(1.0, 0.84, 0.82),
         rim_color=(1.0, 0.72, 0.54), roughness=0.28, rim_strength=0.56, normal_strength=0.54,
@@ -2066,7 +2084,7 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
 
     ch.add_part(_build_baek_puff_sleeve(skel))
     for p in _build_sculpted_ribbon_bow(
-        skel, "sleeve_bow_r", (-0.228, 1.158, 0.044), "upper_arm_r", "crimson_silk",
+        skel, "sleeve_bow_r", (-0.228, 1.158, 0.044), "upper_arm_r", "crimson_bow",
         scale=1.02, facing=(-0.45, 0.0, 0.89), tail_len=0.074,
     ):
         ch.add_part(p)
@@ -2077,69 +2095,35 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
     b_thr, b_thl = skel.name_to_idx["thigh_r"], skel.name_to_idx["thigh_l"]
     b_cl1, b_cl2 = skel.name_to_idx["cloth_l1"], skel.name_to_idx["cloth_l2"]
 
-    n_sr, n_sc = 18, 56
-    sgp = np.zeros((n_sr, n_sc + 1, 3), dtype=np.float32)
-    sgu = np.zeros((n_sr, n_sc + 1, 2), dtype=np.float32)
-    for ri in range(n_sr):
-        t = ri / float(n_sr - 1)
-        for ci in range(n_sc + 1):
-            u = ci / float(n_sc)
-            th = (u - 0.5) * 2.0 * math.pi
-            st, ct = math.sin(th), math.cos(th)
-            hem_y = 0.674 + 0.072 * (max(0.0, st) ** 1.1) - 0.028 * max(0.0, -st)
-            y = 0.935 * (1.0 - t) + hem_y * t
-            rx = 0.174 + 0.082 * (t ** 0.92)
-            rz = 0.132 + 0.068 * (t ** 0.92)
-            fold = 1.0 + 0.056 * (t ** 1.12) * (0.65 * math.sin(th * 7.0 + 0.4) + 0.35 * math.cos(th * 13.0))
-            sgp[ri, ci] = [st * rx * fold, y, -0.008 + ct * rz * fold]
-            sgu[ri, ci] = [u, t]
-    sv, su, str_ = _build_grid_mesh(sgp, sgu, cap_bottom=False, cap_top=False)
-    sbi = np.zeros((len(sv), 4), dtype=np.int32)
-    sbw = np.zeros((len(sv), 4), dtype=np.float32)
-    for i, p in enumerate(sv):
-        t = float(su[i, 1])
-        b_dir = b_sf if p[2] >= 0 else b_sb
-        b_leg = b_thl if p[0] >= 0 else b_thr
-        w_leg = (t ** 1.35) * 0.26 * min(1.0, abs(p[0]) / 0.08)
-        w_dir = t * 0.54
-        w_pel = max(0.05, 1.0 - w_leg - w_dir)
-        s_tot = w_pel + w_dir + w_leg
-        sbi[i, 0], sbw[i, 0] = b_pel, w_pel / s_tot
-        sbi[i, 1], sbw[i, 1] = b_dir, w_dir / s_tot
-        sbi[i, 2], sbw[i, 2] = b_leg, w_leg / s_tot
-    ch.add_part(e3d.MeshPart("baek_skirt", sv, su, str_, "black_velvet", sbi, sbw,
-                             sim_role="skirt", sim_grid_shape=(n_sr, n_sc + 1)))
+    # Garment Kit v1: body-hugging waist, belt hides the seam, double-layer rolled hem, godet folds with real AO
+    ch.add_part(gk.build_waist_belt(skel, "baek", "waist_belt", "patent_leather", 0.936, 0.984))
+    ch.add_part(gk.build_lined_skirt(
+        skel, "baek", "baek_skirt", "black_velvet",
+        y_top=0.962,
+        hem_y=lambda th: 0.690 + 0.068 * np.maximum(0.0, np.sin(th)) ** 1.1 - 0.030 * np.maximum(0.0, -np.sin(th)) + 0.007 * np.cos(th * 9.0 + 0.6),
+        flare=0.088, margin=0.004,
+        fold=lambda u, th: 0.70 * np.cos(th * 7.0 + 0.4) + 0.30 * np.cos(th * 13.0 + 1.1),
+        fold_amp=(0.003, 0.026), n_rows=22, n_cols=112,
+        contact_y=0.940, contact_span=0.060, ao_valley=0.34,
+    ))
+    belt_ring_v, belt_ring_u, belt_ring_t = e3d.build_uv_sphere((0.0, 0.0, 0.0), 0.017, 0.017, 0.007, 20, 12)
+    belt_ring_v = belt_ring_v + np.array([-0.040, 0.960, 0.110], np.float32)
+    rbi, rbw = _single_weights(len(belt_ring_v), b_pel)
+    ch.add_part(e3d.MeshPart("belt_buckle", belt_ring_v, belt_ring_u, belt_ring_t, "antique_gold", rbi, rbw))
 
-    # 5. 3-Tier Ruffled Tattered Crimson Satin Bustle Train (concept/1.png!)
-    for layer_i, (r_off, y_hem, th0, th1, amp_ruff) in enumerate([
-        (0.010, 0.20, math.radians(14.0), math.radians(174.0), 0.036),
-        (0.024, 0.34, math.radians(20.0), math.radians(158.0), 0.044),
-        (0.038, 0.50, math.radians(22.0), math.radians(136.0), 0.052),
-    ]):
-        nr_t, nc_t = 18, 30
-        tgp = np.zeros((nr_t, nc_t, 3), dtype=np.float32)
-        tgu = np.zeros((nr_t, nc_t, 2), dtype=np.float32)
-        for ri in range(nr_t):
-            t = ri / float(nr_t - 1)
-            for ci in range(nc_t):
-                u = ci / float(nc_t - 1)
-                ang = th0 + (th1 - th0) * u
-                sa, ca = math.sin(ang), math.cos(ang)
-                y_end = y_hem + 0.14 * (1.0 - math.sin(u * math.pi))
-                y = 0.916 * (1.0 - t) + y_end * t
-                rx = (0.176 + r_off) + (0.145 + r_off * 1.1) * (t ** 1.12)
-                rz = (0.136 + r_off) + (0.128 + r_off * 1.1) * (t ** 1.12)
-                ruff = 1.0 + amp_ruff * (t ** 0.95) * math.sin(u * 7.5 * math.pi + layer_i * 1.6)
-                tgp[ri, ci] = [ca * rx * ruff, y, -0.015 - sa * rz * ruff]
-                tgu[ri, ci] = [u, t]
-        tv, tu, ttr = _build_grid_mesh(tgp, tgu, cap_bottom=False, cap_top=False)
-        tbi, tbw = _chain_weights_by_param(tv[:, 1], [(0.24, b_cl2), (0.58, b_cl1), (0.90, b_pel)])
-        ch.add_part(e3d.MeshPart(f"crimson_train_{layer_i}", tv, tu, ttr, "crimson_train", tbi, tbw,
-                                 ao=_compute_ao_gradient(tv, 0.20, 0.92, 0.86, 1.0),
-                                 sim_role="cloth_tail", sim_grid_shape=(nr_t, nc_t)))
+    # 5. Tattered crimson satin train as 11 geometric shard panels in two staggered layers (concept/1.png)
+    shards = []
+    angs = [20, 36, 50, 64, 78, 90, 102, 116, 130, 144, 160]
+    ends = [0.40, 0.31, 0.25, 0.20, 0.17, 0.15, 0.17, 0.21, 0.26, 0.33, 0.41]
+    for i, (a_, e_) in enumerate(zip(angs, ends)):
+        shards.append(dict(ang=a_, w=16.0 + (i % 3) * 2.0, y_end=e_, off=0.026 + 0.016 * (i % 2),
+                           flare=0.105 + 0.025 * (i % 2), curl=0.018 + 0.010 * ((i + 1) % 3), ripple=0.010 + 0.004 * (i % 3),
+                           ragged=0.040 + 0.012 * (i % 3), seed=0.9 * i, sway=math.radians(((i * 37) % 11 - 5) * 0.9)))
+    for p in gk.build_shard_train(skel, "baek", "crimson_train", "crimson_train", shards, y_top=0.952):
+        ch.add_part(p)
 
     for p in _build_sculpted_ribbon_bow(
-        skel, "hip_bow", (0.184, 0.900, 0.056), "pelvis", "crimson_silk",
+        skel, "hip_bow", (0.184, 0.900, 0.056), "pelvis", "crimson_bow",
         scale=1.48, facing=(0.76, 0.08, 0.64), tail_len=0.165, sim_role="cloth_tail",
     ):
         ch.add_part(p)
@@ -2149,7 +2133,7 @@ def build_baek_yeonhwa_v5() -> e3d.RiggedCharacter3D:
         sname = "r" if side < 0 else "l"
         b_th = skel.name_to_idx[f"thigh_{sname}"]
         for p in _build_sculpted_ribbon_bow(
-            skel, f"boot_bow_{sname}", (side * 0.092, 0.638, 0.084), f"thigh_{sname}", "crimson_silk",
+            skel, f"boot_bow_{sname}", (side * 0.092, 0.638, 0.084), f"thigh_{sname}", "crimson_bow",
             scale=0.94, facing=(side * 0.14, 0.05, 0.98), tail_len=0.072,
         ):
             ch.add_part(p)
@@ -2315,41 +2299,19 @@ def build_yoon_seolrin_v5() -> e3d.RiggedCharacter3D:
     b_pel = skel.name_to_idx["pelvis"]
     b_sf, b_sb = skel.name_to_idx["skirt_f"], skel.name_to_idx["skirt_b"]
     b_thr, b_thl = skel.name_to_idx["thigh_r"], skel.name_to_idx["thigh_l"]
-    n_sr, n_sc = 18, 80
-    n_pleats = 20
-    sgp = np.zeros((n_sr, n_sc + 1, 3), dtype=np.float32)
-    sgu = np.zeros((n_sr, n_sc + 1, 2), dtype=np.float32)
-    for ri in range(n_sr):
-        t = ri / float(n_sr - 1)
-        y = 0.902 * (1.0 - t) + 0.670 * t
-        rx = 0.174 + 0.082 * (t ** 0.92)
-        rz = 0.132 + 0.068 * (t ** 0.92)
-        for ci in range(n_sc + 1):
-            u = ci / float(n_sc)
-            th = (u - 0.5) * 2.0 * math.pi
-            st, ct = math.sin(th), math.cos(th)
-            # Sharp knife-pleat sawtooth modulation
-            ph = (u * n_pleats) % 1.0
-            k_pleat = (ph / 0.25) if ph < 0.25 else (1.0 - (ph - 0.25) / 0.75)
-            pleat = 1.0 + (0.048 * (0.28 + 0.72 * t)) * (k_pleat - 0.5) * 2.0
-            sgp[ri, ci] = [st * rx * pleat, y, -0.008 + ct * rz * pleat]
-            sgu[ri, ci] = [u, t]
-    sv, su, str_ = _build_grid_mesh(sgp, sgu, cap_bottom=False, cap_top=False)
-    sbi = np.zeros((len(sv), 4), dtype=np.int32)
-    sbw = np.zeros((len(sv), 4), dtype=np.float32)
-    for i, p in enumerate(sv):
-        t = float(su[i, 1])
-        b_dir = b_sf if p[2] >= 0 else b_sb
-        b_leg = b_thl if p[0] >= 0 else b_thr
-        w_leg = (t ** 1.35) * 0.26 * min(1.0, abs(p[0]) / 0.08)
-        w_dir = t * 0.52
-        w_pel = max(0.05, 1.0 - w_leg - w_dir)
-        s_tot = w_pel + w_dir + w_leg
-        sbi[i, 0], sbw[i, 0] = b_pel, w_pel / s_tot
-        sbi[i, 1], sbw[i, 1] = b_dir, w_dir / s_tot
-        sbi[i, 2], sbw[i, 2] = b_leg, w_leg / s_tot
-    ch.add_part(e3d.MeshPart("pleated_skirt", sv, su, str_, "pleated_skirt", sbi, sbw,
-                             sim_role="skirt", sim_grid_shape=(n_sr, n_sc + 1)))
+    # Garment Kit v1: 20 real knife pleats (metres, not percent), tucked under the blazer hem with a contact shadow,
+    # rolled double-layer hem with lining, pleat valleys carry AO so the cel bands read every fold.
+    def _knife_pleat(u, th, n=20):
+        ph = (u * n) % 1.0
+        return 2.0 * np.where(ph < 0.78, ph / 0.78, (1.0 - ph) / 0.22) - 1.0
+    ch.add_part(gk.build_lined_skirt(
+        skel, "yoon", "pleated_skirt", "pleated_skirt",
+        y_top=0.905,
+        hem_y=lambda th: 0.672 - 0.005 * (_knife_pleat(th / (2 * math.pi) + 0.5, th) * 0.5 + 0.5),
+        flare=0.086, margin=-0.014, flare_pow=0.85,
+        fold=_knife_pleat, fold_amp=(0.002, 0.036), n_rows=24, n_cols=160, amp_pow=2.0,
+        contact_y=0.846, contact_span=0.070, ao_valley=0.34,
+    ))
 
     # 5. Sculpted Tailored Charcoal Swallowtail Coattails (2.jpg!)
     b_cl1, b_cl2 = skel.name_to_idx["cloth_l1"], skel.name_to_idx["cloth_l2"]
@@ -2365,12 +2327,13 @@ def build_yoon_seolrin_v5() -> e3d.RiggedCharacter3D:
                 # Pointed gothic swallowtail hem sweeping gracefully down behind calves (2.jpg)
                 y_end = 0.54 - 0.12 * (u ** 0.75) + 0.06 * ((u - 0.58) ** 2)
                 y = 0.896 * (1.0 - t) + y_end * t
-                ang = math.radians(10.0 + 74.0 * u)
+                ang = math.radians(10.0 + 78.0 * u)
                 sa, ca = math.sin(ang), math.cos(ang)
                 tip_taper = 1.0 - 0.24 * (t ** 1.55) * abs(u - 0.54)
-                rx = (0.176 + 0.096 * (t ** 1.04)) * tip_taper
-                rz = (0.134 + 0.100 * (t ** 1.04)) * tip_taper
-                cgp[ri, ci] = [side * ca * rx, y, -0.014 - sa * rz]
+                rx = (0.200 + 0.150 * (t ** 0.90)) * tip_taper
+                rz = (0.158 + 0.150 * (t ** 0.90)) * tip_taper
+                rip = 1.0 + 0.060 * (t ** 1.3) * math.cos(u * 3.4 * math.pi + (0.8 if side > 0 else 0.0))
+                cgp[ri, ci] = [side * ca * rx * rip, y, -0.014 - sa * rz * rip]
                 cgu[ri, ci] = [u, t]
         cv, cu, ct = _build_grid_mesh(cgp, cgu, cap_bottom=False, cap_top=False, flip_winding=(side < 0))
         cbi, cbw = _chain_weights_by_param(cv[:, 1], [(0.44, b2), (0.68, b1), (0.89, b_pel)])

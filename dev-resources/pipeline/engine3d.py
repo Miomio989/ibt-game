@@ -768,7 +768,8 @@ def _solve_cloth_hair_collisions(
                     bias_weight=0.42 if sim_role == "cloth_tail" else 0.14,
                 )
             if sim_grid_shape is not None:
-                pts = _relax_cloth_grid(pts, sim_grid_shape, iters=2, alpha=0.26, wrap_c=(sim_role == "skirt"))
+                # Detail-preserving: only the SIMULATED displacement is smoothed, so authored pleats/folds/hem lips survive
+                pts = ref_len_pts + _relax_cloth_grid(pts - ref_len_pts, sim_grid_shape, iters=2, alpha=0.26, wrap_c=(sim_role == "skirt"))
                 pts = _enforce_pbd_vertical_lengths(pts, ref_len_pts, sim_grid_shape, stiffness=0.55)
         # Strict final non-penetration pass + ground clearance (never clips below y=0.012!)
         for a, b, ra, rb in caps:
