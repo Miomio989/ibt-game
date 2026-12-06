@@ -324,6 +324,28 @@ def paint_sai_pixiv_face(
     gd.rectangle([nx0, ny0, nx1, ny1], fill=(int(skin[0] * 0.88), int(skin[1] * 0.74), int(skin[2] * 0.78), 95))
     dg_ilm.rectangle([nx0, ny0, nx1, ny1], fill=92)
 
+    # v8 sculpted facial planes: cheekbone light, hollow under the cheekbone, jaw shadow.
+    # These are painted into the ILM shadow-bias channel so the cel terminator itself
+    # wraps the face instead of sitting on it like a flat mask.
+    for s_side in (-1, 1):
+        # cheekbone catch-light
+        cbx, cby = P(s_side * 0.040, 1.5085, 0.090)
+        dg_ilm.ellipse([cbx - 0.020 * px_m, cby - 0.011 * px_m,
+                        cbx + 0.020 * px_m, cby + 0.011 * px_m], fill=166)
+        # cheek hollow (soft rose shadow)
+        chx, chy = P(s_side * 0.052, 1.4870, 0.088)
+        dg_ilm.ellipse([chx - 0.017 * px_m, chy - 0.009 * px_m,
+                        chx + 0.017 * px_m, chy + 0.009 * px_m], fill=104)
+        # jawline shadow band
+        jx, jy = P(s_side * 0.060, 1.4630, 0.080)
+        dg_ilm.ellipse([jx - 0.022 * px_m, jy - 0.008 * px_m,
+                        jx + 0.022 * px_m, jy + 0.008 * px_m], fill=112)
+    # temple shadow next to the hairline
+    for s_side in (-1, 1):
+        tx, ty = P(s_side * 0.070, 1.545, 0.070)
+        dg_ilm.ellipse([tx - 0.016 * px_m, ty - 0.014 * px_m,
+                        tx + 0.016 * px_m, ty + 0.014 * px_m], fill=110)
+
     grad_layer = grad_layer.filter(ImageFilter.GaussianBlur(radius=0.008 * px_m))
     ilm_g = ilm_g.filter(ImageFilter.GaussianBlur(radius=0.007 * px_m))
     img = Image.alpha_composite(img, grad_layer)
@@ -370,14 +392,14 @@ def paint_sai_pixiv_face(
     db_ilm = ImageDraw.Draw(ilm_b)
 
     # Exact template golden eye layout: expressive, soulful, balanced spacing, full iris coverage!
-    xi = 0.0152
-    xo = 0.0628
-    yc = 1.5145
+    xi = 0.0075
+    xo = 0.0845
+    yc = 1.5140
     ts = np.linspace(0.0, 1.0, 96)
 
     # Larger expressive face-stylization-template.png eye proportions (readable even at gameplay sprite scale!)
-    eye_h_mult = 0.92 if eye_style in ("baek", "seolah", "yeseul") else (0.86 if eye_style in ("chae", "ahrin") else 0.84)
-    outer_lift = 0.0062 if eye_style in ("baek", "ahrin") else (0.0042 if eye_style in ("seolah", "yeseul") else 0.0050)
+    eye_h_mult = 1.02 if eye_style in ("baek", "seolah", "yeseul") else (0.96 if eye_style in ("chae", "ahrin") else 0.94)
+    outer_lift = 0.0070 if eye_style in ("baek", "ahrin") else (0.0048 if eye_style in ("seolah", "yeseul") else 0.0056)
 
     for s in (-1, 1):
         xs = s * (xi + ts * (xo - xi))
@@ -386,8 +408,8 @@ def paint_sai_pixiv_face(
         base_y = yc - 0.0032 + tilt * ts
 
         open_up = eye_open * (1.0 - lid_drop * 0.42)
-        h_up = 0.0218 * eye_h_mult * open_up
-        h_lo = 0.0076 * eye_h_mult * max(eye_open, 0.0)
+        h_up = 0.0232 * eye_h_mult * open_up
+        h_lo = 0.0084 * eye_h_mult * max(eye_open, 0.0)
         # Signature template upper arch: graceful inner rise -> sleek arched crown -> cat-eye sweep!
         up_curve = np.sin(np.pi * (ts ** 0.64)) ** 0.48
         if lid_drop > 0.06:
@@ -423,8 +445,8 @@ def paint_sai_pixiv_face(
             # Layer 2-7: LARGE, LUMINOUS PAINTTOOL SAI JEWEL IRIS (matching face-stylization-template.png!)
             icx = s * (xi + 0.485 * (xo - xi))
             icy = yc + 0.0088 * open_up
-            irx = 0.0168
-            iry = 0.0200
+            irx = 0.0205
+            iry = 0.0232
             cxp, cyp = P(icx, icy, 0.085)
             rxp = irx * px_m
             ryp = iry * px_m
@@ -513,9 +535,9 @@ def paint_sai_pixiv_face(
             ov.paste(patch, (0, 0), eye_mask)
 
             # CALLIGRAPHIC LAYERED UPPER EYELASH ARCH + DELICATE FEATHERED OUTER WING (exact template!)
-            lash_scale = 1.12 if eye_style == "baek" else 0.96
+            lash_scale = 1.30 if eye_style == "baek" else 1.14
             thick_arr = np.interp(ts, [0.0, 0.15, 0.52, 0.86, 1.0],
-                                  [0.0010, 0.0046, 0.0068, 0.0058, 0.0020]) * lash_scale
+                                  [0.0012, 0.0052, 0.0078, 0.0068, 0.0024]) * lash_scale
             outer_up = [P(x, y + th, z) for x, y, z, th in zip(xs, up_y, zs, thick_arr)]
             flick_pt = P(s * (xo + 0.0095), up_y[-1] + 0.0042 + max(0.0, -brow_tilt) * 0.18, zs[-1] - 0.003)
             lash_poly = up_pts + [flick_pt] + outer_up[::-1]
@@ -599,11 +621,11 @@ def paint_sai_pixiv_face(
         bxs = s * ((xi - 0.001) + bt * (xo - xi + 0.004))
         bzs = 0.091 - 0.017 * (bt ** 1.48)
         bys = (
-            yc + 0.0305 + brow_y
+            yc + 0.0278 + brow_y
             + brow_tilt * (0.5 - bt) * 1.15
             + 0.0044 * np.sin(np.pi * (bt ** 0.68))
         )
-        b_thick = np.interp(bt, [0.0, 0.16, 0.62, 1.0], [0.0010, 0.0023, 0.0017, 0.0006])
+        b_thick = np.interp(bt, [0.0, 0.16, 0.62, 1.0], [0.0013, 0.0031, 0.0022, 0.0007])
         b_lo = [P(x, y, z) for x, y, z in zip(bxs, bys, bzs)]
         b_hi = [P(x, y + th, z) for x, y, z, th in zip(bxs, bys, bzs, b_thick)]
         brow_poly = b_lo + b_hi[::-1]
@@ -615,7 +637,7 @@ def paint_sai_pixiv_face(
     #    Whisper-soft warm coral-peach side shadow wedge + razor-crisp tiny angled nose-tip tick!
     nose_soft = Image.new("RGBA", (W, W), (0, 0, 0, 0))
     nd = ImageDraw.Draw(nose_soft)
-    n_sh_soft = (int(skin[0] * 0.90), int(skin[1] * 0.68), int(skin[2] * 0.68), 118)
+    n_sh_soft = (int(skin[0] * 0.86), int(skin[1] * 0.60), int(skin[2] * 0.62), 168)
     p_nbridge = P(0.0010, 1.5005, 0.098)
     p_ntip = P(0.0002, 1.4900, 0.106)
     p_nwing = P(0.0048, 1.4892, 0.100)
@@ -626,8 +648,12 @@ def paint_sai_pixiv_face(
     d = ImageDraw.Draw(ov)
 
     # Tiny crisp calligraphic nose-tip shadow tick (NEVER a heavy dark line!)
-    n_ink_col = (int(skin[0] * 0.48), int(skin[1] * 0.27), int(skin[2] * 0.30), 228)
-    d.line([P(0.0008, 1.4940, 0.104), p_ntip, p_nbot], fill=n_ink_col, width=max(2, int(0.00082 * px_m)))
+    n_ink_col = (int(skin[0] * 0.44), int(skin[1] * 0.23), int(skin[2] * 0.27), 240)
+    d.line([P(0.0008, 1.4940, 0.104), p_ntip, p_nbot], fill=n_ink_col, width=max(2, int(0.00105 * px_m)))
+    # Nose-bridge luminous highlight (the single most readable facial plane at sprite scale)
+    nh_p = P(-0.0010, 1.5075, 0.104)
+    d.ellipse([nh_p[0] - 0.0011 * px_m, nh_p[1] - 0.0038 * px_m,
+               nh_p[0] + 0.0011 * px_m, nh_p[1] + 0.0038 * px_m], fill=(255, 246, 242, 120))
     db_ilm.line([P(0.0006, 1.4926, 0.104), p_ntip, p_nbot], fill=175, width=max(2, int(0.00080 * px_m)))
 
     # 5. REFINED PAINTTOOL SAI LIPS & MOUTH (ZERO shiny plastic sausage blob!)
@@ -638,15 +664,15 @@ def paint_sai_pixiv_face(
     if mouth_kind in ("poised", "smirk", "smile"):
         mt = np.linspace(-1.0, 1.0, 40)
         if mouth_kind == "poised":
-            mw = 0.0150 if eye_style == "yoon" else 0.0160
+            mw = 0.0162 if eye_style == "yoon" else 0.0174
             # Refined cool poised anime mouth (gentle subtle contour, NOT stiff flat bar!)
             m_ys = my + 0.0005 * (mt ** 2) - 0.0007 * np.exp(-((mt / 0.32) ** 2))
         elif mouth_kind == "smirk":
-            mw = 0.0172
+            mw = 0.0186
             # Alluring cool subtle gothic half-smile (matching 1.png poised charm!)
             m_ys = my + 0.0014 * (mt ** 2) + 0.0012 * mt - 0.0006 * np.exp(-((mt / 0.34) ** 2))
         else:  # victory smile
-            mw = 0.0195
+            mw = 0.0210
             m_ys = my + 0.0030 * (mt ** 2) - 0.0008 * np.exp(-((mt / 0.38) ** 2))
 
         m_xs = mt * mw
@@ -658,7 +684,7 @@ def paint_sai_pixiv_face(
         lcx, lcy = P(0.0, my - 0.0038, 0.093)
         lrx = mw * 0.68 * px_m
         lry = 0.0036 * px_m
-        lip_alpha = 115 if eye_style == "baek" else 84
+        lip_alpha = 132 if eye_style == "baek" else 104
         ld.ellipse([lcx - lrx, lcy - lry, lcx + lrx, lcy + lry], fill=(*lip_rgb, lip_alpha))
         # Subtle upper-lip tint
         ucx, ucy = P(0.0, my + 0.0016, 0.093)
@@ -780,8 +806,8 @@ def build_pixiv_head_v5(skel: e3d.Skeleton, mat_face: str, mat_skin: str, mat_ea
         1.574, 1.602, 1.630, 1.656, 1.676, 1.688, 1.694
     ], dtype=np.float32)
     rx_stops = np.array([
-        0.008, 0.024, 0.045, 0.065, 0.079, 0.089, 0.095, 0.099,
-        0.101, 0.103, 0.100, 0.090, 0.070, 0.041, 0.004
+        0.008, 0.023, 0.043, 0.061, 0.074, 0.083, 0.089, 0.093,
+        0.095, 0.097, 0.094, 0.085, 0.066, 0.039, 0.004
     ], dtype=np.float32)
     zf_stops = np.array([
         0.062, 0.084, 0.093, 0.097, 0.099, 0.100, 0.100, 0.101,
@@ -944,53 +970,63 @@ def _scale_hair_parts_for_head(parts: List[e3d.MeshPart], sx=1.11, sy=1.08, sz=1
 # ============================================================================
 
 def make_sai_hair_texture(base_rgb, hi_rgb, dark_rgb, tip_rgb=None, w=1024, h=1024, seed=7) -> Tuple[Image.Image, Image.Image]:
-    """PaintTool SAI silky strand-painted anime hair albedo + sharp comb-tooth specular fiber map."""
+    """PaintTool SAI silky strand-painted anime hair albedo + sharp comb-tooth specular fiber map.
+
+    v8: brighter mid-tone body, stronger clump value separation and a dedicated
+    angel-ring highlight band so hair reads as painted clumps instead of a dark helmet.
+    """
     rng = np.random.RandomState(seed)
     v = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
     u = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
 
-    # Root-to-body-to-tip luminous PaintTool SAI color gradient
     base = np.array(base_rgb, dtype=np.float32)[None, None, :]
     dark = np.array(dark_rgb, dtype=np.float32)[None, None, :]
     hi = np.array(hi_rgb, dtype=np.float32)[None, None, :]
     tip = np.array(tip_rgb if tip_rgb else hi_rgb, dtype=np.float32)[None, None, :]
 
-    root_sh = np.exp(-((v / 0.14) ** 2))
-    tip_lit = np.clip((v - 0.68) / 0.32, 0.0, 1.0) ** 1.5
-    col = base * (1.0 - 0.42 * root_sh[..., None]) + dark * (0.42 * root_sh[..., None])
-    col = col * (1.0 - 0.18 * tip_lit[..., None]) + tip * (0.18 * tip_lit[..., None])
+    # Root -> luminous mid-body -> slightly deeper tip
+    root_sh = np.exp(-((v / 0.16) ** 2))
+    tip_lit = np.clip((v - 0.72) / 0.28, 0.0, 1.0) ** 1.4
+    col = base * (1.0 - 0.30 * root_sh[..., None]) + dark * (0.30 * root_sh[..., None])
+    col = col * (1.0 - 0.10 * tip_lit[..., None]) + tip * (0.10 * tip_lit[..., None])
 
-    # Clean Broad PaintTool SAI Illustrated Hair Clump Shading (NO noisy plastic tinsel fibers!)
+    # Broad hand-painted clumps: value separation is what reads as hair at sprite scale.
     fibers = np.zeros((h, w), dtype=np.float32)
-    spec_f = np.full((h, w), 0.52, dtype=np.float32)
-    # Just 28 gentle, wide silky ribbon brushstrokes along u (gives authentic hand-painted SAI smoothness!)
-    for _ in range(28):
+    spec_f = np.full((h, w), 0.50, dtype=np.float32)
+    for _ in range(20):
         ux = float(rng.uniform(0.0, 1.0))
-        bw = float(rng.uniform(0.016, 0.042))
-        amp = float(rng.uniform(-0.24, 0.20))
+        bw = float(rng.uniform(0.018, 0.055))
+        amp = float(rng.uniform(-0.22, 0.20))
         du = np.abs(((u - ux + 0.5) % 1.0) - 0.5)
         st = np.exp(-((du / bw) ** 2))
         fibers += st * amp
-        spec_f += st * (amp * 0.65)
-    # Subtle dark edge-vignette on each clump's UV edges (u near 0 and 1) -> crisp painted lock separation!
-    edge_sep = np.exp(-((u / 0.08) ** 2)) + np.exp(-(((1.0 - u) / 0.08) ** 2))
-    fibers = np.clip(fibers - 0.30 * edge_sep, -0.42, 0.26)
+        spec_f += st * (amp * 0.70)
+    # Crisp painted lock separation at the UV seams
+    edge_sep = np.exp(-((u / 0.06) ** 2)) + np.exp(-(((1.0 - u) / 0.06) ** 2))
+    fibers = np.clip(fibers - 0.34 * edge_sep, -0.50, 0.34)
     col = np.where(
         fibers[..., None] >= 0.0,
-        col + (hi - col) * (fibers[..., None] * 0.22),
-        col + (dark - col) * (-fibers[..., None] * 0.58),
+        col + (hi - col) * (fibers[..., None] * 0.34),
+        col + (dark - col) * (-fibers[..., None] * 0.62),
     )
+
+    # Angel-ring highlight band: a broad luminous sweep across the upper third
+    band = np.exp(-(((v - 0.30) / 0.085) ** 2))
+    teeth = 0.80 + 0.20 * np.cos(u * 18.0 * math.pi)
+    col = col + (hi - col) * (band * teeth * 0.22)[..., None]
+    spec_f = spec_f + band * teeth * 0.55
+
     alb_img = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8), "RGB")
 
-    # Comb-tooth specular mask + silky longitudinal hair-clump normal map (sculpts real cel-light lock ridges!)
-    env_v = np.clip(v / 0.12, 0.0, 1.0) * np.clip((1.0 - v) / 0.18, 0.0, 1.0)
-    spec_val = np.clip(spec_f * env_v, 0.08, 1.0)
+    # Comb-tooth specular mask + silky longitudinal hair-clump normal map
+    env_v = np.clip(v / 0.10, 0.0, 1.0) * np.clip((1.0 - v) / 0.16, 0.0, 1.0)
+    spec_val = np.clip(spec_f * env_v, 0.06, 1.0)
     sp_u8 = (spec_val * 255.0).astype(np.uint8)
-    rough_u8 = np.full_like(sp_u8, 62)
+    rough_u8 = np.full_like(sp_u8, 54)
     spec_img = Image.fromarray(np.stack([sp_u8, rough_u8, np.full_like(sp_u8, 128)], axis=2), "RGB")
-    # Build smooth longitudinal hair ridge heightfield -> tangent-space normal map
-    hf_hair = 0.5 + 0.32 * np.sin(u * math.pi) * (0.65 + 0.35 * fibers)
-    norm_img = e3d.height_to_normal_map(hf_hair.astype(np.float32), strength=2.4)
+    # Stronger longitudinal ridge heightfield -> sculpted lock relief
+    hf_hair = 0.5 + 0.40 * np.sin(u * math.pi) * (0.55 + 0.45 * fibers) + 0.10 * band * teeth
+    norm_img = e3d.height_to_normal_map(hf_hair.astype(np.float32), strength=3.4)
     return alb_img, spec_img, norm_img
 
 

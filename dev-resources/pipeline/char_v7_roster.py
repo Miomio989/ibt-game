@@ -131,10 +131,12 @@ def make_white_blouse_texture(w=512, h=512) -> Tuple[Image.Image, Image.Image]:
     u, v = xx / w, yy / h
     fold = 0.5 + 0.5 * np.sin(u * 14.0 * math.pi + np.sin(v * 6.0 * math.pi) * 0.8)
     weave = 0.5 + 0.5 * np.sin(xx * 0.9) * np.sin(yy * 0.9)
+    # Tailored cotton poplin: cool lilac-grey body with soft vertical drape shading
+    drape = 1.0 - 0.11 * np.abs(u - 0.5) * 2.0
     arr = np.zeros((h, w, 3), np.float32)
-    arr[..., 0] = 204 + 14 * fold - 4 * weave
-    arr[..., 1] = 208 + 14 * fold - 4 * weave
-    arr[..., 2] = 222 + 12 * fold - 3 * weave
+    arr[..., 0] = (196 + 10 * fold - 4 * weave) * drape
+    arr[..., 1] = (201 + 10 * fold - 4 * weave) * drape
+    arr[..., 2] = (216 + 9 * fold - 3 * weave) * drape
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
     d = ImageDraw.Draw(img)
     # Crisp center button placket & mother-of-pearl buttons
@@ -144,8 +146,8 @@ def make_white_blouse_texture(w=512, h=512) -> Tuple[Image.Image, Image.Image]:
     for k in range(5):
         by = int((0.18 + k * 0.16) * h)
         d.ellipse([cx - 6, by - 6, cx + 6, by + 6], fill=(214, 220, 236), outline=(126, 134, 158), width=2)
-    hf = (0.5 + 0.12 * fold + 0.03 * weave).astype(np.float32)
-    return img, e3d.height_to_normal_map(hf, strength=1.8)
+    hf = (0.5 + 0.30 * fold + 0.06 * weave).astype(np.float32)
+    return img, e3d.height_to_normal_map(hf, strength=3.2)
 
 
 def make_ivory_lace_corset_texture(w=1024, h=1024) -> Tuple[Image.Image, Image.Image, np.ndarray]:
@@ -456,7 +458,8 @@ def _build_han_gauntlets_and_claws(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
         hbi, hbw = _single_weights(len(hv), b_hd)
         parts.append(e3d.MeshPart(f"gauntlet_handplate_{sname}", hv, hu, ht, "runic_steel", hbi, hbw))
 
-        # 5 Razor Articulated Armored Claw Talon Blades extending from the hand (3.png!)
+        # v8: Three broad recurved talon blades + two shorter ones, each with an armored
+        # root housing. Reads as a weapon (Wolverine/X-23 style) instead of a kitchen fork.
         h_fwd = np.array([0.0, 0.0, 1.0], np.float32)
         h_lat = h_fwd - h_u * float(np.dot(h_fwd, h_u))
         h_lat /= (np.linalg.norm(h_lat) + 1e-8)
@@ -466,27 +469,42 @@ def _build_han_gauntlets_and_claws(skel: e3d.Skeleton) -> List[e3d.MeshPart]:
         h_pal /= (np.linalg.norm(h_pal) + 1e-8)
 
         claw_specs = [
-            (0.020, 0.118, 0.0058, 0.14),
-            (0.007, 0.132, 0.0062, 0.18),
-            (-0.006, 0.128, 0.0060, 0.20),
-            (-0.019, 0.106, 0.0054, 0.22),
-            (0.029, 0.078, 0.0056, 0.34),  # thumb claw
+            (-0.0215, 0.082, 0.0088, 0.34, 0.030),  # index talon
+            (-0.0050, 0.094, 0.0094, 0.30, 0.036),  # middle talon (longest)
+            ( 0.0115, 0.086, 0.0086, 0.32, 0.033),  # ring talon
+            ( 0.0255, 0.060, 0.0064, 0.38, 0.024),  # little-finger talon
+            ( 0.0300, 0.054, 0.0068, 0.44, 0.020),  # thumb talon
         ]
-        # Right hand claws also ride weapon_root on right side for clean weapon-tip tracking? Keep on hand_r/hand_l
-        # so fingers & claws stay 100% welded to palms during all punches/slashes!
-        for ci_k, (lat_o, clen, crad, curl) in enumerate(claw_specs):
-            base = p_wr + h_u * (h_len * (0.42 if ci_k == 4 else 0.76)) + h_lat * lat_o
+        for ci_k, (lat_o, clen, crad, curve, droop) in enumerate(claw_specs):
+            base = p_wr + h_u * (h_len * (0.40 if ci_k == 4 else 0.70)) + h_lat * lat_o
+            # Recurved spine: forward, then arcing down toward the palm plane.
             c_pts = [
                 base,
-                base + h_u * (clen * 0.42) + h_pal * (clen * 0.12 * curl),
-                base + h_u * (clen * 0.78) + h_pal * (clen * 0.30 * curl),
-                base + h_u * (clen * 1.04) + h_pal * (clen * 0.52 * curl),
+                base + h_u * (clen * 0.26) + h_pal * (clen * 0.10 * curve),
+                base + h_u * (clen * 0.56) + h_pal * (clen * 0.26 * curve) - h_pal * (droop * 0.18),
+                base + h_u * (clen * 0.82) + h_lat * (lat_o * 0.10) + h_pal * (clen * 0.42 * curve) - h_pal * (droop * 0.55),
+                base + h_u * (clen * 1.00) + h_lat * (lat_o * 0.16) + h_pal * (clen * 0.54 * curve) - h_pal * (droop * 1.00),
             ]
-            cv, cu, ct = e3d.build_ribbon_strand(c_pts, [crad * 1.4, crad * 1.1, crad * 0.65, 0.0008],
-                                                 normal_dir=tuple(h_lat.tolist()), n_cross=5)
+            cv, cu, ct = e3d.build_ribbon_strand(
+                c_pts,
+                [crad * 1.55, crad * 1.30, crad * 0.92, crad * 0.46, 0.0009],
+                normal_dir=tuple(h_lat.tolist()), n_cross=6,
+            )
             cbi, cbw = _single_weights(len(cv), b_hd)
             parts.append(e3d.MeshPart(f"claw_{sname}_{ci_k}", cv, cu, ct, "claw_steel", cbi, cbw,
                                       ao=np.full((len(cv),), 0.98, np.float32)))
+
+            # Armored root housing (a faceted socket the talon grows out of)
+            hv, hu, ht = e3d.build_uv_sphere(base + h_u * (clen * 0.06), crad * 1.9, crad * 1.7, crad * 1.5, 10, 7)
+            hbi, hbw = _single_weights(len(hv), b_hd)
+            parts.append(e3d.MeshPart(f"claw_root_{sname}_{ci_k}", hv, hu, ht, "runic_steel", hbi, hbw))
+
+        # Dorsal knuckle guard plate (keeps the hand reading as an armored gauntlet)
+        for k_i, (kx, kw) in enumerate([(-0.014, 0.020), (0.008, 0.022), (0.026, 0.016)]):
+            kp = p_wr + h_u * (h_len * 0.62) + h_lat * kx + h_pal * 0.012
+            kv, ku, kt = e3d.build_uv_sphere(kp, kw, 0.007, 0.013, 10, 6)
+            kbi, kbw = _single_weights(len(kv), b_hd)
+            parts.append(e3d.MeshPart(f"knuckle_{sname}_{k_i}", kv, ku, kt, "runic_steel", kbi, kbw))
 
         # Glowing emerald-jade wrist energy-blade emitter ring
         ev, eu, et = e3d.build_uv_sphere(p_wr + np.array([side * 0.012, 0.0, 0.0], np.float32), 0.009, 0.016, 0.009, 10, 8)
@@ -513,10 +531,10 @@ def build_han_chaeryeon() -> e3d.RiggedCharacter3D:
         rim_color=(0.68, 1.0, 0.82), roughness=0.44, rim_strength=0.30,
         normal_strength=0.0, outline_weight=0.40, outline_color=(0.34, 0.18, 0.24), mat_group=1,
     ))
-    hair_alb, hair_norm, _ = make_sai_hair_texture((22, 46, 32), (88, 198, 134), (10, 22, 16), tip_rgb=(28, 134, 72), seed=31)
+    hair_alb, hair_spec, hair_norm = make_sai_hair_texture((30, 92, 58), (138, 238, 172), (12, 40, 26), tip_rgb=(42, 148, 92), seed=31)
     ch.add_material(e3d.MaterialSpec(
-        name="hair_jade", shader_type=1, albedo_img=hair_alb, normal_img=hair_norm,
-        shadow_tint=(0.36, 0.56, 0.48), spec_color=(0.76, 1.0, 0.86),
+        name="hair_jade", shader_type=1, albedo_img=hair_alb, normal_img=hair_norm, spec_img=hair_spec,
+        shadow_tint=(0.56, 0.70, 0.62), spec_color=(0.80, 1.0, 0.90),
         rim_color=(0.58, 1.0, 0.78), roughness=0.22, rim_strength=0.58,
         normal_strength=0.52, outline_weight=0.42, outline_color=(0.05, 0.12, 0.08), mat_group=2,
     ))
@@ -861,9 +879,9 @@ def build_ryu_seolah() -> e3d.RiggedCharacter3D:
         rim_color=(1.0, 0.92, 0.80), roughness=0.44, rim_strength=0.30,
         normal_strength=0.0, outline_weight=0.38, outline_color=(0.36, 0.22, 0.24), mat_group=1,
     ))
-    hair_alb, hair_norm, _ = make_sai_hair_texture((148, 118, 92), (214, 190, 150), (84, 64, 58), seed=44)
+    hair_alb, hair_spec, hair_norm = make_sai_hair_texture((148, 118, 92), (214, 190, 150), (84, 64, 58), seed=44)
     ch.add_material(e3d.MaterialSpec(
-        name="hair_platinum", shader_type=1, albedo_img=hair_alb, normal_img=hair_norm,
+        name="hair_platinum", shader_type=1, albedo_img=hair_alb, normal_img=hair_norm, spec_img=hair_spec,
         shadow_tint=(0.58, 0.46, 0.58), spec_color=(1.0, 0.96, 0.84),
         rim_color=(1.0, 0.86, 0.60), roughness=0.22, rim_strength=0.52,
         normal_strength=0.48, outline_weight=0.40, outline_color=(0.30, 0.20, 0.18), mat_group=2,
@@ -1230,9 +1248,9 @@ def build_kang_yeseul() -> e3d.RiggedCharacter3D:
         rim_color=(0.88, 0.78, 1.0), roughness=0.44, rim_strength=0.30,
         normal_strength=0.0, outline_weight=0.38, outline_color=(0.34, 0.18, 0.26), mat_group=1,
     ))
-    hair_alb, hair_norm, _ = make_sai_hair_texture((38, 22, 52), (138, 96, 176), (18, 10, 28), seed=66)
+    hair_alb, hair_spec, hair_norm = make_sai_hair_texture((38, 22, 52), (138, 96, 176), (18, 10, 28), seed=66)
     ch.add_material(e3d.MaterialSpec(
-        name="hair_plum", shader_type=1, albedo_img=hair_alb, normal_img=hair_norm,
+        name="hair_plum", shader_type=1, albedo_img=hair_alb, normal_img=hair_norm, spec_img=hair_spec,
         shadow_tint=(0.38, 0.28, 0.56), spec_color=(0.94, 0.86, 1.0),
         rim_color=(0.86, 0.72, 1.0), roughness=0.22, rim_strength=0.58,
         normal_strength=0.52, outline_weight=0.42, outline_color=(0.08, 0.04, 0.14), mat_group=2,
@@ -1614,9 +1632,9 @@ def build_shin_ahrin() -> e3d.RiggedCharacter3D:
         rim_color=(0.94, 0.70, 1.0), roughness=0.43, rim_strength=0.32,
         normal_strength=0.0, outline_weight=0.38, outline_color=(0.34, 0.16, 0.24), mat_group=1,
     ))
-    hair_alb, hair_norm, _ = make_sai_hair_texture((162, 26, 44), (242, 86, 106), (78, 10, 22), seed=77)
+    hair_alb, hair_spec, hair_norm = make_sai_hair_texture((162, 26, 44), (242, 86, 106), (78, 10, 22), seed=77)
     ch.add_material(e3d.MaterialSpec(
-        name="hair_ruby", shader_type=1, albedo_img=hair_alb, normal_img=hair_norm,
+        name="hair_ruby", shader_type=1, albedo_img=hair_alb, normal_img=hair_norm, spec_img=hair_spec,
         shadow_tint=(0.54, 0.22, 0.40), spec_color=(1.0, 0.80, 0.84),
         rim_color=(0.98, 0.66, 1.0), roughness=0.22, rim_strength=0.58,
         normal_strength=0.54, outline_weight=0.42, outline_color=(0.24, 0.05, 0.10), mat_group=2,

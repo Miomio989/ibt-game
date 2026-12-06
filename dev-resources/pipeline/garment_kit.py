@@ -133,8 +133,16 @@ def build_lined_skirt(
     stand = margin + flare * (t ** flare_pow)
     rx = rx_b + stand + amp * k
     rz = rz_b + stand * 0.92 + amp * k
+    # Rolled hem: the last few rows turn outward then curl under, so the skirt has a real
+    # thickness silhouette in profile instead of a paper cut-out edge.
+    hem_roll = np.clip((t - 0.90) / 0.10, 0.0, 1.0) ** 1.5
+    y = y + 0.006 * hem_roll
+    rx = rx + 0.0035 * hem_roll
+    rz = rz + 0.0035 * hem_roll
     outer = np.stack([st * rx, y, zc * 0.6 - 0.006 + ct * rz], axis=-1)
-    inner = np.stack([st * (rx - thickness), y + 0.0015, zc * 0.6 - 0.006 + ct * (rz - thickness)], axis=-1)
+    # The lining sits ABOVE the outer hem lip (never below it) so it can never poke out
+    # as a dark fringe under the rolled hem.
+    inner = np.stack([st * (rx - thickness), y + 0.0045 - 0.004 * t, zc * 0.6 - 0.006 + ct * (rz - thickness)], axis=-1)
     grid = np.concatenate([outer, inner[::-1]], axis=0)                      # (2R, C, 3)
     uv1 = np.stack([u, t], -1)
     uvg = np.concatenate([uv1, uv1[::-1]], axis=0)
@@ -229,9 +237,9 @@ def build_pencil_skirt(
     y_hem: float = 0.652,
     margin: float = 0.0085,
     hem_taper: float = -0.008,
-    thickness: float = 0.006,
-    n_rows: int = 20,
-    n_cols: int = 96,
+    thickness: float = 0.011,
+    n_rows: int = 26,
+    n_cols: int = 112,
 ) -> e3d.MeshPart:
     """Tailored body-hugging double-layer high-waisted pencil mini-skirt (Han Chae-ryeon, 3.png)."""
     R, C = n_rows, n_cols + 1
@@ -249,11 +257,19 @@ def build_pencil_skirt(
     rz_b = rzb_b + (rzf_b - rzb_b) * smooth01((ct + 0.35) / 0.7)
     stand = margin + hem_taper * (t ** 1.8)
     # Subtle realistic tension fold near lower hip/hem
-    fold = 0.0032 * np.sin(th * 6.0 + 0.4) * (t ** 1.5)
+    fold = 0.0032 * np.sin(th * 6.0 + 0.4) * (t ** 1.5) * (1.0 - 0.65 * np.clip((t - 0.86) / 0.14, 0.0, 1.0))
     rx = rx_b + stand + fold
     rz = rz_b + stand * 0.94 + fold
+    # Rolled hem: the last few rows turn outward then curl under, so the skirt has a real
+    # thickness silhouette in profile instead of a paper cut-out edge.
+    hem_roll = np.clip((t - 0.90) / 0.10, 0.0, 1.0) ** 1.5
+    y = y + 0.006 * hem_roll
+    rx = rx + 0.0035 * hem_roll
+    rz = rz + 0.0035 * hem_roll
     outer = np.stack([st * rx, y, zc * 0.6 - 0.006 + ct * rz], axis=-1)
-    inner = np.stack([st * (rx - thickness), y + 0.0015, zc * 0.6 - 0.006 + ct * (rz - thickness)], axis=-1)
+    # The lining sits ABOVE the outer hem lip (never below it) so it can never poke out
+    # as a dark fringe under the rolled hem.
+    inner = np.stack([st * (rx - thickness), y + 0.0045 - 0.004 * t, zc * 0.6 - 0.006 + ct * (rz - thickness)], axis=-1)
     grid = np.concatenate([outer, inner[::-1]], axis=0)
     uv1 = np.stack([u, t], -1)
     uvg = np.concatenate([uv1, uv1[::-1]], axis=0)
