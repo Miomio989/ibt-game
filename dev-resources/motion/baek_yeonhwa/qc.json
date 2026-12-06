@@ -1,0 +1,112 @@
+{
+ "jump": {
+  "frames": 16,
+  "fps": 28,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 105.9,
+   "max_elbow": 80.2,
+   "max_wrist_r": 89.9,
+   "max_wrist_l": 92.3,
+   "max_grip_slack": 17.9,
+   "max_spine_twist": 12.0,
+   "max_body_ang_speed_dps": 943.0
+  },
+  "warnings": []
+ },
+ "knockdown": {
+  "frames": 24,
+  "fps": 24,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 131.9,
+   "max_elbow": 84.3,
+   "max_wrist_r": 98.0,
+   "max_wrist_l": 20.0,
+   "max_grip_slack": 26.0,
+   "max_spine_twist": 27.0,
+   "max_body_ang_speed_dps": 982.0
+  },
+  "warnings": []
+ },
+ "attack_launcher": {
+  "frames": 20,
+  "fps": 30,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 8.3,
+   "max_knee_flex": 116.6,
+   "max_elbow": 95.8,
+   "max_wrist_r": 82.2,
+   "max_wrist_l": 81.7,
+   "max_grip_slack": 10.2,
+   "max_spine_twist": 18.0,
+   "max_body_ang_speed_dps": 972.0,
+   "active_tip_forward_m": 0.33,
+   "active_tip_height_m": [
+    1.2,
+    1.86
+   ]
+  },
+  "warnings": []
+ },
+ "special_1": {
+  "frames": 28,
+  "fps": 30,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.0,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 92.2,
+   "max_elbow": 95.9,
+   "max_wrist_r": 82.2,
+   "max_wrist_l": 82.1,
+   "max_grip_slack": 10.2,
+   "max_spine_twist": 18.0,
+   "max_body_ang_speed_dps": 1573.0,
+   "active_tip_forward_m": 0.87,
+   "active_tip_height_m": [
+    1.5,
+    1.5
+   ]
+  },
+  "warnings": []
+ },
+ "super_art": {
+  "frames": 32,
+  "fps": 30,
+  "metrics": {
+   "min_sole_y_mm": -0.0,
+   "max_contact_slide_mm": 0.02,
+   "max_leg_reach_err_mm": 0.0,
+   "max_arm_reach_err_mm": 0.0,
+   "max_pelvis_lowered_mm": 0.0,
+   "max_knee_flex": 111.9,
+   "max_elbow": 95.8,
+   "max_wrist_r": 82.2,
+   "max_wrist_l": 95.7,
+   "max_grip_slack": 10.2,
+   "max_spine_twist": 19.6,
+   "max_body_ang_speed_dps": 5313.0,
+   "active_tip_forward_m": 0.96,
+   "active_tip_height_m": [
+    0.6,
+    2.36
+   ]
+  },
+  "warnings": []
+ }
+}

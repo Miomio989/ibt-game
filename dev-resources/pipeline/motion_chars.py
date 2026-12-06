@@ -1,0 +1,753 @@
+"""
+Choreography for Baek Yeon-hwa (Crimson Bell Reaper - heavy sweeping scythe, sultry/languid menace, hip-driven
+Taekkyeon / Korean-folk sword-dance flow, Muay-Thai style elbow-and-hip power, Capoeira-like spins) and
+Yoon Seol-rin (Obsidian Glaive Arbiter - cold aristocratic precision, Kendo / Naginatajutsu suriashi footwork,
+Wing-Chun straight-line economy, fencing lunges, Taekwondo crescent kicks).
+
+Every animation starts from and returns to the character's fighting stance (translated by its root motion), so the
+game's state machine can chain anything into anything with a minimal pop.  Feet are authored as contact schedules.
+"""
+import math
+
+import numpy as np
+
+from motion_core import D2R, R2D
+from motion_kit import Anim, Plant, walk_cycle
+
+S = math.sin
+C = math.cos
+
+
+class Ch:
+    pass
+
+
+def make_char(cid, solver):
+    ch = Ch()
+    ch.id = cid
+    yeon = cid == "baek_yeonhwa"
+    ch.yeon = yeon
+    if yeon:
+        ch.fr, ch.fl = (-0.19, -0.12, -22.0), (0.14, 0.24, -5.0)
+        ch.pel = (-0.02, 0.832, 0.05)
+        ch.pr, ch.cr, ch.hr = (-24.0, 5.0, 0.0), (-14.0, 8.0, 2.0), (10.0, 4.0, -3.0)
+        ch.wh, ch.hl = (-30.0, -66.0, 0.37), (-4.0, -20.0, 0.43)
+        ch.roll = 0.0
+    else:
+        ch.fr, ch.fl = (-0.17, -0.20, -28.0), (0.13, 0.28, -8.0)
+        ch.pel = (-0.02, 0.84, 0.04)
+        ch.pr, ch.cr, ch.hr = (-30.0, 3.0, 0.0), (-20.0, 4.0, 0.0), (14.0, 2.0, 0.0)
+        ch.wh, ch.hl = (-34.0, -70.0, 0.37), (-10.0, -8.0, 0.45)
+        ch.roll = 0.0
+    sh = solver.sh_chest
+
+    def pv(p, side):
+        az, el, r = p
+        v = np.array([math.sin(az * D2R) * math.cos(el * D2R), math.sin(el * D2R), math.cos(az * D2R) * math.cos(el * D2R)])
+        return sh[side] + v * r
+    d = pv(ch.hl, "l") - pv(ch.wh, "r")
+    ch.lg0 = float(np.linalg.norm(d))
+    ch.ax0 = (math.atan2(d[0], d[2]) * R2D, math.asin(d[1] / ch.lg0) * R2D)
+    ch.B = dict(pel=ch.pel, pr=ch.pr, cr=ch.cr, hr=ch.hr, wh=ch.wh, hl=ch.hl, wa=(ch.ax0[0], ch.ax0[1], ch.roll),
+                lg=(ch.lg0,), lm=(1.0,), hlf=(14.0, 0.0), wx=(0.0,))
+    return ch
+
+
+def K(a, ch, f, **kw):
+    a.key(f, **{**ch.B, **kw})
+
+
+def two(ch, **kw):
+    """two-hand mode override (axis from fists)"""
+    kw.setdefault("wa", (0.0, 0.0, ch.roll))
+    kw["wx"] = (1.0,)
+    return kw
+
+
+def feet0(a, ch, t0, t1, d=0.0, dr=0.0, **kw):
+    a.plant("r", t0, t1, ch.fr[0], ch.fr[1] + d + dr, yaw=ch.fr[2], **kw)
+    a.plant("l", t0, t1, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], **kw)
+
+
+def pel(ch, dx=0.0, y=None, dz=0.0):
+    return (ch.pel[0] + dx, ch.pel[1] if y is None else y, ch.pel[2] + dz)
+
+
+# =================================================================== LOCOMOTION / STANCE
+def idle(ch):
+    a = Anim("idle", 24, 12, loop=True)
+    feet0(a, ch, -2, 26)
+    y = ch.yeon
+    for f in range(0, 24, 3):
+        p = 2 * math.pi * f / 24
+        sw = 0.014 if y else 0.005
+        K(a, ch, f, **two(ch,
+            pel=(ch.pel[0] + sw * S(p), ch.pel[1] + (0.007 if y else 0.005) * (C(p) - 1) * 0.5, ch.pel[2] + 0.004 * S(p)),
+            pr=(ch.pr[0] + (3.0 if y else 1.2) * S(p), ch.pr[1] + 0.8 * S(p), (1.8 if y else 0.6) * S(p)),
+            cr=(ch.cr[0] + (2.0 if y else 0.8) * S(p + 0.5), ch.cr[1] + 1.4 * S(p + 0.8), (2.2 if y else 0.5) * S(p)),
+            hr=(ch.hr[0] + (3.0 if y else 0.6) * S(p - 0.6), ch.hr[1] + 1.2 * S(p), (3.0 if y else 0.0) * S(p - 0.5)),
+            wh=(ch.wh[0] + 1.5 * S(p + 0.4), ch.wh[1] + 1.5 * S(p), ch.wh[2] + 0.008 * S(p)),
+            hl=(ch.hl[0] + 1.5 * S(p), ch.hl[1] + 1.2 * S(p + 0.4), ch.hl[2])))
+    a.expr = [(10, 11, "blink")] + ([(15, 20, "smirk")] if y else [(17, 17, "blink")])
+    return a
+
+
+def walk(ch, back=False):
+    y = ch.yeon
+    n = 16
+    D = (1.12 if y else 1.25) * (-0.84 if back else 1.0)
+    a = Anim("walk_back" if back else "walk_fwd", n, 16, loop=True, travel=(0.0, D))
+    w = 0.16 if y else 0.12
+    walk_cycle(a, D, w=w, duty=0.64, yaw_out=6.0, apex=0.075, y_mid=ch.pel[1] + 0.012, y_flight=ch.pel[1] - 0.014,
+               sway=0.03 if y else 0.012, pel_yaw=9.0 if y else 4.0, ch_yaw=-8.0 if y else -3.5, lean=ch.pr[1] + (1.0 if back else 2.5),
+               back=back, z0=ch.pel[2], bp=ch.pr[0], bc=ch.cr[0], bh=ch.hr[0], hs=0.12, to=0.2, p_to=26.0 if not back else 20.0)
+    # re-centre planted feet around the stance (bladed stance carried through the walk)
+    for side, fp in (("r", ch.fr), ("l", ch.fl)):
+        for p in a.feet[side]:
+            p.x += fp[0] * 0.5 + (0.0 if side == "r" else 0.0)
+            p.yaw += fp[2] * 0.5
+            p.z += 0.5 * (fp[1] - (-0.12 if side == "r" else 0.24)) * 0.4
+    for f in range(0, n, 4):
+        p = 2 * math.pi * f / n
+        K(a, ch, f, **two(ch, wh=(ch.wh[0] + 3 * S(p), ch.wh[1] + 2 * C(p), ch.wh[2]), hl=(ch.hl[0] + 2 * C(p), ch.hl[1] + 2 * S(p), ch.hl[2]),
+                          pel=None) if False else {})
+    for k, v in list(a.keys["pel"].items()):
+        a.keys["pel"][k] = (v[0] + ch.pel[0], v[1], v[2])
+    for f in range(0, n, 4):
+        p = 2 * math.pi * f / n
+        a.key(f, wh=(ch.wh[0] + 3 * S(p), ch.wh[1] + 2 * C(p), ch.wh[2]), hl=(ch.hl[0] + 2 * C(p), ch.hl[1] + 2 * S(p), ch.hl[2]),
+              wa=(0.0, 0.0, ch.roll), wx=(1.0,), lm=(1.0,), lg=(ch.lg0,), hlf=(14.0, 0.0))
+    a.expr = [(7, 7, "blink")] if not back else []
+    return a
+
+
+def dash(ch):
+    y = ch.yeon
+    n, fps = 12, 26
+    a = Anim("dash_fwd", n, fps)
+    d = 1.30
+    # contacts: rear foot drives off, two long strides, braking plant
+    a.plant("l", -3, 1.2, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.7, p_to=34.0, apex=0.18)
+    a.plant("r", -3, 0.6, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.7, p_to=34.0, apex=0.20)
+    a.plant("r", 3.6, 5.3, -0.16, 0.70, yaw=-8, hs=0.25, to=0.45, p_hs=14, p_to=40.0, apex=0.22)
+    a.plant("l", 6.6, 8.0, 0.14, 1.12, yaw=-4, hs=0.25, to=0.45, p_hs=14, p_to=40.0, apex=0.20)
+    a.plant("r", 9.4, 30, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=10, apex=0.2)
+    a.plant("l", 10.4, 30, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=10, apex=0.2)
+    a.plant("l", 10.4, 30, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2]) if False else None
+    lean = 22.0 if y else 26.0
+    kz = [(0, 0.0, 0.832, -24, 5), (2, 0.06, 0.80, -30, 12), (4, 0.42, 0.80, -10, lean), (5.3, 0.70, 0.79, 6, lean), (7, 1.0, 0.82, -8, lean - 4),
+          (8.5, 1.12, 0.80, -20, 16), (10, 1.30, 0.80, -24, 10), (11, 1.35, 0.826, -24, 6)]
+    for f, z, yv, yw, ln in kz:
+        p = f / 11.0
+        K(a, ch, f, **two(ch, pel=(ch.pel[0] - 0.02 * S(p * 6.28), yv, ch.pel[2] + z - 0.05 * (z > 0.2)),
+                          pr=(yw, ln, 0.0), cr=(yw * 0.6 + 4 * S(p * 12.5), ln + 3, 0.0), hr=(14.0, 1.0, 0.0),
+                          wh=(ch.wh[0] - 10 * S(p * 6.28), ch.wh[1] + 14, ch.wh[2] - 0.02), hl=(ch.hl[0] - 4, ch.hl[1] + 6, ch.hl[2] - 0.03)))
+    a.expr = [(0, 11, "attack")]
+    a.root_note = "dash"
+    return a
+
+
+def backstep(ch):
+    n, fps = 8, 28
+    a = Anim("backstep", n, fps, rel_height=True)
+    fr0 = (ch.fr[0], ch.fr[1], ch.fr[2])
+    a.plant("r", -3, 0.8, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.8, p_to=35.0, apex=0.0,
+            keys=[(2.5, (ch.fr[0] - 0.02, 0.34, ch.fr[1] - 0.12), ch.fr[2], 30), (5, (ch.fr[0], 0.34, ch.fr[1] - 0.35), ch.fr[2], 20)])
+    a.plant("l", -3, 0.8, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.8, p_to=35.0, apex=0.0,
+            keys=[(2.5, (ch.fl[0], 0.40, ch.fl[1] - 0.10), ch.fl[2], 30), (5, (ch.fl[0], 0.30, ch.fl[1] - 0.45), ch.fl[2], 20)])
+    a.plant("r", 7.0, 30, ch.fr[0], ch.fr[1] - 0.50, yaw=ch.fr[2], hs=0.3, p_hs=12)
+    a.plant("l", 7.0, 30, ch.fl[0], ch.fl[1] - 0.50, yaw=ch.fl[2], hs=0.3, p_hs=12)
+    kz = [(0, 0.80, -26, 12, 0.0), (1, 0.92, -22, 4, -0.05), (3, 0.98, -18, -2, -0.2), (5, 0.96, -22, 2, -0.35), (6, 0.93, -26, 8, -0.45), (7, 0.80, -26, 12, -0.50)]
+    for f, yv, yw, ln, z in kz:
+        K(a, ch, f, **two(ch, pel=(ch.pel[0], yv, ch.pel[2] + z), pr=(yw, ln, 0.0), cr=(yw * 0.55, ln + 2, 0.0), hr=(14.0, -2.0, 0.0),
+                          wh=(ch.wh[0], ch.wh[1] + 10 * (f in (2, 3, 4)), ch.wh[2]), hl=(ch.hl[0], ch.hl[1] + 8 * (f in (2, 3, 4)), ch.hl[2])))
+    a.expr = [(0, 7, "neutral")]
+    return a
+
+
+def jump(ch):
+    n = 16
+    fps = 28 if ch.yeon else 27
+    a = Anim("jump", n, fps, rel_height=True)
+    y = ch.yeon
+    fr, fl = ch.fr, ch.fl
+    tuck = [(2, 0.30), (5, 0.42), (9, 0.40), (12, 0.20)]
+    a.plant("r", -3, 0.6, fr[0], fr[1], yaw=fr[2], to=0.9, p_to=40.0, apex=0.0,
+            keys=[(2, (fr[0], 0.30, fr[1] - 0.05), fr[2], 36), (5, (fr[0] - 0.02, 0.50, fr[1] - 0.18), fr[2], 30), (9, (fr[0] - 0.03, 0.46, fr[1] - 0.10), fr[2], 24),
+                  (12, (fr[0], 0.24, fr[1] + 0.02), fr[2], 12)])
+    a.plant("l", -3, 0.6, fl[0], fl[1], yaw=fl[2], to=0.9, p_to=40.0, apex=0.0,
+            keys=[(2, (fl[0], 0.34, fl[1]), fl[2], 30), (5, (fl[0] + 0.02, 0.62 if y else 0.52, fl[1] + 0.16), fl[2], 20),
+                  (9, (fl[0] + 0.02, 0.56 if y else 0.46, fl[1] + 0.12), fl[2], 16), (12, (fl[0], 0.26, fl[1] + 0.10), fl[2], 8)])
+    a.plant("r", 14.4, 30, fr[0], fr[1], yaw=fr[2], hs=0.3, p_hs=14)
+    a.plant("l", 14.4, 30, fl[0], fl[1], yaw=fl[2], hs=0.3, p_hs=14)
+    zs = [(0, 0.80), (1, 0.90), (2, 0.92), (4, 0.92), (8, 0.93), (11, 0.93), (13, 0.92), (14.4, 0.86), (15, 0.80)]
+    for f in range(n):
+        u = f / 15.0
+        yv = float(np.interp(f, [z[0] for z in zs], [z[1] for z in zs]))
+        lean = 4 + 8 * S(u * math.pi)
+        up = max(0.0, S(u * math.pi))
+        K(a, ch, f, **two(ch, pel=(ch.pel[0], yv, ch.pel[2] + 0.02 * S(u * 3.14)), pr=(-20 + 8 * up, lean, 0.0), cr=(-8 + 6 * up, lean + 3, 0.0), hr=(10.0, -4.0, 0.0),
+                          wh=(ch.wh[0] - 8 * up, ch.wh[1] + 38 * up, ch.wh[2] - 0.04 * up), hl=(ch.hl[0] + 6 * up, ch.hl[1] + 30 * up, ch.hl[2] - 0.06 * up)))
+    a.expr = [(0, 15, "neutral")]
+    return a
+
+
+def crouch(ch):
+    n = 10
+    a = Anim("crouch", n, 20, loop=True, loop_start=5)
+    y = ch.yeon
+    fr, fl = ch.fr, ch.fl
+    a.plant("r", -2, 12, fr[0] - 0.03, fr[1] - 0.02, yaw=fr[2] - 4, p_to=0)
+    a.plant("l", -2, 12, fl[0] + 0.03, fl[1] + 0.02, yaw=fl[2], p_to=0)
+    ys = [0.832, 0.74, 0.62, 0.54, 0.505]
+    for f in range(n):
+        if f < 5:
+            t = f / 4.0
+            e = t * t * (3 - 2 * t)
+            yv = ch.pel[1] + (0.50 - ch.pel[1]) * e
+        else:
+            yv = 0.50 + 0.006 * S(2 * math.pi * (f - 5) / 5.0)
+        e = min(1.0, f / 4.0)
+        e = e * e * (3 - 2 * e)
+        br = S(2 * math.pi * (f - 5) / 5.0) if f >= 5 else 0.0
+        K(a, ch, f, **two(ch, pel=(ch.pel[0], yv, ch.pel[2] - 0.03 * e), pr=(ch.pr[0] - 4 * e, ch.pr[1] + 24 * e, 0.0),
+                          cr=(ch.cr[0] + 2 * e, ch.cr[1] + 10 * e + 1.2 * br, 0.0), hr=(ch.hr[0] + 4 * e, ch.hr[1] - 24 * e, 0.0),
+                          wh=(ch.wh[0] + 6 * e, ch.wh[1] + 8 * e, ch.wh[2]), hl=(ch.hl[0], ch.hl[1] - 8 * e, ch.hl[2] - 0.03 * e)))
+    a.expr = [(9, 9, "blink")]
+    return a
+
+
+def guard(ch):
+    n = 10
+    a = Anim("guard", n, 20, loop=True, loop_start=4)
+    y = ch.yeon
+    a.plant("r", -2, 12, ch.fr[0] - 0.02, ch.fr[1] - 0.06, yaw=ch.fr[2] - 4)
+    a.plant("l", -2, 12, ch.fl[0], ch.fl[1] - 0.02, yaw=ch.fl[2])
+    for f in range(n):
+        e = min(1.0, f / 3.0)
+        e = e * e * (3 - 2 * e)
+        tr = 0.6 * S(f * 2.4) if f >= 4 else 0.0
+        K(a, ch, f, **two(ch, pel=(ch.pel[0], ch.pel[1] - 0.075 * e + 0.003 * tr, ch.pel[2] - 0.06 * e), pr=(ch.pr[0] - 8 * e, ch.pr[1] + 9 * e, 0.0),
+                          cr=(ch.cr[0] - 4 * e, ch.cr[1] + 6 * e + 0.5 * tr, 0.0), hr=(ch.hr[0] + 6 * e, ch.hr[1] - 6 * e, 0.0),
+                          wh=(-18 * e + ch.wh[0] * (1 - e), -20 * e + ch.wh[1] * (1 - e), 0.40 * e + ch.wh[2] * (1 - e)),
+                          hl=(8 * e + ch.hl[0] * (1 - e), 8 * e + ch.hl[1] * (1 - e), 0.40 * e + ch.hl[2] * (1 - e)),
+                          wa=(0.0, 0.0, ch.roll + (35.0 if y else 0.0) * e)))
+    a.expr = [(0, 9, "fierce")] if False else []
+    return a
+
+
+# =================================================================== REACTIONS
+def hitstun(ch):
+    n = 8
+    a = Anim("hitstun", n, 20)
+    y = ch.yeon
+    fr, fl = ch.fr, ch.fl
+    a.plant("r", -2, 30, fr[0], fr[1], yaw=fr[2])
+    a.plant("l", -2, 30, fl[0], fl[1], yaw=fl[2])
+    kz = [  # f, pel dy, dz, lean, chest lean, head lean, chest yaw, arm fling
+        (0, 0.0, 0.0, 0, 0, 0, 0, 0.0),
+        (1, -0.02, -0.06, -14, -26, -36, 14, 1.0),
+        (2, -0.03, -0.09, -18, -32, -42, 20, 1.0),
+        (3, -0.035, -0.10, -14, -26, -32, 16, 0.8),
+        (4, -0.04, -0.10, -4, -14, -22, 10, 0.5),
+        (5, -0.05, -0.10, 6, -2, -10, 6, 0.3),
+        (6, -0.05, -0.10, 8, 4, -2, 2, 0.1),
+        (7, -0.04, -0.10, 7, 6, 0, 0, 0.0),
+    ]
+    for f, dy, dz, ln, cl, hl_, cy, fl_ in kz:
+        K(a, ch, f, **two(ch, pel=(ch.pel[0], ch.pel[1] + dy, ch.pel[2] + dz), pr=(ch.pr[0] + 4 * fl_, ch.pr[1] + ln, 3.0 * fl_),
+                          cr=(ch.cr[0] + cy * (1 if y else -1), ch.cr[1] + cl, 4.0 * fl_), hr=(ch.hr[0] + 8 * fl_, ch.hr[1] + hl_, 6.0 * fl_),
+                          wh=(ch.wh[0] - 24 * fl_, ch.wh[1] + 36 * fl_, ch.wh[2] + 0.04 * fl_), hl=(ch.hl[0] + 36 * fl_, ch.hl[1] + 28 * fl_, ch.hl[2] - 0.06 * fl_)))
+    a.expr = [(0, 5, "hurt")]
+    return a
+
+
+def knockdown(ch):
+    n = 24
+    a = Anim("knockdown", n, 24)
+    a.events = {"land_frame": 9}
+    fr, fl = ch.fr, ch.fl
+    # airborne tumble back (0..8), impact 9, slide, lie, kip-up / get-up
+    a.plant("r", -2, 0.5, fr[0], fr[1], yaw=fr[2], to=0.9, p_to=30.0, apex=0.0,
+            keys=[(3, (fr[0], 0.40, fr[1] + 0.02), fr[2], 28), (6, (fr[0] - 0.02, 0.70, -0.10), fr[2], 36)])
+    a.plant("l", -2, 0.5, fl[0], fl[1], yaw=fl[2], to=0.9, p_to=30.0, apex=0.0,
+            keys=[(3, (fl[0], 0.46, fl[1] + 0.02), fl[2], 26), (6, (fl[0] + 0.02, 0.76, -0.04), fl[2], 30)])
+    a.plant("r", 9.0, 15.0, -0.17, -0.26, yaw=-4, hs=0.0, p_to=0, y=0.0)
+    a.plant("l", 9.0, 15.0, 0.17, -0.20, yaw=4)
+    a.plant("r", 21, 40, ch.fr[0], ch.fr[1] - 0.50, yaw=ch.fr[2], hs=0.0)
+    a.plant("l", 21, 40, ch.fl[0], ch.fl[1] - 0.50, yaw=ch.fl[2])
+    # pelvis path (lying back along -z), body pitch = lean (negative = falling backwards)
+    pts = [
+        (0, 0.832, 0.05, 0), (1, 0.84, -0.02, -14), (3, 0.82, -0.28, -40), (5, 0.70, -0.52, -68), (7, 0.55, -0.74, -86),
+        (8, 0.40, -0.84, -90), (9, 0.17, -0.90, -90), (10, 0.22, -0.93, -90), (11, 0.17, -0.95, -90), (14, 0.16, -0.95, -90),
+        (15, 0.16, -0.95, -90), (17, 0.30, -0.80, -62), (19, 0.46, -0.62, -24), (21, 0.60, -0.50, 10), (23, 0.832, -0.45, 4),
+    ]
+    fs = [p[0] for p in pts]
+    for f in range(n):
+        yv = float(np.interp(f, fs, [p[1] for p in pts]))
+        zv = float(np.interp(f, fs, [p[2] for p in pts]))
+        ln = float(np.interp(f, fs, [p[3] for p in pts]))
+        air = f < 9
+        flop = S(min(f, 9) * 0.5) * 0.5
+        kg = max(0.0, min(1.0, (f - 15) / 6.0))
+        arms = 0.0 if f >= 9 and f < 16 else 1.0
+        K(a, ch, f, pel=(ch.pel[0], yv, zv), pr=(ch.pr[0] * (1 - kg) * (0.4 if f > 3 else 1) - 10 * air, ln, 6 * air * flop),
+          cr=(ch.cr[0] * 0.5, ln * 0.75 - 8 * (0 if f > 9 else 1), 0.0), hr=(0.0, ln * 0.15 + (-10 if f < 15 else 0), 0.0),
+          wh=(-70 if f < 16 else -40, -30 if f < 12 else -60, 0.40), hl=(55, -10 if f < 12 else -50, 0.34), lm=(0.0,),
+          wa=(-10 + 10 * S(f * 0.4), 70 - 120 * (1 if 8 < f < 16 else 0) * 0.5, ch.roll), hlf=(20.0, 0.0), wx=(0.0,))
+    a.expr = [(0, 9, "hurt"), (10, 17, "hurt"), (18, 20, "neutral"), (21, 23, "attack")]
+    return a
+
+
+def victory(ch):
+    n, fps = 28, 14
+    a = Anim("victory", n, fps)
+    y = ch.yeon
+    feet0(a, ch, -2, 40)
+    if y:
+        # Baek: lazy windmill of the scythe around the shoulder, hip cocked, scythe butt planted, kiss-off hair flip
+        for f in range(n):
+            u = f / 27.0
+            spin = smooth_(min(1, f / 14.0))
+            ang = 360.0 * spin
+            settle = smooth_(max(0.0, (f - 14) / 8.0))
+            az = -40 + 60 * S(math.radians(ang)) * (1 - settle)
+            el = 55 + 50 * C(math.radians(ang)) * (1 - settle) - 20 * settle
+            K(a, ch, f, pel=(ch.pel[0] + 0.03 * settle, ch.pel[1] - 0.012 * settle - 0.012 * S(u * 6.28), ch.pel[2]), pr=(ch.pr[0] + 12 * settle, 3 - 4 * settle, -4 * settle),
+              cr=(ch.cr[0] + 14 * S(math.radians(ang)) * (1 - settle) + 10 * settle, ch.cr[1] - 6 * settle, -5 * settle),
+              hr=(10 + 18 * settle, 2 + 4 * settle, -10 * settle),
+              wh=(-40 + 20 * settle, -10 + 25 * (1 - settle) * C(math.radians(ang)) - 20 * settle, 0.36), wa=(az, el, ch.roll + 60 * S(math.radians(ang)) * (1 - settle)),
+              lm=(1.0 - settle,), lg=(0.34,), hl=(40 - 50 * settle, 20 + 50 * settle, 0.30 - 0.04 * settle), hlf=(20.0, 0.0), wx=(0.0,))
+    else:
+        # Seol-rin: crisp overhead naginata twirl, bladed flourish, planted-butt formal stance, off-hand clasped behind
+        for f in range(n):
+            u = f / 27.0
+            spin = smooth_(min(1, f / 13.0))
+            ang = 720.0 * spin
+            settle = smooth_(max(0.0, (f - 13) / 8.0))
+            az = 10 * S(math.radians(ang) * 0.5) * (1 - settle) + 6 * settle
+            el = (60 + 100 * S(math.radians(ang))) * (1 - settle) + 88 * settle
+            K(a, ch, f, pel=(ch.pel[0], ch.pel[1] + 0.02 * settle, ch.pel[2]), pr=(ch.pr[0] + 22 * settle, 1, 0.0), cr=(ch.cr[0] + 26 * settle + 8 * S(math.radians(ang) * 0.5) * (1 - settle), 0.0, 0.0),
+              hr=(14 - 20 * settle, 0.0, 0.0), wh=(-20 + 8 * S(math.radians(ang)) * (1 - settle), 10 - 35 * settle, 0.36), wa=(az, el, ch.roll + 30 * S(math.radians(ang)) * (1 - settle)),
+              lm=(1.0 - settle,), lg=(0.45,), hl=(-10 + 30 * settle, -8 - 40 * settle, 0.45 - 0.14 * settle), hlf=(10.0, 0.0), wx=(0.0,))
+    a.expr = [(0, 5, "smirk"), (6, 6, "blink"), (7, 12, "smirk"), (13, 27, "victory")]
+    return a
+
+
+def smooth_(u):
+    u = min(1.0, max(0.0, u))
+    return u * u * (3 - 2 * u)
+
+
+# =================================================================== ATTACKS: BAEK YEON-HWA
+def yeon_light(ch):
+    """Scarlet Snap: stepping backhand flick - hip whip, one-handed, off-hand trails (Taekkyeon hip-turn)."""
+    n = 14
+    a = Anim("attack_light", n, 30)
+    a.active = (4, 6)
+    d = 0.20
+    a.plant("r", -2, 9.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.6, p_to=24.0, apex=0.08)
+    a.plant("r", 12.0, 30, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=10)
+    a.plant("l", -2, 1.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=1.0, p_to=26.0, apex=0.10)
+    a.plant("l", 4.0, 30, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.35, p_hs=12)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        2: dict(pel=(P[0] - 0.04, 0.815, P[2] - 0.02), pr=(-44, 8, 3), cr=(-62, 10, 4), hr=(18, 2, 0), wh=(-72, -8, 0.33), wa=(-62, 12, 0), hl=(34, -26, 0.30), lm=(0.0,)),
+        4: dict(pel=(P[0] - 0.01, 0.785, P[2] + 0.20), pr=(-8, 12, 0), cr=(-6, 13, 0), hr=(14, 4, 0), wh=(-40, -6, 0.42), wa=(-18, 8, 0), hl=(34, -28, 0.28), lm=(0.0,)),
+        5: dict(pel=(P[0], 0.775, P[2] + 0.25), pr=(18, 14, 0), cr=(34, 14, 0), hr=(6, 6, 0), wh=(0, -2, 0.46), wa=(28, 4, 0), hl=(40, -30, 0.28), lm=(0.0,)),
+        6: dict(pel=(P[0], 0.775, P[2] + 0.27), pr=(24, 14, -2), cr=(46, 13, -3), hr=(0, 4, 0), wh=(22, 0, 0.45), wa=(58, 2, 0), hl=(44, -28, 0.30), lm=(0.0,)),
+        9: dict(pel=(P[0], 0.805, P[2] + 0.25), pr=(4, 10, 0), cr=(16, 10, 0), hr=(8, 3, 0), wh=(10, -20, 0.42), wa=(40, 14, 0), hl=(20, -26, 0.36), lm=(0.4,)),
+        13: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o) if o else K(a, ch, f, **{**{}, "wx": (0.0,)})
+    a.expr = [(0, 2, "attack"), (3, 8, "fierce"), (9, 13, "attack")]
+    return a
+
+
+def yeon_heavy(ch):
+    """Guillotine Lotus: overhead scythe wind-up, deep lunge, full-body downward cleave (Muay Thai elbow-chain power)."""
+    n = 24
+    a = Anim("attack_heavy", n, 30)
+    a.active = (10, 13)
+    d = 0.46
+    a.plant("r", -2, 8.5, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.7, p_to=30.0, apex=0.12)
+    a.plant("r", 17.5, 40, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=12)
+    a.plant("l", -2, 4.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=1.0, p_to=26.0, apex=0.18)
+    a.plant("l", 9.0, 40, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=14)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        3: dict(pel=(P[0] - 0.03, 0.80, P[2] - 0.05), pr=(-34, 6, 2), cr=(-24, -6, 3), hr=(14, -2, 0), wh=(-30, 8, 0.36), hl=(-2, 10, 0.42), wa=(20, 70, 0)),
+        6: dict(pel=(P[0] - 0.04, 0.83, P[2] - 0.08), pr=(-40, -4, 4), cr=(-34, -16, 6), hr=(16, -10, 0), wh=(-28, 60, 0.38), hl=(-2, 52, 0.44), wa=(-10, 112, 20), lm=(1.0,)),
+        8: dict(pel=(P[0] - 0.02, 0.80, P[2] + 0.12), pr=(-28, 6, 2), cr=(-20, 6, 2), hr=(10, 8, 0), wh=(-22, 62, 0.40), hl=(-4, 56, 0.44), wa=(-6, 96, 16)),
+        10: dict(pel=(P[0], 0.745, P[2] + 0.44), pr=(-6, 22, 0), cr=(-2, 28, 0), hr=(8, 16, 0), wh=(-14, 10, 0.44), hl=(-2, -2, 0.44), wa=(2, 20, 6)),
+        12: dict(pel=(P[0], 0.735, P[2] + 0.50), pr=(0, 26, 0), cr=(4, 34, 0), hr=(10, 20, 0), wh=(-10, -34, 0.46), hl=(-4, -38, 0.42), wa=(4, -34, 10)),
+        14: dict(pel=(P[0], 0.74, P[2] + 0.50), pr=(0, 24, 0), cr=(4, 30, 0), hr=(10, 14, 0), wh=(-10, -38, 0.46), hl=(-4, -42, 0.42), wa=(4, -38, 10)),
+        19: dict(pel=(P[0], 0.79, P[2] + 0.48), pr=(-14, 12, 0), cr=(-8, 14, 0), hr=(10, 6, 0), wh=(-24, -30, 0.40), hl=(-4, -22, 0.43), wa=(20, 6, 4)),
+        23: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 5, "attack"), (6, 9, "fierce"), (10, 16, "fierce"), (17, 23, "attack")]
+    return a
+
+
+def yeon_launcher(ch):
+    """Crimson Ascension: deep sweep-low, rising crescent uppercut with a leap (DMC 'High Time' / Capoeira meia-lua)."""
+    n = 20
+    a = Anim("attack_launcher", n, 30)
+    a.active = (8, 11)
+    d = 0.28
+    a.plant("r", -2, 5.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.3, apex=0.1)
+    a.plant("l", -2, 7.0, ch.fl[0], ch.fl[1] + 0.06, yaw=ch.fl[2], to=0.8, p_to=34.0, apex=0.1)
+    # airborne 8..13 (both feet off), landing on both feet
+    a.plant("l", 14.0, 40, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.35, p_hs=16)
+    a.plant("r", 14.8, 40, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.35, p_hs=16)
+    a.plant("r", 5.0, 5.0, ch.fr[0] + 0.0, ch.fr[1] + 0.0, yaw=ch.fr[2]) if False else None
+    P = ch.pel
+    ky = {
+        0: dict(),
+        3: dict(pel=(P[0] - 0.02, 0.60, P[2] - 0.04), pr=(-38, 26, 3), cr=(-30, 22, 3), hr=(16, -12, 0), wh=(-50, -64, 0.34), hl=(-30, -60, 0.30), wa=(-30, -50, 0), wx=(0.0,), lm=(1.0,), lg=(0.30,)),
+        6: dict(pel=(P[0] - 0.03, 0.58, P[2] + 0.04), pr=(-44, 28, 4), cr=(-44, 24, 5), hr=(18, -14, 0), wh=(-60, -74, 0.34), hl=(-40, -66, 0.30), wa=(-22, -62, 10), lg=(0.30,)),
+        8: dict(pel=(P[0], 0.80, P[2] + 0.16), pr=(-8, 6, 0), cr=(10, -2, 0), hr=(6, 4, 0), wh=(-10, -10, 0.44), hl=(-6, -18, 0.34), wa=(8, 12, 12)),
+        10: dict(pel=(P[0], 1.02, P[2] + 0.26), pr=(8, -6, 0), cr=(16, -14, -2), hr=(4, 10, 0), wh=(0, 56, 0.44), hl=(-4, 48, 0.40), wa=(8, 78, 16)),
+        12: dict(pel=(P[0], 1.07, P[2] + 0.28), pr=(10, -8, 0), cr=(18, -18, -3), hr=(2, 14, 0), wh=(4, 76, 0.42), hl=(0, 70, 0.38), wa=(6, 108, 14)),
+        14: dict(pel=(P[0], 0.90, P[2] + 0.28), pr=(0, 4, 0), cr=(8, -2, 0), hr=(6, 6, 0), wh=(0, 48, 0.40), hl=(-2, 40, 0.38), wa=(4, 92, 8)),
+        16: dict(pel=(P[0], 0.78, P[2] + 0.28), pr=(-14, 12, 0), cr=(-8, 10, 0), hr=(10, 4, 0), wh=(-20, 10, 0.42), hl=(-6, 0, 0.40), wa=(14, 50, 4)),
+        19: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 6, "attack"), (7, 14, "fierce"), (15, 19, "attack")]
+    return a
+
+
+def yeon_air(ch):
+    n = 14
+    a = Anim("attack_air", n, 30, rel_height=True)
+    a.active = (4, 7)
+    fr, fl = ch.fr, ch.fl
+    a.plant("r", -3, -2, fr[0], fr[1], yaw=fr[2], apex=0.0,
+            keys=[(3, (fr[0], 0.42, fr[1] - 0.20), fr[2], 40), (8, (fr[0] - 0.04, 0.55, fr[1] - 0.42), fr[2], 40), (11, (fr[0], 0.34, fr[1] - 0.20), fr[2], 24)])
+    a.plant("l", -3, -2, fl[0], fl[1], yaw=fl[2], apex=0.0,
+            keys=[(3, (fl[0], 0.58, fl[1] + 0.12), fl[2], 30), (8, (fl[0] + 0.02, 0.36, fl[1] + 0.26), fl[2], 22), (11, (fl[0], 0.26, fl[1] + 0.16), fl[2], 14)])
+    a.plant("r", 13.5, 30, fr[0], fr[1], yaw=fr[2])
+    a.plant("l", 13.5, 30, fl[0], fl[1], yaw=fl[2])
+    P = ch.pel
+    ky = {
+        0: dict(pel=(P[0], 0.90, P[2]), pr=(-20, 6, 0), cr=(-14, 4, 0), wh=(-30, 30, 0.38), hl=(-4, 20, 0.40), wa=(10, 80, 0)),
+        2: dict(pel=(P[0], 0.90, P[2] - 0.02), pr=(-40, 12, 3), cr=(-52, 8, 4), hr=(14, -4, 0), wh=(-40, 70, 0.36), hl=(-10, 60, 0.38), wa=(-8, 118, 18)),
+        4: dict(pel=(P[0], 0.90, P[2] + 0.08), pr=(-10, 30, 0), cr=(0, 36, 0), hr=(8, 24, 0), wh=(-14, 20, 0.44), hl=(-4, 8, 0.40), wa=(4, 30, 10)),
+        6: dict(pel=(P[0], 0.90, P[2] + 0.12), pr=(2, 38, 0), cr=(6, 44, 0), hr=(10, 30, 0), wh=(-8, -30, 0.46), hl=(-4, -34, 0.42), wa=(6, -34, 12)),
+        8: dict(pel=(P[0], 0.90, P[2] + 0.12), pr=(2, 34, 0), cr=(6, 40, 0), hr=(10, 26, 0), wh=(-8, -40, 0.46), hl=(-4, -44, 0.42), wa=(6, -42, 12)),
+        11: dict(pel=(P[0], 0.90, P[2] + 0.06), pr=(-12, 18, 0), cr=(-6, 16, 0), hr=(10, 10, 0), wh=(-24, -20, 0.42), hl=(-6, -16, 0.42), wa=(18, -8, 8)),
+        13: dict(pel=(P[0], 0.88, P[2]), pr=(-22, 8, 0), cr=(-12, 8, 0), hr=(10, 4, 0), wh=(ch.wh[0], ch.wh[1] + 18, ch.wh[2]), hl=ch.hl, wa=(ch.ax0[0], ch.ax0[1], 0)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 3, "attack"), (4, 9, "fierce"), (10, 13, "attack")]
+    return a
+
+
+def yeon_special(ch):
+    """Crimson Bell Toll: pivoting scythe hurricane - one full turn on the ball of the lead foot, bell ringing at 540 deg."""
+    n = 28
+    a = Anim("special_1", n, 30)
+    a.active = (7, 17)
+    d = 0.34
+    # wind-up step (0-5), pivot turn on left ball-of-foot (5..18) while right foot whips round, plant & brake (20..)
+    a.plant("l", -2, 18.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], yaw1=ch.fl[2] + 360.0 - 12, p_piv=16.0, piv_u0=0.30)
+    a.plant("l", 21.5, 40, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2] - 12, hs=0.3, p_hs=12)
+    # right leg: pushes off, whips round in the body frame (centrifugal, trailing), lands as the brace foot
+    rk = []
+    for f in (5, 8, 11, 14, 17, 19):
+        t = (f - 5) / 14.0
+        rk.append((f, "rel", (-0.20 - 0.08 * S(t * 3.14), 0.14 + 0.12 * S(t * 3.14), -0.18 - 0.10 * S(t * 3.14)), 4 * S(t * 3.14), 18))
+    a.plant("r", -2, 3.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.8, p_to=30.0, apex=0.14)
+    a.plant("r", 21.5, 40, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=12)
+    a.rel_keys = {"r": rk}
+    P = ch.pel
+    for f in range(n):
+        if f <= 5:
+            t = smooth_(f / 5.0)
+            yaw = ch.pr[0] - 30 * t
+            chy = ch.cr[0] - 50 * t
+            pz = -0.04 * t
+        elif f <= 18:
+            t = smooth_((f - 5) / 13.0)
+            yaw = ch.pr[0] - 30 + t * (360.0 + 30 + 12)
+            chy = ch.cr[0] - 50 + t * (360.0 + 50 + 20) + 6 * S(t * math.pi)
+            pz = 0.16 * t - 0.04 * (1 - t)
+        else:
+            t = smooth_((f - 18) / 9.0)
+            yaw = ch.pr[0] + 360.0 + 12 - 12 * t
+            chy = ch.cr[0] + 360.0 + 20 - 20 * t
+            pz = 0.16 + (d - 0.16) * t
+        spin = 1.0 if 5 < f < 19 else 0.0
+        arm = smooth_(min(1.0, max(0.0, (f - 3) / 4.0))) * (1 - smooth_(max(0.0, (f - 18) / 6.0)))
+        low = 0.77 - 0.025 * arm
+        K(a, ch, f, pel=(P[0], low if 3 <= f <= 22 else (P[1] if f in (0, 27) else 0.80), P[2] + pz), pr=(yaw, 8 + 8 * arm, -4 * arm * spin), cr=(chy, 10 + 6 * arm, -6 * arm),
+          hr=(chy * 0.0 + 10 + 40 * 0 + 0, 2, 0), wh=(-60 * arm + ch.wh[0] * (1 - arm), -4 * arm + ch.wh[1] * (1 - arm), 0.46 * arm + ch.wh[2] * (1 - arm)),
+          wa=(-58 * arm + ch.ax0[0] * (1 - arm), 2 * arm + ch.ax0[1] * (1 - arm), 0), hl=(52, -24, 0.30), hlf=(20.0, 0.0), lm=(1.0 - arm,), lg=(0.30,), wx=(0.0,))
+    # head looks at the opponent through the turn: yaw relative drives head world yaw, so counter-rotate
+    for f in range(n):
+        yaw_c = a.keys["cr"][f][0]
+        a.keys["hr"][f] = (yaw_c - 6 * S(f * 0.7) + (14 if f < 6 else 0) + (8 if f > 22 else 0) - 0 * yaw_c, 4, 0) if False else (yaw_c + (35 if f < 8 else 15), 4, 0)
+    a.expr = [(0, 4, "attack"), (5, 22, "fierce"), (23, 27, "smirk")]
+    return a
+
+
+def yeon_super(ch):
+    """REQUIEM OF THE SCARLET LOTUS: bell-toll leap, skyward eclipse spin, meteor cleave, lotus-bloom bow."""
+    n = 32
+    a = Anim("super_art", n, 30)
+    a.active = (14, 24)
+    d = 0.62
+    a.plant("r", -2, 5.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.9, p_to=40.0, apex=0.0)
+    a.plant("l", -2, 6.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.9, p_to=40.0, apex=0.0)
+    a.rel_keys = {"r": [(f, "relp", (-0.16, -0.60 - 0.22 * smooth_((f - 16) / 4.0), -0.14 + 0.18 * smooth_((f - 16) / 4.0)), 0, 38 - 22 * smooth_((f - 16) / 4.0)) for f in (8, 11, 14, 17, 19)],
+                  "l": [(f, "relp", (0.16, -0.46 - 0.34 * smooth_((f - 16) / 4.0), 0.16 + 0.04 * smooth_((f - 16) / 4.0)), 4, 30 - 18 * smooth_((f - 16) / 4.0)) for f in (8, 11, 14, 17, 19)]}
+    a.plant("r", 21.0, 40, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=18)
+    a.plant("l", 21.5, 40, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=18)
+    P = ch.pel
+    pts = [(0, 0.832, 0.0), (4, 0.62, -0.08), (6, 0.58, -0.06), (9, 1.00, 0.10), (12, 1.46, 0.18), (15, 1.62, 0.26), (18, 1.38, 0.38), (20, 0.95, 0.52),
+           (21.5, 0.74, d - 0.02), (23, 0.72, d), (27, 0.80, d), (31, 0.832, d)]
+    fs = [p[0] for p in pts]
+    for f in range(n):
+        yv = float(np.interp(f, fs, [p[1] for p in pts]))
+        zv = float(np.interp(f, fs, [p[2] for p in pts]))
+        if f < 6:
+            yaw, ch_y, ln, cl = ch.pr[0] - 20 * f / 6, ch.cr[0] - 40 * f / 6, 24, 20
+            wh_, wa_, hl_ = (-50, -70, 0.34), (-30, -60, 8), (-30, -60, 0.30)
+        elif f < 21:
+            t = (f - 6) / 15.0
+            e = smooth_(t)
+            yaw = ch.pr[0] - 20 + 740.0 * e
+            ch_y = ch.cr[0] - 40 + 770.0 * e
+            ln = 10 - 36 * S(t * math.pi) + 30 * smooth_((t - 0.7) / 0.3)
+            cl = 6 - 40 * S(t * math.pi) + 40 * smooth_((t - 0.7) / 0.3)
+            up = S(min(1.0, t / 0.55) * math.pi * 0.5)
+            wh_ = (-30 - 20 * (1 - up), 80 * up - 70 * (1 - up) - 90 * smooth_((t - 0.7) / 0.3), 0.40 + 0.04 * up)
+            wa_ = (0, 100 * up - 30 * (1 - up) - 130 * smooth_((t - 0.7) / 0.3), 10)
+            hl_ = (-6, 70 * up - 60 * (1 - up) - 100 * smooth_((t - 0.7) / 0.3), 0.40)
+        else:
+            t = smooth_((f - 21) / 10.0)
+            yaw = ch.pr[0] - 20 + 740.0 - (740 - 360 + 20) * 0 + (ch.pr[0] - (ch.pr[0] - 20 + 740.0 - 720.0)) * t * 0
+            yaw = ch.pr[0] + 720.0 + 0 * t + 8 * (1 - t)
+            ch_y = ch.cr[0] + 720.0 + 12 * (1 - t)
+            ln = 30 * (1 - t) + 8 * t
+            cl = 38 * (1 - t) + 8 * t
+            wh_ = (-10 * (1 - t) + ch.wh[0] * t, -48 * (1 - t) + ch.wh[1] * t, 0.46 * (1 - t) + ch.wh[2] * t)
+            wa_ = (4 * (1 - t) + ch.ax0[0] * t, -50 * (1 - t) + ch.ax0[1] * t, 10 * (1 - t))
+            hl_ = (-4 * (1 - t) + ch.hl[0] * t, -52 * (1 - t) + ch.hl[1] * t, 0.42 * (1 - t) + ch.hl[2] * t)
+        K(a, ch, f, pel=(P[0], yv, P[2] + zv), pr=(yaw, ln, 0.0), cr=(ch_y, cl, 0.0), hr=(ch_y + 12, max(-20, cl - 10), 0.0), wh=wh_, wa=wa_, hl=hl_, lm=(1.0,), lg=(0.34,), wx=(0.0,), hlf=(14.0, 0.0))
+    a.expr = [(0, 5, "fierce"), (6, 24, "fierce"), (25, 31, "victory")]
+    return a
+
+
+# =================================================================== ATTACKS: YOON SEOL-RIN
+def seol_light(ch):
+    """Silver Needle Jab: fencing-style advance-lunge thrust, straight-line economy (Wing Chun / epee)."""
+    n = 13
+    a = Anim("attack_light", n, 30)
+    a.active = (3, 5)
+    d = 0.26
+    a.plant("r", -2, 9.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.9, p_to=20.0, apex=0.07)
+    a.plant("r", 11.5, 30, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=10)
+    a.plant("l", -2, 0.5, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=1.0, p_to=22.0, apex=0.09)
+    a.plant("l", 3.2, 30, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.4, p_hs=14)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        1: dict(pel=(P[0], P[1] - 0.012, P[2] - 0.02), pr=(-34, 5, 0), cr=(-26, 6, 0), wh=(-40, -66, 0.30), hl=(-8, -6, 0.42), wa=(ch.ax0[0], ch.ax0[1] - 2, 0)),
+        3: dict(pel=(P[0], 0.775, P[2] + 0.22), pr=(-14, 12, 0), cr=(-8, 12, 0), hr=(10, 6, 0), wh=(-22, -14, 0.46), hl=(-6, -4, 0.40), wa=(-2, 4, 0), lg=(0.18,)),
+        4: dict(pel=(P[0], 0.765, P[2] + 0.27), pr=(-6, 14, 0), cr=(0, 14, 0), hr=(10, 6, 0), wh=(-16, -10, 0.47), hl=(-6, -4, 0.38), wa=(0, 2, 0), lg=(0.12,)),
+        6: dict(pel=(P[0], 0.77, P[2] + 0.27), pr=(-6, 13, 0), cr=(0, 13, 0), wh=(-18, -12, 0.46), hl=(-6, -4, 0.40), wa=(0, 3, 0), lg=(0.16,)),
+        9: dict(pel=(P[0], 0.80, P[2] + 0.26), pr=(-20, 8, 0), cr=(-12, 8, 0), wh=(-30, -40, 0.40), hl=(-8, -6, 0.43), wa=(ch.ax0[0], ch.ax0[1], 0), lg=(0.35,)),
+        12: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 2, "neutral"), (3, 8, "attack"), (9, 12, "neutral")]
+    return a
+
+
+def seol_heavy(ch):
+    """Obsidian Crescent: cross-step rising diagonal naginata sweep with a full-body spiral (Naginatajutsu 'kesa-giri')."""
+    n = 22
+    a = Anim("attack_heavy", n, 28)
+    a.active = (8, 11)
+    d = 0.36
+    a.plant("r", -2, 4.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.8, p_to=26.0, apex=0.14)
+    a.plant("r", 10.0, 40, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.3, p_hs=12)
+    a.plant("l", -2, 6.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.5, p_to=14.0, apex=0.12)
+    a.plant("l", 14.5, 40, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.3, p_hs=12)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        3: dict(pel=(P[0] - 0.02, 0.80, P[2] - 0.03), pr=(-44, 8, 2), cr=(-50, 8, 3), hr=(18, 0, 0), wh=(-66, -22, 0.34), hl=(-8, -30, 0.40), wa=(-38, -28, 0)),
+        6: dict(pel=(P[0] - 0.03, 0.77, P[2] + 0.10), pr=(-58, 14, 3), cr=(-70, 14, 4), hr=(24, 2, 0), wh=(-74, -40, 0.38), hl=(-30, -34, 0.40), wa=(-62, -34, -10)),
+        8: dict(pel=(P[0], 0.76, P[2] + 0.30), pr=(-18, 16, 0), cr=(-6, 16, 0), hr=(12, 8, 0), wh=(-30, 0, 0.44), hl=(-8, 4, 0.40), wa=(-6, 18, 0)),
+        10: dict(pel=(P[0], 0.76, P[2] + 0.35), pr=(8, 14, -2), cr=(34, 12, -4), hr=(10, 6, 0), wh=(8, 40, 0.44), hl=(8, 36, 0.40), wa=(26, 58, 16)),
+        11: dict(pel=(P[0], 0.76, P[2] + 0.36), pr=(14, 12, -3), cr=(48, 10, -5), hr=(8, 6, 0), wh=(18, 58, 0.43), hl=(12, 54, 0.40), wa=(36, 82, 20)),
+        14: dict(pel=(P[0], 0.78, P[2] + 0.36), pr=(2, 10, 0), cr=(20, 8, 0), hr=(10, 4, 0), wh=(0, 46, 0.40), hl=(0, 40, 0.40), wa=(20, 74, 10)),
+        18: dict(pel=(P[0], 0.82, P[2] + 0.36), pr=(-22, 6, 0), cr=(-14, 6, 0), wh=(-26, -16, 0.40), hl=(-8, -6, 0.43), wa=(ch.ax0[0], ch.ax0[1] + 10, 0)),
+        21: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 5, "neutral"), (6, 13, "attack"), (14, 21, "neutral")]
+    return a
+
+
+def seol_launcher(ch):
+    """Moonlit Vault: coiled squat, spring-rising crescent kick with a rising naginata arc (Taekwondo 'bandal chagi')."""
+    n = 20
+    a = Anim("attack_launcher", n, 30)
+    a.active = (7, 10)
+    d = 0.22
+    a.plant("r", -2, 7.5, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.9, p_to=40.0, apex=0.0,
+            keys=[(9, (-0.15, 0.50, 0.12), -20, 35), (11, (-0.15, 0.42, 0.28), -10, 24)])
+    a.plant("l", -2, 7.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.9, p_to=30.0, apex=0.0,
+            keys=[(8, (0.12, 0.62, 0.44), -10, -10), (10, (0.12, 0.98, 0.64), -4, -34), (12, (0.12, 0.50, 0.50), -8, 10)])
+    a.plant("r", 14.0, 40, ch.fr[0], ch.fr[1] + d, yaw=ch.fr[2], hs=0.35, p_hs=14)
+    a.plant("l", 14.6, 40, ch.fl[0], ch.fl[1] + d, yaw=ch.fl[2], hs=0.35, p_hs=14)
+    P = ch.pel
+    ky = {
+        0: dict(),
+        3: dict(pel=(P[0] - 0.02, 0.62, P[2] - 0.05), pr=(-36, 20, 0), cr=(-30, 18, 0), hr=(16, -8, 0), wh=(-52, -66, 0.34), hl=(-20, -50, 0.32), wa=(-24, -40, 0), lg=(0.30,)),
+        6: dict(pel=(P[0] - 0.02, 0.60, P[2] - 0.02), pr=(-42, 22, 0), cr=(-40, 20, 0), hr=(18, -8, 0), wh=(-56, -76, 0.34), hl=(-24, -64, 0.30), wa=(-18, -58, 10)),
+        8: dict(pel=(P[0], 0.86, P[2] + 0.10), pr=(-4, 6, 0), cr=(8, 4, 0), hr=(8, 4, 0), wh=(-16, -12, 0.42), hl=(-8, -14, 0.36), wa=(6, 16, 10)),
+        10: dict(pel=(P[0], 1.06, P[2] + 0.20), pr=(10, -4, 0), cr=(20, -10, -2), hr=(2, 8, 0), wh=(6, 52, 0.44), hl=(2, 44, 0.40), wa=(14, 78, 16)),
+        12: dict(pel=(P[0], 1.08, P[2] + 0.22), pr=(12, -6, 0), cr=(22, -14, -3), hr=(0, 10, 0), wh=(8, 74, 0.42), hl=(4, 66, 0.38), wa=(12, 104, 14)),
+        14: dict(pel=(P[0], 0.90, P[2] + 0.22), pr=(0, 4, 0), cr=(10, 0, 0), wh=(0, 50, 0.40), hl=(0, 40, 0.38), wa=(10, 90, 8)),
+        16: dict(pel=(P[0], 0.79, P[2] + 0.22), pr=(-16, 10, 0), cr=(-8, 10, 0), wh=(-22, 8, 0.42), hl=(-8, -2, 0.42), wa=(14, 40, 4)),
+        19: dict(pel=(P[0], P[1], P[2] + d)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 6, "neutral"), (7, 14, "attack"), (15, 19, "neutral")]
+    return a
+
+
+def seol_air(ch):
+    n = 14
+    a = Anim("attack_air", n, 30, rel_height=True)
+    a.active = (4, 7)
+    fr, fl = ch.fr, ch.fl
+    a.plant("r", -3, -2, fr[0], fr[1], yaw=fr[2], apex=0.0,
+            keys=[(3, (fr[0], 0.40, fr[1] - 0.25), fr[2], 40), (8, (fr[0], 0.30, fr[1] - 0.55), fr[2], 50), (11, (fr[0], 0.30, fr[1] - 0.25), fr[2], 30)])
+    a.plant("l", -3, -2, fl[0], fl[1], yaw=fl[2], apex=0.0,
+            keys=[(3, (fl[0], 0.48, fl[1] + 0.05), fl[2], 30), (8, (fl[0], 0.30, fl[1] + 0.30), fl[2], 20), (11, (fl[0], 0.26, fl[1] + 0.12), fl[2], 14)])
+    a.plant("r", 13.5, 30, fr[0], fr[1], yaw=fr[2])
+    a.plant("l", 13.5, 30, fl[0], fl[1], yaw=fl[2])
+    P = ch.pel
+    ky = {
+        0: dict(pel=(P[0], 0.90, P[2]), pr=(-24, 6, 0), cr=(-16, 4, 0), wh=(-34, -20, 0.38), hl=(-8, -4, 0.44), wa=(ch.ax0[0], ch.ax0[1] + 30, 0)),
+        2: dict(pel=(P[0], 0.90, P[2] - 0.02), pr=(-34, 14, 0), cr=(-30, 12, 0), hr=(18, 0, 0), wh=(-40, 44, 0.36), hl=(-8, 38, 0.40), wa=(-10, 70, 10)),
+        4: dict(pel=(P[0], 0.90, P[2] + 0.10), pr=(-12, 30, 0), cr=(-4, 34, 0), hr=(12, 22, 0), wh=(-20, -4, 0.45), hl=(-8, -8, 0.40), wa=(0, -8, 4)),
+        6: dict(pel=(P[0], 0.90, P[2] + 0.14), pr=(-6, 36, 0), cr=(0, 42, 0), hr=(12, 30, 0), wh=(-14, -34, 0.47), hl=(-8, -30, 0.40), wa=(0, -46, 4)),
+        8: dict(pel=(P[0], 0.90, P[2] + 0.14), pr=(-6, 34, 0), cr=(0, 40, 0), hr=(12, 28, 0), wh=(-14, -36, 0.47), hl=(-8, -32, 0.40), wa=(0, -48, 4)),
+        11: dict(pel=(P[0], 0.90, P[2] + 0.06), pr=(-20, 18, 0), cr=(-12, 16, 0), hr=(12, 10, 0), wh=(-28, -20, 0.42), hl=(-8, -12, 0.43), wa=(ch.ax0[0], -10, 0)),
+        13: dict(pel=(P[0], 0.88, P[2]), pr=(-30, 8, 0), cr=(-20, 6, 0), hr=(14, 4, 0), wh=(ch.wh[0], ch.wh[1] + 18, ch.wh[2]), hl=ch.hl, wa=(ch.ax0[0], ch.ax0[1], 0)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 3, "neutral"), (4, 9, "attack"), (10, 13, "neutral")]
+    return a
+
+
+def seol_special(ch):
+    """Frost-Moon Piercer: advance-lunge triple thrust (3 strikes, each re-chambered), final strike a full lunge."""
+    n = 28
+    a = Anim("special_1", n, 30)
+    a.active = (6, 18)
+    # three lunges: z advance 0.22 / 0.22 / 0.30 - each as a fencing step (rear foot drives, lead foot lands, rear foot closes)
+    z1, z2, z3 = 0.22, 0.44, 0.74
+    a.plant("r", -2, 3.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.9, p_to=22.0, apex=0.06)
+    a.plant("r", 5.0, 8.0, ch.fr[0], ch.fr[1] + z1, yaw=ch.fr[2], hs=0.3, p_hs=8, to=0.5, p_to=20.0, apex=0.06)
+    a.plant("r", 10.0, 13.0, ch.fr[0], ch.fr[1] + z2, yaw=ch.fr[2], hs=0.3, p_hs=8, to=0.5, p_to=20.0, apex=0.06)
+    a.plant("r", 17.0, 40, ch.fr[0], ch.fr[1] + z3, yaw=ch.fr[2], hs=0.3, p_hs=8)
+    a.plant("l", -2, 0.5, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=1.0, p_to=22.0, apex=0.08)
+    a.plant("l", 2.6, 6.0, ch.fl[0], ch.fl[1] + z1, yaw=ch.fl[2], hs=0.4, p_hs=12, to=0.6, p_to=16.0, apex=0.08)
+    a.plant("l", 8.0, 11.0, ch.fl[0], ch.fl[1] + z2, yaw=ch.fl[2], hs=0.4, p_hs=12, to=0.6, p_to=16.0, apex=0.08)
+    a.plant("l", 14.0, 40, ch.fl[0], ch.fl[1] + z3 + 0.12, yaw=ch.fl[2], hs=0.4, p_hs=14)
+    a.plant("r", 17.0, 40, ch.fr[0], ch.fr[1] + z3 - 0.28, yaw=ch.fr[2], hs=0.3, p_hs=8) if False else None
+    P = ch.pel
+    ky = {
+        0: dict(),
+        2: dict(pel=(P[0], 0.80, P[2] - 0.02), pr=(-34, 6, 0), cr=(-28, 6, 0), wh=(-40, -60, 0.30), hl=(-8, -6, 0.42), wa=(ch.ax0[0], ch.ax0[1], 0), lg=(0.30,)),
+        4: dict(pel=(P[0], 0.775, P[2] + 0.20), pr=(-12, 12, 0), cr=(-6, 12, 0), wh=(-20, -14, 0.46), hl=(-6, -4, 0.38), wa=(-2, 4, 0), lg=(0.14,)),
+        6: dict(pel=(P[0], 0.76, P[2] + 0.26), pr=(-6, 14, 0), cr=(0, 14, 0), wh=(-16, -10, 0.47), hl=(-6, -4, 0.38), wa=(0, 3, 0), lg=(0.12,)),
+        8: dict(pel=(P[0], 0.80, P[2] + 0.26), pr=(-26, 8, 0), cr=(-20, 8, 0), wh=(-34, -34, 0.38), hl=(-8, -6, 0.42), wa=(-4, 8, 0), lg=(0.30,)),
+        9: dict(pel=(P[0], 0.775, P[2] + 0.42), pr=(-12, 12, 0), cr=(-6, 12, 0), wh=(-20, -14, 0.46), hl=(-6, -4, 0.38), wa=(0, 4, 0), lg=(0.14,)),
+        11: dict(pel=(P[0], 0.76, P[2] + 0.48), pr=(-6, 14, 0), cr=(0, 14, 0), wh=(-16, -10, 0.47), hl=(-6, -4, 0.38), wa=(0, 3, 0), lg=(0.12,)),
+        12: dict(pel=(P[0], 0.80, P[2] + 0.48), pr=(-34, 8, 0), cr=(-30, 8, 0), hr=(18, 0, 0), wh=(-46, -50, 0.32), hl=(-10, -2, 0.40), wa=(-8, 14, 0), lg=(0.30,)),
+        15: dict(pel=(P[0], 0.73, P[2] + 0.80), pr=(-4, 20, 0), cr=(4, 20, 0), hr=(10, 12, 0), wh=(-12, -8, 0.47), hl=(-4, -2, 0.36), wa=(2, 6, 0), lg=(0.10,)),
+        17: dict(pel=(P[0], 0.72, P[2] + 0.86), pr=(0, 22, 0), cr=(8, 22, 0), hr=(10, 14, 0), wh=(-8, -6, 0.47), hl=(-4, 0, 0.36), wa=(4, 6, 0), lg=(0.10,)),
+        21: dict(pel=(P[0], 0.76, P[2] + 0.82), pr=(-14, 14, 0), cr=(-8, 12, 0), wh=(-24, -22, 0.42), hl=(-8, -8, 0.43), wa=(ch.ax0[0], ch.ax0[1], 0), lg=(0.40,)),
+        27: dict(pel=(P[0], P[1], P[2] + z3 + 0.06)),
+    }
+    for f, o in ky.items():
+        K(a, ch, f, **o)
+    a.expr = [(0, 5, "neutral"), (6, 20, "fierce"), (21, 27, "attack")]
+    return a
+
+
+def seol_super(ch):
+    """Moonlit Execution: backflip-less spiral leap, naginata windmill in the zenith, descending piercing lunge, flourish."""
+    n = 32
+    a = Anim("super_art", n, 30)
+    a.active = (15, 24)
+    d = 0.70
+    a.plant("r", -2, 5.0, ch.fr[0], ch.fr[1], yaw=ch.fr[2], to=0.9, p_to=40.0, apex=0.0)
+    a.plant("l", -2, 6.0, ch.fl[0], ch.fl[1], yaw=ch.fl[2], to=0.9, p_to=40.0, apex=0.0)
+    a.rel_keys = {"r": [(f, "relp", (-0.16, -0.60 - 0.22 * smooth_((f - 16) / 4.0), -0.14 + 0.18 * smooth_((f - 16) / 4.0)), 0, 38 - 22 * smooth_((f - 16) / 4.0)) for f in (8, 11, 14, 17, 19)],
+                  "l": [(f, "relp", (0.16, -0.46 - 0.34 * smooth_((f - 16) / 4.0), 0.16 + 0.04 * smooth_((f - 16) / 4.0)), 4, 30 - 18 * smooth_((f - 16) / 4.0)) for f in (8, 11, 14, 17, 19)]}
+    a.plant("l", 20.5, 40, ch.fl[0], ch.fl[1] + d + 0.08, yaw=ch.fl[2], hs=0.35, p_hs=18)
+    a.plant("r", 21.0, 40, ch.fr[0], ch.fr[1] + d - 0.18, yaw=ch.fr[2], hs=0.3, p_hs=14, to=0.0)
+    P = ch.pel
+    pts = [(0, 0.84, 0.0), (4, 0.66, -0.06), (6, 0.62, -0.04), (9, 0.98, 0.12), (12, 1.40, 0.24), (15, 1.55, 0.34), (18, 1.28, 0.50), (20, 0.90, 0.62),
+           (21.5, 0.72, d + 0.02), (23, 0.70, d + 0.06), (27, 0.78, d + 0.08), (31, 0.84, d)]
+    fs = [p[0] for p in pts]
+    for f in range(n):
+        yv = float(np.interp(f, fs, [p[1] for p in pts]))
+        zv = float(np.interp(f, fs, [p[2] for p in pts]))
+        if f < 6:
+            t = f / 6.0
+            yaw, chy, ln, cl = ch.pr[0] - 14 * t, ch.cr[0] - 30 * t, 20, 16
+            wh_, wa_, hl_ = (-52, -70, 0.34), (-28, -50, 0), (-26, -56, 0.30)
+        elif f < 21:
+            t = (f - 6) / 15.0
+            e = smooth_(t)
+            yaw = ch.pr[0] - 14 + 372.0 * e
+            chy = ch.cr[0] - 30 + 384.0 * e
+            ln = 10 - 26 * S(t * math.pi) + 34 * smooth_((t - 0.72) / 0.28)
+            cl = 6 - 28 * S(t * math.pi) + 40 * smooth_((t - 0.72) / 0.28)
+            up = S(min(1.0, t / 0.5) * math.pi * 0.5)
+            wind = 360.0 * smooth_(min(1.0, max(0.0, (t - 0.1) / 0.55)))
+            fin = smooth_((t - 0.72) / 0.28)
+            wa_ = ((-8 + 24 * S(math.radians(wind))) * (1 - fin) + 4 * fin, (74 * C(math.radians(wind)) + 10) * (1 - fin) - 10 * fin, 20 * S(math.radians(wind)))
+            wh_ = (-24 + 16 * S(math.radians(wind)) * (1 - fin), (40 * C(math.radians(wind))) * (1 - fin) - 6 * fin, 0.42 + 0.04 * fin)
+            hl_ = (-6, (36 * C(math.radians(wind))) * (1 - fin) - 4 * fin, 0.40)
+        else:
+            t = smooth_((f - 21) / 10.0)
+            yaw = ch.pr[0] + 358.0 + 8 * (1 - t)
+            chy = ch.cr[0] + 364.0 + 6 * (1 - t)
+            ln = 30 * (1 - t) + 4 * t
+            cl = 38 * (1 - t) + 4 * t
+            wh_ = (-8 * (1 - t) + ch.wh[0] * t, -6 * (1 - t) + ch.wh[1] * t, 0.47 * (1 - t) + ch.wh[2] * t)
+            wa_ = (4 * (1 - t) + ch.ax0[0] * t, -8 * (1 - t) + ch.ax0[1] * t, 0)
+            hl_ = (-4 * (1 - t) + ch.hl[0] * t, 0 * (1 - t) + ch.hl[1] * t, 0.38 * (1 - t) + ch.hl[2] * t)
+        K(a, ch, f, pel=(P[0], yv, P[2] + zv), pr=(yaw, ln, 0.0), cr=(chy, cl, 0.0), hr=(chy + 14, max(-16, cl - 8), 0.0), wh=wh_, wa=wa_, hl=hl_, lm=(1.0,), lg=(0.30,), wx=(0.0,), hlf=(10.0, 0.0))
+    a.expr = [(0, 5, "neutral"), (6, 24, "fierce"), (25, 31, "smirk")]
+    return a
+
+
+BUILDERS_COMMON = [idle, lambda c: walk(c, False), lambda c: walk(c, True), dash, backstep, jump, crouch, guard, hitstun, knockdown, victory]
+BUILDERS = {
+    "baek_yeonhwa": BUILDERS_COMMON + [yeon_light, yeon_heavy, yeon_launcher, yeon_air, yeon_special, yeon_super],
+    "yoon_seolrin": BUILDERS_COMMON + [seol_light, seol_heavy, seol_launcher, seol_air, seol_special, seol_super],
+}
