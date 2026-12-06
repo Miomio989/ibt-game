@@ -78,7 +78,7 @@ def render_canvas(char, pose, roff, yaw, expr):
     return char.render(
         pose, width=CW, height=CH, ssaa=2, root_offset=roff, global_yaw_deg=yaw,
         cam_pos=(0.0, CAM_Y, 4.6), cam_target=(0.0, CAM_Y, 0.0), ortho_height=ORTHO_H,
-        key_dir=(key_x, 0.72, 0.65), key_color=(1.06, 0.96, 0.88),
+        key_dir=(key_x, 0.72, 0.65), key_color=(1.01, 0.95, 0.90),
         rim_dir=(-key_x * 1.1, 0.45, -0.72),
         rim_color=(0.98, 0.68, 0.50) if char.char_id == "baek_yeonhwa" else (0.82, 0.88, 1.0),
         sky_fill=(0.30, 0.28, 0.42), ground_fill=(0.38, 0.22, 0.16),
@@ -87,22 +87,22 @@ def render_canvas(char, pose, roff, yaw, expr):
 
 
 def finish(im: Image.Image) -> Image.Image:
-    """Illustration finish: gentle saturation/contrast, highlight bloom kept inside the silhouette, crisp unsharp."""
+    """Pixiv / Project Diva F anime illustration finish: rich saturation, filmic tonal balance, crisp selective highlight sheen (never blows out skin!)."""
     a = im.split()[3]
     rgb = im.convert("RGB")
     arr = np.asarray(rgb).astype(np.float32) / 255.0
     lum = arr @ np.array([0.299, 0.587, 0.114], np.float32)
-    # saturation +12 %
-    arr = np.clip(lum[..., None] + (arr - lum[..., None]) * 1.12, 0, 1)
-    # filmic contrast
-    arr = np.clip((arr - 0.5) * 1.06 + 0.5 + 0.012, 0, 1)
+    # Rich anime color vibrance (+10% saturation) without crushing shadows or blowing porcelain skin
+    arr = np.clip(lum[..., None] + (arr - lum[..., None]) * 1.10, 0, 1)
+    # Gentle S-curve tonal polish
+    arr = np.clip((arr - 0.5) * 1.04 + 0.5, 0, 1)
     base = Image.fromarray((arr * 255).astype(np.uint8), "RGB")
-    # bloom of highlights, clipped to silhouette
-    hi = np.clip((lum - 0.72) * 3.2, 0, 1)
-    hi_im = Image.fromarray((hi * 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(4.0))
-    bloom = np.asarray(hi_im).astype(np.float32)[..., None] / 255.0 * np.array([1.0, 0.94, 0.90], np.float32) * 0.20
+    # Selective highlight bloom ONLY on true specular glints (lum > 0.94) so skin stays creamy!
+    hi = np.clip((lum - 0.94) * 12.0, 0, 1)
+    hi_im = Image.fromarray((hi * 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(3.2))
+    bloom = np.asarray(hi_im).astype(np.float32)[..., None] / 255.0 * np.array([1.0, 0.96, 0.94], np.float32) * 0.14
     arr = np.clip(np.asarray(base).astype(np.float32) / 255.0 + bloom, 0, 1)
-    out = Image.fromarray((arr * 255).astype(np.uint8), "RGB").filter(ImageFilter.UnsharpMask(radius=1.2, percent=45, threshold=3))
+    out = Image.fromarray((arr * 255).astype(np.uint8), "RGB").filter(ImageFilter.UnsharpMask(radius=1.0, percent=38, threshold=4))
     out = out.convert("RGBA")
     out.putalpha(a)
     return out
@@ -195,31 +195,64 @@ def portrait_bg(w, h, theme, accent, seed=0):
 
 
 PORTRAIT_SPECS = {
-    "baek_yeonhwa": dict(theme=(224, 38, 66), accent=(255, 198, 96),
-                         cut=dict(expr="fierce", yaw=38.0, cam=(0.42, 1.34, 1.58), tgt=(-0.02, 1.42, 0.0), fov=34.0,
-                                  pose={"head": (-4.0, 10.0, 7.0), "neck": (-2.0, 4.0, 4.0), "chest": (2.0, 14.0, -3.0)}),
-                         hud=dict(expr="smirk", yaw=26.0, cam=(0.14, 1.56, 0.98), tgt=(0.0, 1.55, 0.0), fov=30.0,
-                                  pose={"head": (0.0, 6.0, 5.0)})),
-    "yoon_seolrin": dict(theme=(92, 168, 255), accent=(245, 206, 110),
-                         cut=dict(expr="smirk", yaw=-30.0, cam=(-0.40, 1.36, 1.58), tgt=(0.02, 1.43, 0.0), fov=34.0,
-                                  pose={"head": (3.0, -8.0, -4.0), "neck": (0.0, -3.0, -2.0), "chest": (0.0, -10.0, 2.0)}),
-                         hud=dict(expr="neutral", yaw=-24.0, cam=(-0.14, 1.56, 0.98), tgt=(0.0, 1.55, 0.0), fov=30.0,
-                                  pose={"head": (0.0, -5.0, -3.0)})),
+    "baek_yeonhwa": dict(
+        theme=(210, 32, 58), accent=(255, 198, 96),
+        cut=dict(
+            expr="smirk", yaw=20.0, cam=(0.20, 1.42, 1.38), tgt=(-0.01, 1.34, 0.0), fov=29.0,
+            pose={
+                "pelvis": (0.0, -12.0, 0.0), "spine_lower": (2.0, 6.0, 1.0), "chest": (3.0, 10.0, -2.0),
+                "neck": (-2.0, -4.0, 1.0), "head": (6.0, -12.0, 4.0),
+                # Heroic gothic reaper pose inspired by concept 1.png: scythe resting diagonally behind shoulder!
+                "upper_arm_r": (18.0, -10.0, -18.0), "forearm_r": (-35.0, 12.0, 10.0), "hand_r": (0.0, 0.0, 0.0),
+                "weapon_root": (-16.0, 12.0, -24.0), "weapon_tassel": (8.0, 0.0, 14.0),
+                "upper_arm_l": (-18.0, 14.0, 18.0), "forearm_l": (-46.0, -20.0, -12.0), "hand_l": (6.0, -8.0, 0.0),
+                "hair_b1": (6.0, -4.0, 3.0), "hair_b2": (6.0, -4.0, 4.0),
+            },
+        ),
+        hud=dict(
+            expr="smirk", yaw=16.0, cam=(0.08, 1.565, 0.78), tgt=(0.0, 1.515, 0.0), fov=25.0,
+            pose={
+                "chest": (0.0, 8.0, 0.0), "head": (5.0, -9.0, 3.0),
+                "upper_arm_r": (20.0, 0.0, -20.0), "weapon_root": (-12.0, 8.0, -28.0),
+                "upper_arm_l": (-12.0, 10.0, 14.0), "forearm_l": (-32.0, -10.0, 0.0),
+            },
+        ),
+    ),
+    "yoon_seolrin": dict(
+        theme=(82, 152, 244), accent=(245, 206, 110),
+        cut=dict(
+            expr="smirk", yaw=-18.0, cam=(-0.20, 1.42, 1.38), tgt=(0.01, 1.35, 0.0), fov=29.0,
+            pose={
+                "pelvis": (0.0, 10.0, 0.0), "spine_lower": (1.0, -5.0, -1.0), "chest": (2.0, -8.0, 1.5),
+                "neck": (-1.0, 3.0, -1.0), "head": (6.0, 10.0, -3.0),
+                # Refined aristocratic arbiter pose inspired by concept 2.jpg: naginata held upright-diagonal!
+                "upper_arm_r": (-16.0, -8.0, -10.0), "forearm_r": (-44.0, 12.0, 6.0), "hand_r": (8.0, 0.0, 0.0),
+                "weapon_root": (34.0, -6.0, 16.0), "weapon_tassel": (-10.0, 0.0, -8.0),
+                "upper_arm_l": (8.0, 6.0, 10.0), "forearm_l": (-18.0, -8.0, -6.0), "hand_l": (0.0, 0.0, 0.0),
+                "hair_b1": (5.0, 3.0, 0.0), "hair_b2": (4.0, 3.0, 0.0), "hair_b3": (4.0, 2.0, 0.0),
+            },
+        ),
+        hud=dict(
+            expr="neutral", yaw=-15.0, cam=(-0.08, 1.565, 0.78), tgt=(0.0, 1.515, 0.0), fov=25.0,
+            pose={
+                "chest": (0.0, -8.0, 0.0), "head": (5.0, 8.0, -2.5),
+                "upper_arm_r": (-14.0, -6.0, -8.0), "forearm_r": (-38.0, 10.0, 4.0), "weapon_root": (28.0, -4.0, 18.0),
+                "upper_arm_l": (6.0, 4.0, 8.0),
+            },
+        ),
+    ),
 }
 
 
 def render_portrait(char, which, w, h, out_path, bg):
     spec = PORTRAIT_SPECS[char.char_id]
     sp = spec[which]
-    pose = dict(bc.get_base_combat_stance(char.char_id))
-    for k, v in sp["pose"].items():
-        b = pose.get(k, (0, 0, 0))
-        pose[k] = (b[0] * 0.2 + v[0], b[1] * 0.2 + v[1], b[2] * 0.2 + v[2])
+    pose = dict(sp["pose"])
     expr = sp["expr"]
     ov = {"face": char.materials[f"face_{expr}"]} if expr != "neutral" else None
     im = char.render(
         pose, width=w, height=h, ssaa=3, global_yaw_deg=sp["yaw"], cam_pos=sp["cam"], cam_target=sp["tgt"],
-        fov_deg=sp["fov"], ortho_height=None, key_dir=(0.55 if sp["yaw"] > 0 else -0.55, 0.55, 0.75), key_color=(1.08, 0.98, 0.92),
+        fov_deg=sp["fov"], ortho_height=None, key_dir=(0.68 if sp["yaw"] > 0 else -0.68, 0.44, 0.58), key_color=(1.01, 0.96, 0.92),
         rim_dir=(-0.8 if sp["yaw"] > 0 else 0.8, 0.35, -0.55),
         rim_color=(1.0, 0.62, 0.48) if char.char_id == "baek_yeonhwa" else (0.78, 0.86, 1.0),
         sky_fill=(0.34, 0.30, 0.46), ground_fill=(0.38, 0.22, 0.20), outline_scale=0.55, mat_overrides=ov,
@@ -241,32 +274,38 @@ def bake_portraits(char):
 
 # ------------------------------------------------------------------ T-pose preview
 def tpose(char):
+    # Right-hand rule around +Z: negative Z raises right arm (-X) outward; positive Z raises left arm (+X) outward!
     pose = {}
-    pose["upper_arm_r"] = (0.0, 0.0, 80.0)
-    pose["upper_arm_l"] = (0.0, 0.0, -80.0)
-    pose["forearm_r"] = (0.0, 0.0, 16.0)
-    pose["forearm_l"] = (0.0, 0.0, -16.0)
-    pose["hand_r"] = (0.0, 0.0, 8.0)
-    pose["hand_l"] = (0.0, 0.0, -8.0)
-    pose["weapon_root"] = (0.0, 0.0, -104.0)
+    pose["upper_arm_r"] = (0.0, 0.0, -72.0)
+    pose["upper_arm_l"] = (0.0, 0.0, 72.0)
+    pose["forearm_r"] = (0.0, 0.0, -10.0)
+    pose["forearm_l"] = (0.0, 0.0, 10.0)
+    pose["hand_r"] = (0.0, 0.0, -6.0)
+    pose["hand_l"] = (0.0, 0.0, 6.0)
+    pose["weapon_root"] = (0.0, 0.0, 88.0)
     return pose
 
 
 def bake_tpose_preview(char):
     os.makedirs(PREVIEW, exist_ok=True)
-    best = None
     pose = tpose(char)
-    bg = Image.new("RGBA", (1100, 1100), (26, 22, 34, 255))
-    yy = np.linspace(0, 1, 1100)[:, None, None]
+    bg = Image.new("RGBA", (1200, 1200), (24, 20, 32, 255))
+    yy = np.linspace(0, 1, 1200)[:, None, None]
     gr = np.array(bg).astype(np.float32)
-    gr[..., :3] = gr[..., :3] * (0.8 + 0.5 * (1 - yy))
+    gr[..., :3] = gr[..., :3] * (0.82 + 0.42 * (1 - yy))
     bg = Image.fromarray(np.clip(gr, 0, 255).astype(np.uint8), "RGBA")
-    im = char.render(pose, width=1100, height=1100, ssaa=2, global_yaw_deg=0.0, cam_pos=(0, 0.92, 6.0), cam_target=(0, 0.92, 0),
-                     ortho_height=2.15, key_dir=(0.35, 0.65, 0.75), key_color=(1.06, 0.97, 0.9), rim_dir=(-0.6, 0.45, -0.7),
-                     rim_color=(0.98, 0.68, 0.50) if char.char_id == "baek_yeonhwa" else (0.82, 0.88, 1.0),
-                     outline_scale=0.55)
+    # Frame full figure AND entire scythe / naginata cleanly inside canvas!
+    oh = 3.16 if char.char_id == "yoon_seolrin" else 2.80
+    cy = 1.32 if char.char_id == "yoon_seolrin" else 1.18
+    im = char.render(pose, width=1200, height=1200, ssaa=3, global_yaw_deg=0.0,
+                     cam_pos=(-0.10, cy, 6.0), cam_target=(-0.10, cy, 0.0),
+                     ortho_height=oh, key_dir=(0.58, 0.50, 0.64), key_color=(1.02, 0.96, 0.92),
+                     rim_dir=(-0.6, 0.45, -0.7),
+                     rim_color=(0.98, 0.68, 0.50) if char.char_id == "baek_yeonhwa" else (0.80, 0.88, 1.0),
+                     sky_fill=(0.30, 0.28, 0.44), ground_fill=(0.34, 0.22, 0.20),
+                     outline_scale=0.52)
     bg.alpha_composite(finish(im))
-    ImageDraw.Draw(bg).text((20, 18), f"{char.display_name} — T-pose, textured, in-game shading", fill=(232, 186, 98, 255))
+    ImageDraw.Draw(bg).text((22, 18), f"{char.display_name} - T-pose, textured, in-game shading", fill=(232, 186, 98, 255))
     bg.convert("RGB").save(os.path.join(PREVIEW, f"{char.char_id}_tpose.png"), optimize=True)
 
 

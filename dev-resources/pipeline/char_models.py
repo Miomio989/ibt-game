@@ -1302,12 +1302,12 @@ def _build_yoon_base() -> e3d.RiggedCharacter3D:
     return ch
 
 
-import char_v2 as _v2
+import char_v3 as _v3
 
 
 def build_baek_yeonhwa() -> e3d.RiggedCharacter3D:
-    return _v2.upgrade_character(_build_baek_base(), "baek_yeonhwa")
+    return _v3.build_baek_yeonhwa_v3()
 
 
 def build_yoon_seolrin() -> e3d.RiggedCharacter3D:
-    return _v2.upgrade_character(_build_yoon_base(), "yoon_seolrin")
+    return _v3.build_yoon_seolrin_v3()

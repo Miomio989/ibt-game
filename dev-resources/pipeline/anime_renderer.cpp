@@ -297,15 +297,15 @@ inline void shadeAnimeFragment(
         // PIXIV / KOIKATSU / PROJECT DIVA F ANIME FACE SHADER
         // Key secret: gentle cel transition on transferred ellipsoidal normals, NO blown-out white,
         // warm peach-coral shadow terminator, and ILM unlit preservation for luminous eyes & crisp lashes!
-        float biasedLit = litVal + (ilmShadowBias - 0.5f) * 0.45f;
-        float mainCel = smoothstep(0.36f, 0.48f, biasedLit);
-        float deepCel = smoothstep(0.16f, 0.30f, biasedLit);
-        float sssEdge = smoothstep(0.30f, 0.42f, biasedLit) * (1.0f - smoothstep(0.42f, 0.54f, biasedLit));
+        float biasedLit = litVal + (ilmShadowBias - 0.5f) * 0.40f;
+        // Soft luminous anime face ramp (keeps front & lit cheek warm creamy porcelain, clean cel shadow on far cheek!)
+        float mainCel = smoothstep(0.34f, 0.46f, biasedLit);
+        float deepCel = smoothstep(0.14f, 0.28f, biasedLit);
+        float sssEdge = smoothstep(0.28f, 0.40f, biasedLit) * (1.0f - smoothstep(0.40f, 0.52f, biasedLit));
 
-        // Never blow out skin to pure white — preserve delicate porcelain warmth!
-        Vec3 litSkin = albedo * mix3(Vec3(0.99f, 0.985f, 0.98f), clamp3(cfg.keyColor, 0.85f, 1.02f), 0.14f);
+        Vec3 litSkin = albedo * mix3(Vec3(1.0f, 0.995f, 0.99f), clamp3(cfg.keyColor, 0.90f, 1.02f), 0.12f);
         Vec3 midShadow = albedo * shadowTint;
-        Vec3 deepShadow = albedo * shadowTint * Vec3(0.90f, 0.85f, 0.90f);
+        Vec3 deepShadow = albedo * shadowTint * Vec3(0.91f, 0.86f, 0.91f);
 
         Vec3 shadedSkin = mix3(deepShadow, midShadow, deepCel);
         shadedSkin = mix3(shadedSkin, litSkin, mainCel);
@@ -373,15 +373,14 @@ inline void shadeAnimeFragment(
         Vec3 base = mix3(shCol, midCol, band1);
         base = mix3(base, hiCol, band2 * 0.45f);
 
-        // Smooth Kajiya-Kay Angel-Ring shifted along hair strand (B = strand direction along V)
-        Vec3 shiftedB = normalize(B + N * 0.22f);
+        // Silky Pixiv / Koikatsu Angel-Ring sheen shifted softly along hair strand
+        Vec3 shiftedB = normalize(B + N * 0.18f);
         float tdh = dot(shiftedB, H);
         float sinTH = std::sqrt(std::max(0.0f, 1.0f - tdh * tdh));
-        float halo1 = smoothstep(0.76f, 0.90f, std::pow(sinTH, 18.0f));
-        float halo2 = smoothstep(0.84f, 0.96f, std::pow(sinTH, 48.0f));
-        // Gentle painterly strand break-up (low-frequency scalloped anime sheen, NOT noisy stripes)
-        float scallop = 0.72f + 0.28f * std::sin(uv.x * 12.566f + uv.y * 2.4f);
-        float halo = (halo1 * 0.28f + halo2 * 0.34f) * scallop * specMask * smoothstep(0.22f, 0.52f, litVal);
+        float halo1 = smoothstep(0.68f, 0.92f, std::pow(sinTH, 14.0f));
+        float halo2 = smoothstep(0.82f, 0.97f, std::pow(sinTH, 42.0f));
+        float scallop = 0.78f + 0.22f * std::sin(uv.x * 6.283f + uv.y * 1.8f);
+        float halo = (halo1 * 0.16f + halo2 * 0.20f) * scallop * specMask * smoothstep(0.25f, 0.55f, litVal);
 
         // Subtle cool-sky / warm-backlit anime rim light on outer locks
         float fresnel = std::pow(1.0f - ndv, 2.6f) * (0.35f + 0.65f * smoothstep(-0.25f, 0.75f, dot(N, RL)));

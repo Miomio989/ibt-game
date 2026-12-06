@@ -1,85 +1,105 @@
 # Material Library for Yoon Seol-rin
 
-newmtl skin
-Kd 0.9800 0.8800 0.8200
-Ks 1.0000 0.9600 0.9200
-d 1.0000
-
 newmtl face
 Kd 1.0000 1.0000 1.0000
-Ks 1.0000 0.9600 0.9200
+Ks 1.0000 0.9800 0.9600
 d 1.0000
 map_Kd textures/face_albedo.png
 
 newmtl face_attack
 Kd 1.0000 1.0000 1.0000
-Ks 1.0000 0.9600 0.9200
+Ks 1.0000 0.9800 0.9600
 d 1.0000
 map_Kd textures/face_attack_albedo.png
 
 newmtl face_hurt
 Kd 1.0000 1.0000 1.0000
-Ks 1.0000 0.9600 0.9200
+Ks 1.0000 0.9800 0.9600
 d 1.0000
 map_Kd textures/face_hurt_albedo.png
 
 newmtl face_victory
 Kd 1.0000 1.0000 1.0000
-Ks 1.0000 0.9600 0.9200
+Ks 1.0000 0.9800 0.9600
 d 1.0000
 map_Kd textures/face_victory_albedo.png
 
+newmtl face_smirk
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_smirk_albedo.png
+
+newmtl face_fierce
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_fierce_albedo.png
+
+newmtl face_blink
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/face_blink_albedo.png
+
+newmtl skin
+Kd 0.9804 0.9020 0.8549
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+
 newmtl hair_jet
+Kd 1.0000 1.0000 1.0000
+Ks 0.8400 0.9000 1.0000
+d 1.0000
+map_Kd textures/hair_jet_albedo.png
+
+newmtl gothic_blazer
+Kd 1.0000 1.0000 1.0000
+Ks 0.8000 0.8400 0.9600
+d 1.0000
+map_Kd textures/gothic_blazer_albedo.png
+map_Bump textures/gothic_blazer_normal.png
+
+newmtl blazer_sleeve
+Kd 0.1600 0.1600 0.2100
+Ks 0.8000 0.8400 0.9600
+d 1.0000
+map_Bump textures/blazer_sleeve_normal.png
+
+newmtl white_collar
+Kd 0.9300 0.9200 0.9500
+Ks 1.0000 1.0000 1.0000
+d 1.0000
+
+newmtl pleated_skirt
+Kd 1.0000 1.0000 1.0000
+Ks 1.0000 0.9800 0.9600
+d 1.0000
+map_Kd textures/pleated_skirt_albedo.png
+
+newmtl sheer_stocking
+Kd 0.1400 0.1300 0.1800
+Ks 0.8800 0.8800 0.9800
+d 1.0000
+
+newmtl stocking_band
 Kd 0.0900 0.0900 0.1300
-Ks 0.7600 0.8400 1.0000
+Ks 0.8000 0.8200 0.9400
 d 1.0000
-map_Bump textures/hair_jet_normal.png
-disp textures/hair_jet_displacement.png
 
-newmtl blazer_torso
-Kd 1.0000 1.0000 1.0000
-Ks 0.7800 0.8200 0.9400
+newmtl leather_loafer
+Kd 0.1000 0.1000 0.1400
+Ks 0.9400 0.9600 1.0000
 d 1.0000
-map_Kd textures/blazer_torso_albedo.png
-map_Bump textures/blazer_torso_normal.png
-disp textures/blazer_torso_displacement.png
-
-newmtl blazer_dark
-Kd 0.1800 0.1800 0.2300
-Ks 1.0000 0.9600 0.9200
-d 1.0000
-map_Bump textures/blazer_dark_normal.png
-disp textures/blazer_dark_displacement.png
-
-newmtl ivory_pleat_skirt
-Kd 1.0000 1.0000 1.0000
-Ks 1.0000 0.9800 0.9400
-d 1.0000
-map_Kd textures/ivory_pleat_skirt_albedo.png
-map_Bump textures/ivory_pleat_skirt_normal.png
-disp textures/ivory_pleat_skirt_displacement.png
-
-newmtl sheer_stockings
-Kd 1.0000 1.0000 1.0000
-Ks 0.9400 0.8600 0.8800
-d 1.0000
-map_Kd textures/sheer_stockings_albedo.png
-
-newmtl loafer_leather
-Kd 0.0900 0.0900 0.1100
-Ks 0.9500 0.9500 1.0000
-d 1.0000
-map_Bump textures/loafer_leather_normal.png
 
 newmtl crimson_tassel
-Kd 0.7400 0.1100 0.1800
-Ks 1.0000 0.7400 0.7400
+Kd 0.7600 0.1000 0.1600
+Ks 1.0000 0.7600 0.7600
 d 1.0000
-map_Bump textures/crimson_tassel_normal.png
 
 newmtl naginata_shaft
-Kd 0.1200 0.1200 0.1600
-Ks 0.8800 0.9000 1.0000
+Kd 0.1400 0.1400 0.1900
+Ks 0.8800 0.9200 1.0000
 d 1.0000
 
 newmtl naginata_blade
@@ -87,22 +107,3 @@ Kd 1.0000 1.0000 1.0000
 Ks 1.0000 1.0000 1.0000
 d 1.0000
 map_Kd textures/naginata_blade_albedo.png
-map_Bump textures/naginata_blade_normal.png
-
-newmtl face_smirk
-Kd 1.0000 1.0000 1.0000
-Ks 1.0000 0.9600 0.9200
-d 1.0000
-map_Kd textures/face_smirk_albedo.png
-
-newmtl face_fierce
-Kd 1.0000 1.0000 1.0000
-Ks 1.0000 0.9600 0.9200
-d 1.0000
-map_Kd textures/face_fierce_albedo.png
-
-newmtl face_blink
-Kd 1.0000 1.0000 1.0000
-Ks 1.0000 0.9600 0.9200
-d 1.0000
-map_Kd textures/face_blink_albedo.png
