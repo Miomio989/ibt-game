@@ -10,7 +10,7 @@ v0.00.0.8:
   - Garments: pencil skirt rebuilt with a real rolled hem (11 mm double-layer thickness, lining seated above the hem lip so it can never poke out as a fringe) and calmer hem folds; ivory lace/corset albedo and shadow tints rebalanced so the bridal dress keeps its fold modelling instead of clipping to white.
   - Shin Ah-rin: crescent bell sickles rescaled to 26.4 cm and re-seated on the hilt tang so they read as gripped weapons.
   - Integrated on top of the v9/v10 base work (pale-fabric tone mapping, tapered silhouette ink, graphic chrome, soft satin sheen, sprite-density texture prefilter) so both quality streams ship together.
-  - Re-baked all 10 fighters end-to-end with the merged renderer: full 17-animation Left & Right sprite sheets, PaintTool SAI portraits and textured in-game T-pose previews (`./visual-preview/`).
+  - Re-baked all 14 fighters end-to-end with the merged renderer: full 17-animation Left & Right sprite sheets, PaintTool SAI portraits and textured in-game T-pose previews (`./visual-preview/`).
 
 v0.00.0.7:
 - Roster Expansion (+4 new playable Korean female fighters -> 6 fighters total) & Characters v7 base upgrades:
